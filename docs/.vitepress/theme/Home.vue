@@ -1,9 +1,90 @@
 <script setup lang="ts">
+// The docs home page. Everything here is real: the install commands come from
+// panel/installing.md, panel/docker.md and getting-started/quick-start.md, the
+// table from guides/compare.md, the releases from CHANGELOG.md and the
+// checklist from getting-started/production-checklist.md. Keep them in step.
+import { computed, ref } from 'vue'
 import { withBase } from 'vitepress'
-import SystemMap from './SystemMap.vue'
+
+const GH = 'https://github.com/ZsombiiHUN/gamepanel'
+
+/* ---------- screenshots ---------- */
+
+const shots = [
+  { id: 'console', label: 'Console', alt: 'A running Minecraft server in GamePanel: the live console beside CPU, memory and storage charts', caption: 'Console: live output, commands, and CPU, memory and storage with 30 days of history.' },
+  { id: 'servers', label: 'Servers', alt: 'The servers list with three Paper servers and their CPU, memory and disk use', caption: 'Servers: everything you can reach, with live usage and power buttons.' },
+  { id: 'files', label: 'Files', alt: 'The file manager of a server', caption: 'Files: browse, edit, upload folders, compress and extract. SFTP goes straight to the node.' },
+  { id: 'backups', label: 'Backups', alt: 'The backups page of a server', caption: 'Backups: make, restore and download, kept on the node or in S3.' },
+  { id: 'startup', label: 'Startup', alt: 'The startup settings of a server: image, command and egg variables', caption: 'Startup: the egg’s variables, passed as environment variables and never through a shell.' },
+  { id: 'eggs', label: 'Eggs', alt: 'The eggs admin page', caption: 'Eggs: Pterodactyl PTDL v1 and v2 eggs import unchanged, install scripts included.' },
+  { id: 'nodes', label: 'Nodes', alt: 'The nodes admin page with node capacity and daemon version', caption: 'Nodes: capacity, connection state, and which daemon version each one runs.' },
+]
+const shotId = ref('console')
+const shot = computed(() => shots.find((s) => s.id === shotId.value)!)
+
+/* ---------- install ---------- */
+
+type Line = { text: string; comment?: boolean }
+const installs: { id: string; label: string; lines: Line[]; note: string }[] = [
+  {
+    id: 'installer',
+    label: 'Installer',
+    lines: [
+      { text: '# Debian or Ubuntu. Asks what to install: the panel, a node, or both.', comment: true },
+      { text: `curl -fsSL ${GH}/releases/latest/download/install.sh | sudo bash` },
+    ],
+    note: 'Checks the machine and your DNS, sets up Caddy for HTTPS, verifies the release against its checksums, and waits for a yes before changing anything.',
+  },
+  {
+    id: 'compose',
+    label: 'Docker Compose',
+    lines: [
+      { text: 'mkdir gamepanel && cd gamepanel' },
+      { text: 'curl -fLO https://raw.githubusercontent.com/ZsombiiHUN/gamepanel/main/compose.yml' },
+      { text: 'curl -fL -o .env https://raw.githubusercontent.com/ZsombiiHUN/gamepanel/main/.env.example' },
+      { text: '# set GAMEPANEL_DOMAIN in .env, then', comment: true },
+      { text: 'docker compose up -d' },
+      { text: 'docker compose exec panel panel create-admin you@example.com' },
+    ],
+    note: 'The panel and Caddy in containers. Add a node on the same machine with docker compose --profile node up -d.',
+  },
+  {
+    id: 'local',
+    label: 'Try it locally',
+    lines: [
+      { text: '# no Docker needed; the fake runtime pretends to run servers', comment: true },
+      { text: 'make web build' },
+      { text: 'GAMEPANEL_DB=./panel.db bin/panel create-admin you@example.com' },
+      { text: 'GAMEPANEL_DB=./panel.db bin/panel' },
+      { text: 'GAMEPANEL_NODE_TOKEN=<token> GAMEPANEL_RUNTIME=fake bin/daemon' },
+    ],
+    note: 'From a clone of the repository. The panel answers on http://127.0.0.1:8080; take the node token from Nodes, Create node.',
+  },
+]
+const installId = ref('installer')
+const install = computed(() => installs.find((i) => i.id === installId.value)!)
+
+const copied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+function pickInstall(id: string) {
+  installId.value = id
+  copied.value = false
+}
+async function copy() {
+  const text = install.value.lines.filter((l) => !l.comment).map((l) => l.text).join('\n')
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    return
+  }
+  copied.value = true
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => (copied.value = false), 1600)
+}
+
+/* ---------- documentation index ---------- */
 
 type Entry = { text: string; link: string; note: string }
-
 const sections: { title: string; who: string; items: Entry[] }[] = [
   {
     title: 'Run it',
@@ -13,7 +94,7 @@ const sections: { title: string; who: string; items: Entry[] }[] = [
       { text: 'Reverse proxy and HTTPS', link: '/panel/reverse-proxy', note: 'Caddy, nginx, Cloudflare' },
       { text: 'Installing a node', link: '/nodes/installing', note: 'Docker, the daemon, the firewall' },
       { text: 'Backing up the panel', link: '/panel/backing-up', note: 'the database and its key file' },
-      { text: 'Upgrading', link: '/panel/upgrading', note: 'and going back' },
+      { text: 'Monitoring', link: '/panel/monitoring', note: '/healthz, /readyz and /metrics' },
     ],
   },
   {
@@ -42,7 +123,7 @@ const sections: { title: string; who: string; items: Entry[] }[] = [
     title: 'Build on it',
     who: 'For developers',
     items: [
-      { text: 'API overview', link: '/api/overview', note: 'keys, OpenAPI, errors' },
+      { text: 'API overview', link: '/api/overview', note: 'keys, OpenAPI 3.1, errors' },
       { text: 'Shops and billing', link: '/server-creation#selling-servers-the-shop-api', note: 'create servers on payment' },
       { text: 'Webhooks', link: '/server-creation#webhooks', note: 'signed events, retries' },
       { text: 'Pterodactyl API', link: '/api/pterodactyl', note: 'for bots, apps and billing modules' },
@@ -50,460 +131,1015 @@ const sections: { title: string; who: string; items: Entry[] }[] = [
     ],
   },
 ]
+
+/* ---------- comparison (guides/compare.md, "Side by side") ---------- */
+
+const compare = [
+  { k: 'Status', gp: 'Pre-alpha', pt: 'Stable', pe: '1.0 release candidate', pu: 'Stable' },
+  { k: 'To run the panel you install', gp: 'One binary, or one container', pt: 'PHP 8.2+, PHP-FPM, a web server, MySQL or MariaDB, Redis, Composer, a queue worker, cron', pe: 'PHP 8.4+, PHP-FPM, a web server, a queue worker', pu: 'One package, or one container' },
+  { k: 'Panel database', gp: 'SQLite', pt: 'MySQL, MariaDB', pe: 'SQLite, MySQL, MariaDB, PostgreSQL', pu: 'SQLite, MySQL, MariaDB, PostgreSQL, SQL Server' },
+  { k: 'Inbound ports on a node', gp: 'SFTP and game ports only', pt: 'Wings API (8080), SFTP, game ports', pe: 'Wings API, SFTP, game ports', pu: 'Node web port, SFTP, game ports' },
+  { k: 'Server recipes', gp: 'Pterodactyl eggs', pt: 'Eggs', pe: 'Eggs', pu: 'PufferPanel templates' },
+  { k: 'Two-factor', gp: 'Authenticator app, passkeys', pt: 'Authenticator app', pe: 'Authenticator app, passkeys', pu: 'Authenticator app' },
+  { k: 'Transfer servers between nodes', gp: 'No', pt: 'Yes', pe: 'Yes', pu: 'Not documented' },
+  { k: 'Licence', gp: 'AGPL-3.0', pt: 'MIT', pe: 'AGPL-3.0', pu: 'Apache-2.0' },
+]
+
+/* ---------- releases (CHANGELOG.md) ---------- */
+
+const releases = [
+  { tag: 'v0.3.0', date: '28 Nov 2026', text: '/healthz, /readyz and Prometheus /metrics. Game servers can no longer reach each other, the node’s own services, cloud metadata or private networks. Nodes show their daemon version.' },
+  { tag: 'v0.2.1', date: '26 Nov 2026', text: 'The installer becomes a guided wizard, and run again it offers upgrade, repair, change settings, add a node and uninstall.' },
+  { tag: 'v0.2.0', date: '26 Nov 2026', text: 'panel import-pterodactyl moves a whole Pterodactyl panel, and adopt-wings takes over its server folders. Eggs’ config files are applied before each start.' },
+  { tag: 'v0.1.1', date: '24 Nov 2026', text: 'Releases are signed with Sigstore and carry build provenance. Images are pinned by digest.' },
+  { tag: 'v0.1.0', date: '24 Nov 2026', text: 'The first release.' },
+]
+const latest = releases[0]
+
+/* ---------- production checklist ---------- */
+
+const checklist = [
+  { title: 'HTTPS in front of the panel.', text: 'It speaks plain HTTP; put Caddy or nginx in front.' },
+  { title: 'Nodes connect with wss://.', text: 'Or the node token travels in the clear.' },
+  { title: 'Admins use two factors.', text: 'GAMEPANEL_REQUIRE_MFA=admins. It is off by default.' },
+  { title: 'Sign-up stays on invite.', text: 'Unless you want anyone to make an account.' },
+  { title: 'Panel backups run,', text: 'and you have restored one. The database and its key file.' },
+  { title: 'You know how to upgrade', text: 'and how to go back.' },
+]
+
+/* ---------- help and footer ---------- */
+
+const help = [
+  { title: 'Troubleshooting', note: 'by symptom', link: withBase('/troubleshooting') },
+  { title: 'Limits and timeouts', note: 'every fixed number', link: withBase('/reference/limits') },
+  { title: 'Security model', note: 'what is trusted, and why', link: withBase('/security/model') },
+  { title: 'Ask in Discussions', note: 'or open an issue', link: `${GH}/discussions` },
+]
+
+const sitemap: { title: string; items: [string, string][] }[] = [
+  { title: 'Getting started', items: [['Introduction', '/getting-started/introduction'], ['How it works', '/getting-started/architecture'], ['Requirements', '/getting-started/requirements'], ['Try it locally', '/getting-started/quick-start'], ['Production checklist', '/getting-started/production-checklist']] },
+  { title: 'Panel', items: [['Installing', '/panel/installing'], ['Docker Compose', '/panel/docker'], ['Configuration', '/panel/configuration'], ['Single sign-on', '/panel/sso'], ['Upgrading', '/panel/upgrading']] },
+  { title: 'Nodes', items: [['Installing a node', '/nodes/installing'], ['SFTP', '/nodes/sftp'], ['Network limits', '/nodes/network-limits'], ['Server isolation', '/nodes/isolation'], ['Data directory', '/nodes/data-directory']] },
+  { title: 'Administration', items: [['Nodes and capacity', '/admin/nodes'], ['Eggs', '/admin/eggs'], ['Minecraft eggs', '/admin/minecraft-eggs'], ['Suspension', '/admin/suspension'], ['Audit log', '/admin/audit-log']] },
+  { title: 'Using servers', items: [['Console and power', '/servers/console-and-power'], ['Startup settings', '/servers/startup'], ['Ports', '/servers/network'], ['Schedules', '/servers/schedules'], ['Activity', '/servers/activity']] },
+  { title: 'API and guides', items: [['API overview', '/api/overview'], ['API reference', '/api/reference'], ['Pterodactyl API', '/api/pterodactyl'], ['Compared with other panels', '/guides/compare'], ['Coming from Pterodactyl', '/guides/from-pterodactyl']] },
+]
 </script>
 
 <template>
-  <div class="home">
-    <header class="intro">
-      <div class="lead">
-        <a class="status" :href="withBase('/getting-started/production-checklist')">
-          <span class="dot" aria-hidden="true" />
-          <span>Pre-alpha</span>
-          <span class="sep" aria-hidden="true" />
-          <span class="muted">not yet run in production. Read the checklist first</span>
-        </a>
+  <div class="gp-home">
+    <!-- The dark band: always dark, like the panel itself. -->
+    <div class="band gp-band">
+      <div class="release">
+        <div class="wrap">
+          <span class="mono">{{ latest.tag }}</span>
+          <span class="muted">{{ latest.date }}: health checks, Prometheus metrics, and game servers walled off from each other and the node.</span>
+          <a :href="`${GH}/blob/main/CHANGELOG.md`">Read the changelog</a>
+        </div>
+      </div>
+
+      <div class="wrap hero">
         <h1>Run game servers on machines you own.</h1>
-        <p>
-          The panel is one Go binary and one SQLite file. Each machine runs a small daemon that dials out to the
-          panel, so nodes need no open control port. It imports Pterodactyl eggs.
+        <p class="lede">
+          GamePanel is a self-hosted game server panel. The panel is one Go binary and one SQLite file. Each machine
+          runs a small daemon that dials out to the panel, so nodes need no open control port. It imports Pterodactyl
+          eggs as they are.
         </p>
-        <div class="actions">
-          <a class="btn primary" :href="withBase('/getting-started/quick-start')">Try it locally</a>
-          <a class="btn" :href="withBase('/panel/installing')">Install on a server</a>
-          <a class="link" :href="withBase('/guides/from-pterodactyl')">Coming from Pterodactyl</a>
+        <p class="status">
+          <span class="dot" aria-hidden="true" />
+          <span>
+            <strong>Pre-alpha.</strong> It works end to end and is well tested, but it has not run in production yet.
+            <a :href="withBase('/getting-started/production-checklist')">Read the production checklist</a> first.
+          </span>
+        </p>
+
+        <div class="start">
+          <div class="install">
+            <div class="install-bar">
+              <div class="tabs" role="group" aria-label="How to install">
+                <button
+                  v-for="i in installs"
+                  :key="i.id"
+                  type="button"
+                  :class="{ on: i.id === installId }"
+                  :aria-pressed="i.id === installId"
+                  @click="pickInstall(i.id)"
+                >
+                  {{ i.label }}
+                </button>
+              </div>
+              <button type="button" class="copy" aria-label="Copy the commands" @click="copy">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+                <span aria-live="polite">{{ copied ? 'Copied' : 'Copy' }}</span>
+              </button>
+            </div>
+            <pre><code><span v-for="(l, n) in install.lines" :key="n" :class="{ c: l.comment }">{{ l.text }}
+</span></code></pre>
+            <p class="install-note">{{ install.note }}</p>
+          </div>
+
+          <nav class="side" aria-label="Where to start">
+            <a :href="withBase('/panel/installing')">
+              <span><span class="name">Install guide</span><span class="note">systemd, a service user, the first admin</span></span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
+            </a>
+            <a :href="withBase('/guides/from-pterodactyl')">
+              <span><span class="name">Coming from Pterodactyl</span><span class="note">import the panel, adopt Wings’ server folders</span></span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
+            </a>
+            <a :href="withBase('/getting-started/architecture')">
+              <span><span class="name">How it works</span><span class="note">panel, nodes, one container per server</span></span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
+            </a>
+          </nav>
+        </div>
+
+        <div class="product">
+          <div class="shot-tabs" role="group" aria-label="Screens of the panel">
+            <button
+              v-for="s in shots"
+              :key="s.id"
+              type="button"
+              :class="{ on: s.id === shotId }"
+              :aria-pressed="s.id === shotId"
+              @click="shotId = s.id"
+            >
+              {{ s.label }}
+            </button>
+          </div>
+          <figure>
+            <div class="frame">
+              <img :src="withBase(`/screenshots/${shot.id}-dark.webp`)" :alt="shot.alt" width="1440" height="900" decoding="async" />
+            </div>
+            <figcaption>{{ shot.caption }}</figcaption>
+          </figure>
         </div>
       </div>
+    </div>
 
-      <div class="term" aria-label="Quick start commands">
-        <div class="term-bar">
-          <span>Try it locally</span>
-          <span class="muted">no Docker needed</span>
+    <main class="body">
+      <section class="wrap" aria-labelledby="h-docs">
+        <div class="head">
+          <h2 id="h-docs">Documentation</h2>
+          <a :href="withBase('/getting-started/introduction')">Start with the introduction</a>
         </div>
-        <pre><code><span class="c"># build the interface, then bin/panel and bin/daemon</span>
-make web build
+        <div class="cols">
+          <nav v-for="s in sections" :key="s.title" :aria-label="s.title">
+            <h3>{{ s.title }}</h3>
+            <p class="who">{{ s.who }}</p>
+            <ul>
+              <li v-for="i in s.items" :key="i.link">
+                <a :href="withBase(i.link)">
+                  <span class="name">{{ i.text }}</span>
+                  <span class="note">{{ i.note }}</span>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </section>
 
-<span class="c"># the panel, on http://127.0.0.1:8080</span>
-export GAMEPANEL_DB=./panel.db
-bin/panel create-admin you@example.com
-bin/panel
+      <section class="wrap" aria-labelledby="h-compare">
+        <div class="compare-head">
+          <div>
+            <h2 id="h-compare">How it compares</h2>
+            <p>
+              Against the panels people usually come from. GamePanel is the small one: no PHP, no Redis, no queue
+              worker, and nodes that never open a control port. It is also the young one.
+            </p>
+          </div>
+          <div class="links">
+            <a :href="withBase('/guides/compare')">Full comparison</a>
+            <a :href="withBase('/guides/compare#where-gamepanel-is-behind')">Where GamePanel is behind</a>
+          </div>
+        </div>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr">Feature</span></th>
+                <th scope="col" class="us">GamePanel</th>
+                <th scope="col">Pterodactyl 1.x</th>
+                <th scope="col">Pelican</th>
+                <th scope="col">PufferPanel 3</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in compare" :key="r.k">
+                <th scope="row">{{ r.k }}</th>
+                <td class="us">{{ r.gp }}</td>
+                <td>{{ r.pt }}</td>
+                <td>{{ r.pe }}</td>
+                <td>{{ r.pu }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="checked">
+          Checked on 25 November 2026 against Pterodactyl Panel 1.15.2 with Wings 1.13.5, Pelican 1.0.0-rc.4 and
+          PufferPanel 3.0.9.
+        </p>
+      </section>
 
-<span class="c"># a node, with a token from Nodes → Create node</span>
-GAMEPANEL_NODE_TOKEN=<span class="v">&lt;token&gt;</span> \
-GAMEPANEL_RUNTIME=fake bin/daemon</code></pre>
-      </div>
-    </header>
+      <div class="wrap pair">
+        <section class="releases" aria-labelledby="h-rel">
+          <div class="head">
+            <h2 id="h-rel">Releases</h2>
+            <a :href="`${GH}/releases`">All releases on GitHub</a>
+          </div>
+          <ol>
+            <li v-for="v in releases" :key="v.tag">
+              <div class="tag">
+                <a class="mono" :href="`${GH}/releases/tag/${v.tag}`">{{ v.tag }}</a>
+                <div class="date">{{ v.date }}</div>
+              </div>
+              <p>{{ v.text }}</p>
+            </li>
+          </ol>
+          <p class="after">
+            Upgrade the panel and every node to the same version together. Before 1.0, a minor version can need a
+            step from you: <a :href="withBase('/panel/upgrading')">Upgrading</a>.
+          </p>
+        </section>
 
-    <section class="preview" aria-label="The panel">
-      <Shot name="console" alt="A running server in GamePanel: the live console beside CPU, memory and storage charts" />
-    </section>
-
-    <section class="parts">
-      <div class="parts-text">
-        <h2>How the parts fit</h2>
-        <p>Three things to know before you install it.</p>
-        <dl>
-          <dt>The panel holds everything</dt>
-          <dd>Accounts, servers, schedules and settings live in one database file. Back up that file and its key and you have backed up the panel.</dd>
-          <dt>Nodes call the panel</dt>
-          <dd>The daemon opens one websocket to the panel and keeps it open. Servers keep running if it drops.</dd>
-          <dt>One container per server</dt>
-          <dd>Each game server runs in its own Docker container with dropped capabilities and its files on the node's disk.</dd>
-        </dl>
-        <a class="more" :href="withBase('/getting-started/architecture')">How it works in detail</a>
-      </div>
-      <SystemMap />
-    </section>
-
-    <section class="index">
-      <h2>Find your way</h2>
-      <div class="cols">
-        <nav v-for="s in sections" :key="s.title" :aria-label="s.title">
-          <h3>{{ s.title }}</h3>
-          <p class="who">{{ s.who }}</p>
+        <section class="checklist" aria-labelledby="h-prod">
+          <div class="head">
+            <h2 id="h-prod">Before you open it to users</h2>
+          </div>
           <ul>
-            <li v-for="i in s.items" :key="i.link">
-              <a :href="withBase(i.link)">
-                <span class="name">{{ i.text }}</span>
-                <span class="note">{{ i.note }}</span>
-              </a>
+            <li v-for="c in checklist" :key="c.title">
+              <span class="box" aria-hidden="true" />
+              <span><strong>{{ c.title }}</strong> <span class="muted">{{ c.text }}</span></span>
             </li>
           </ul>
-        </nav>
+          <a class="all" :href="withBase('/getting-started/production-checklist')">The whole production checklist</a>
+        </section>
       </div>
-    </section>
 
-    <section class="more-row">
-      <a :href="withBase('/troubleshooting')"><span>Troubleshooting</span><span class="note">by symptom</span></a>
-      <a :href="withBase('/reference/limits')"><span>Limits and timeouts</span><span class="note">every fixed number</span></a>
-      <a :href="withBase('/security/model')"><span>Security model</span><span class="note">what is trusted, and why</span></a>
-      <a :href="withBase('/getting-started/production-checklist#known-gaps')"><span>Known gaps</span><span class="note">what is not built yet</span></a>
-    </section>
+      <section class="wrap help" aria-labelledby="h-help">
+        <h2 id="h-help">When something goes wrong</h2>
+        <div class="help-grid">
+          <a v-for="h in help" :key="h.title" :href="h.link">
+            <span class="name">{{ h.title }}</span>
+            <span class="note">{{ h.note }}</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <div class="sitemap">
+          <nav v-for="col in sitemap" :key="col.title" :aria-label="col.title">
+            <h3>{{ col.title }}</h3>
+            <ul>
+              <li v-for="[text, link] in col.items" :key="link">
+                <a :href="withBase(link)">{{ text }}</a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+        <div class="legal">
+          <span>GamePanel. Released under the AGPL-3.0 license.</span>
+          <div class="legal-links">
+            <a :href="GH">GitHub</a>
+            <a :href="`${GH}/discussions`">Discussions</a>
+            <a :href="withBase('/llms.txt')">llms.txt</a>
+            <a :href="`${GH}/edit/main/docs/index.md`">Edit this page on GitHub</a>
+          </div>
+        </div>
+      </div>
+    </footer>
   </div>
 </template>
 
 <style scoped>
-.home {
-  max-width: 1152px;
+.gp-home {
+  /* How far the screenshot hangs down into the light body. */
+  --overlap: clamp(72px, 17vw, 260px);
+  color: var(--gp-text);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.wrap {
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 56px 24px 96px;
-  color: var(--gp-text);
+  padding: 0 24px;
 }
 
-@media (min-width: 768px) {
-  .home {
-    padding: 80px 48px 120px;
-  }
-}
-
-/* ---------- intro ---------- */
-
-.intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 48px;
-  align-items: start;
-}
-
-@media (min-width: 1024px) {
-  .intro {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
-    gap: 64px;
-  }
-}
-
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 10px;
-  border: 1px solid var(--gp-line);
-  border-radius: 99px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--gp-text);
-  text-decoration: none;
-  transition: border-color 0.15s;
-}
-
-.status:hover {
-  border-color: var(--gp-line-strong);
-}
-
-.status > span:nth-child(2) {
-  white-space: nowrap;
-}
-
-@media (max-width: 520px) {
-  .status .sep,
-  .status .muted {
-    display: none;
-  }
-}
-
-.status .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 99px;
-  background: var(--gp-warn);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gp-warn) 20%, transparent);
-}
-
-.status .sep {
-  width: 1px;
-  height: 12px;
-  background: var(--gp-line-strong);
+.mono {
+  font-family: var(--vp-font-family-mono);
 }
 
 .muted {
-  color: var(--gp-faint);
-  font-weight: 450;
-}
-
-h1 {
-  margin: 28px 0 0;
-  max-width: 14ch;
-  font-size: clamp(36px, 5.2vw, 56px);
-  line-height: 1.04;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-.lead > p {
-  margin: 20px 0 0;
-  max-width: 52ch;
-  font-size: 17px;
-  line-height: 1.6;
   color: var(--gp-muted);
 }
 
-.actions {
+a {
+  color: var(--gp-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: color 0.15s;
+}
+
+a:hover {
+  color: var(--gp-muted);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  color: var(--gp-text);
+}
+
+ul,
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- band ---------- */
+
+.band {
+  /* Its own formatting context, so the screenshot's negative margin shortens
+     the band instead of collapsing out of it. */
+  display: flow-root;
+  background: var(--gp-panel);
+  color: var(--gp-text);
+}
+
+:global(.dark) .band {
+  background: var(--gp-side);
+  border-bottom: 1px solid var(--gp-line);
+}
+
+.release {
+  border-bottom: 1px solid var(--gp-line);
+  font-size: 14px;
+}
+
+.release .wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
-  margin-top: 32px;
+  justify-content: center;
+  gap: 6px 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  text-align: center;
 }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  height: 38px;
-  padding: 0 16px;
-  border: 1px solid var(--gp-line-strong);
-  border-radius: 8px;
-  background: var(--gp-panel);
-  font-size: 14px;
+.release .mono {
+  font-size: 13px;
+}
+
+.release a {
   font-weight: 500;
-  color: var(--gp-text);
-  text-decoration: none;
-  transition: background-color 0.15s, border-color 0.15s;
 }
 
-.btn:hover {
-  background: var(--gp-chip);
+.hero {
+  padding-top: 80px;
 }
 
-.btn.primary {
-  border-color: transparent;
-  background: var(--gp-text);
-  color: var(--gp-panel);
+h1 {
+  max-width: 15ch;
+  font-size: clamp(40px, 6vw, 68px);
+  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
-.btn.primary:hover {
-  background: var(--gp-muted);
-}
-
-.link {
-  margin-left: 4px;
-  font-size: 14px;
-  font-weight: 450;
+.lede {
+  margin: 24px 0 0;
+  max-width: 620px;
+  font-size: 19px;
+  line-height: 1.55;
   color: var(--gp-muted);
-  text-decoration: underline;
-  text-decoration-color: var(--gp-line-strong);
-  text-underline-offset: 3px;
+  text-wrap: pretty;
 }
 
-.link:hover {
+.status {
+  margin: 18px 0 0;
+  max-width: 620px;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--gp-faint);
+}
+
+.status .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gp-warn);
+  transform: translateY(-1px);
+}
+
+.status strong {
   color: var(--gp-text);
-  text-decoration-color: currentColor;
+  font-weight: 500;
 }
 
-/* The quick start, as a terminal. */
-.term {
-  border: 1px solid var(--gp-line);
+/* install */
+
+.start {
+  margin-top: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px 40px;
+}
+
+.install {
+  flex: 1 1 560px;
+  max-width: 760px;
+  min-width: 0;
+  border: 1px solid var(--gp-line-strong);
   border-radius: 12px;
-  background: var(--gp-well);
+  background: var(--gp-chip);
   overflow: hidden;
 }
 
-.term-bar {
+.install-bar {
   display: flex;
+  align-items: stretch;
   justify-content: space-between;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--gp-line);
-  font-size: 12.5px;
+  border-bottom: 1px solid var(--gp-line-strong);
+  padding: 0 6px 0 8px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tabs button {
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  font-size: 14px;
+  color: var(--gp-faint);
+}
+
+.tabs button:hover {
+  color: var(--gp-text);
+}
+
+.tabs button.on {
+  border-bottom-color: var(--gp-text);
+  color: var(--gp-text);
   font-weight: 500;
 }
 
-.term pre {
+.copy {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gp-muted);
+  font-size: 13px;
+}
+
+.copy:hover {
+  background: var(--gp-line);
+  color: var(--gp-text);
+}
+
+.install pre {
   margin: 0;
-  padding: 16px 18px 18px;
+  padding: 18px 20px 20px;
   overflow-x: auto;
   font-family: var(--vp-font-family-mono);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.75;
   color: var(--gp-text);
 }
 
-.term .c {
-  color: var(--gp-faint);
-}
-
-.term .v {
-  color: var(--gp-muted);
-}
-
-/* ---------- parts ---------- */
-
-section {
-  margin-top: 96px;
-}
-
-h2 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.preview {
-  padding-bottom: 32px;
-}
-
-.preview :deep(.shot) {
-  margin: 0;
-  border-radius: 12px;
-  box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.45);
-}
-
-.parts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  align-items: center;
-  padding-top: 48px;
-  border-top: 1px solid var(--gp-line);
-}
-
-@media (min-width: 1024px) {
-  .parts {
-    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
-    gap: 64px;
-  }
-}
-
-.parts-text > p {
-  margin: 8px 0 0;
-  color: var(--gp-muted);
-  font-size: 15px;
-}
-
-dl {
-  margin: 24px 0 0;
-}
-
-dt {
-  margin-top: 18px;
-  font-size: 14.5px;
-  font-weight: 600;
-}
-
-dd {
-  margin: 4px 0 0;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: var(--gp-muted);
-}
-
-.more {
-  display: inline-block;
-  margin-top: 24px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--gp-text);
-  text-decoration: underline;
-  text-decoration-color: var(--gp-line-strong);
-  text-underline-offset: 3px;
-}
-
-.more:hover {
-  text-decoration-color: currentColor;
-}
-
-/* ---------- index ---------- */
-
-.index {
-  padding-top: 48px;
-  border-top: 1px solid var(--gp-line);
-}
-
-.cols {
-  display: grid;
-  gap: 40px 32px;
-  margin-top: 32px;
-}
-
-@media (min-width: 640px) {
-  .cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .cols {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.who {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--gp-faint);
-}
-
-ul {
-  margin: 14px 0 0;
+.install pre code {
+  font: inherit;
+  background: none;
   padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--gp-line);
 }
 
-li a {
-  display: block;
-  padding: 10px 0;
+.install pre .c {
+  color: var(--gp-faint);
+}
+
+.install-note {
+  margin: 0;
+  border-top: 1px solid var(--gp-line-strong);
+  padding: 12px 20px;
+  font-size: 13.5px;
+  color: var(--gp-faint);
+}
+
+.side {
+  flex: 1 1 280px;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  padding-top: 6px;
+}
+
+.side a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 0;
   border-bottom: 1px solid var(--gp-line);
   text-decoration: none;
 }
 
+.side a:first-child {
+  padding-top: 0;
+}
+
+.side svg {
+  flex: none;
+  color: var(--gp-faint);
+  transition: transform 0.15s;
+}
+
+.side a:hover svg {
+  transform: translateX(2px);
+  color: var(--gp-text);
+}
+
 .name {
   display: block;
-  font-size: 14px;
   font-weight: 500;
-  color: var(--gp-text);
 }
 
 .note {
   display: block;
-  margin-top: 1px;
+  font-size: 14px;
+  color: var(--gp-faint);
+}
+
+/* screenshots */
+
+.product {
+  position: relative;
+  z-index: 1;
+  margin-top: 72px;
+  margin-bottom: calc(-1 * var(--overlap));
+}
+
+.shot-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.shot-tabs button {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 14px;
+  color: var(--gp-faint);
+}
+
+.shot-tabs button:hover {
+  color: var(--gp-text);
+}
+
+.shot-tabs button.on {
+  border-color: var(--gp-line-strong);
+  background: var(--gp-chip);
+  color: var(--gp-text);
+  font-weight: 500;
+}
+
+figure {
+  margin: 0;
+}
+
+.frame {
+  border: 1px solid var(--gp-line-strong);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--gp-well);
+  box-shadow:
+    0 30px 80px -20px rgb(0 0 0 / 0.55),
+    0 12px 24px -12px rgb(0 0 0 / 0.35);
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+
+/* The caption sits below the band, on the page's own colours. */
+figcaption {
+  margin-top: 14px;
+  font-size: 14px;
+  color: #65635d;
+}
+
+:global(.dark) figcaption {
+  color: #8e8c86;
+}
+
+/* ---------- body ---------- */
+
+.body {
+  padding-top: var(--overlap);
+}
+
+.body > section,
+.body > .pair {
+  padding-top: 112px;
+}
+
+.body > section:first-child {
+  padding-top: 96px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  border-bottom: 1px solid var(--gp-text);
+  padding-bottom: 14px;
+  font-size: 15px;
+}
+
+h2 {
+  font-size: 28px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 40px 32px;
+  padding-top: 28px;
+}
+
+.cols h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.who {
+  margin: 2px 0 12px;
+  font-size: 14px;
+  color: var(--gp-faint);
+}
+
+.cols li {
+  border-top: 1px solid var(--gp-line);
+}
+
+.cols a {
+  display: block;
+  padding: 10px 0;
+  text-decoration: none;
+}
+
+.cols .name {
+  font-size: 15px;
+}
+
+.cols .note {
+  font-size: 13.5px;
+}
+
+/* comparison */
+
+.compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 64px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.compare-head > div:first-child {
+  max-width: 640px;
+}
+
+.compare-head p {
+  margin: 10px 0 0;
+  color: var(--gp-muted);
+  text-wrap: pretty;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 15px;
+}
+
+.table {
+  margin-top: 28px;
+  overflow-x: auto;
+  border: 1px solid var(--gp-line);
+  border-radius: 12px;
+}
+
+table {
+  display: table;
+  width: 100%;
+  min-width: 820px;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+
+tr {
+  background: transparent !important;
+  border: 0;
+  vertical-align: top;
+}
+
+th,
+td {
+  padding: 13px 18px;
+  border: 0;
+  border-top: 1px solid var(--gp-line);
+  text-align: left;
+}
+
+thead th {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  border-top: 0;
+  font-weight: 600;
+  width: 19.5%;
+}
+
+thead th:first-child {
+  width: 22%;
+}
+
+tbody th {
+  font-weight: 500;
+  color: var(--gp-muted);
+}
+
+td {
+  color: var(--gp-muted);
+}
+
+.us {
+  background: var(--gp-side);
+  color: var(--gp-text);
+  font-weight: 500;
+}
+
+thead .us {
+  font-weight: 600;
+}
+
+.checked {
+  margin: 12px 0 0;
   font-size: 13px;
   color: var(--gp-faint);
 }
 
-li a:hover .name {
-  text-decoration: underline;
-  text-decoration-color: var(--gp-line-strong);
-  text-underline-offset: 3px;
+/* releases and checklist */
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 64px 72px;
 }
 
-/* ---------- more ---------- */
-
-.more-row {
-  display: grid;
-  margin-top: 64px;
-  border: 1px solid var(--gp-line);
-  border-radius: 12px;
-  overflow: hidden;
+.releases {
+  flex: 999 1 520px;
+  min-width: 0;
 }
 
-@media (min-width: 640px) {
-  .more-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.checklist {
+  flex: 1 1 340px;
+  min-width: 0;
 }
 
-@media (min-width: 1024px) {
-  .more-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.releases li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--gp-line);
 }
 
-.more-row a {
-  padding: 16px 20px;
-  font-size: 14px;
+.tag {
+  flex: 0 0 150px;
+}
+
+.tag a {
+  font-size: 15px;
   font-weight: 500;
-  color: var(--gp-text);
   text-decoration: none;
-  box-shadow: -1px -1px 0 var(--gp-line);
-  transition: background-color 0.15s;
 }
 
-.more-row a:hover {
-  background: var(--gp-well);
+.date {
+  font-size: 13px;
+  color: var(--gp-faint);
+}
+
+.releases li p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--gp-muted);
+  text-wrap: pretty;
+}
+
+.after {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--gp-muted);
+}
+
+.checklist li {
+  display: flex;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--gp-line);
+  font-size: 15px;
+}
+
+.checklist strong {
+  font-weight: 500;
+}
+
+.box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  border: 1.5px solid var(--gp-line-strong);
+  border-radius: 4px;
+}
+
+.all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* help */
+
+.help h2 {
+  margin-bottom: 18px;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  border-top: 1px solid var(--gp-line);
+  border-left: 1px solid var(--gp-line);
+}
+
+.help-grid a {
+  display: block;
+  padding: 20px 22px 22px;
+  border-right: 1px solid var(--gp-line);
+  border-bottom: 1px solid var(--gp-line);
+  text-decoration: none;
+}
+
+.help-grid a:hover {
+  background: var(--gp-side);
+  color: var(--gp-text);
+}
+
+.help-grid .note {
+  margin-top: 2px;
+}
+
+/* ---------- footer ---------- */
+
+.foot {
+  margin-top: 128px;
+  background: var(--gp-side);
+  border-top: 1px solid var(--gp-line);
+}
+
+.foot .wrap {
+  padding-top: 56px;
+  padding-bottom: 32px;
+}
+
+.sitemap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 36px 28px;
+}
+
+.sitemap h3 {
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sitemap ul {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sitemap a,
+.legal a {
+  font-size: 14px;
+  color: var(--gp-muted);
+  text-decoration: none;
+}
+
+.sitemap a:hover,
+.legal a:hover {
+  color: var(--gp-text);
+}
+
+.legal {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--gp-line-strong);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  font-size: 13.5px;
+  color: var(--gp-muted);
+}
+
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding-top: 48px;
+  }
+
+  .lede {
+    font-size: 17px;
+  }
+
+  .body > section,
+  .body > .pair {
+    padding-top: 80px;
+  }
+
+  .body > section:first-child {
+    padding-top: 64px;
+  }
+
+  .foot {
+    margin-top: 96px;
+  }
 }
 </style>

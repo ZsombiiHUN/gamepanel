@@ -19,7 +19,16 @@
   --gp-warn: #a35a00;
   --gp-bad: #b42318;
   --gp-info: #55534e;
+}
 
+/*
+ * VitePress tokens, mapped onto ours. Declared again on the home page's dark
+ * band (.gp-band) and on the nav above it, so they resolve against the dark
+ * values there even when the rest of the site is light.
+ */
+:root,
+.gp-band,
+html:has(.gp-home) .VPNav {
   --vp-font-family-base: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --vp-font-family-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -86,8 +95,10 @@
   --vp-shadow-3: 0 12px 32px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06);
 }
 
-/* Dark: the panel's default look. */
-.dark {
+/* Dark: the panel's default look. The home page's band is always dark. */
+.dark,
+.gp-band,
+html:has(.gp-home) .VPNav {
   --gp-side: #0b0b0a;
   --gp-panel: #121211;
   --gp-well: #0d0d0c;
@@ -120,6 +131,19 @@ body {
 }
 
 /* ---------- Nav ---------- */
+
+/* On the home page the nav sits on the dark band, so it shows the dark logo. */
+html:not(.dark):has(.gp-home) .VPNavBarTitle .VPImage.dark {
+  display: block;
+}
+
+html:not(.dark):has(.gp-home) .VPNavBarTitle .VPImage.light {
+  display: none;
+}
+
+.VPContent:has(.gp-home) {
+  width: 100%;
+}
 
 .VPNavBar .title {
   border-bottom: 0 !important;
