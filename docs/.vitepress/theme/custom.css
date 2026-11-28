@@ -647,3 +647,96 @@ html:not(.dark):has(.gp-home) .VPNavBarTitle .VPImage.light {
   font-size: 15px;
   font-weight: 600;
 }
+
+/* ---------- Motion ----------
+   Layout.vue drives these. Page changes crossfade quickly because readers see
+   them all the time; the theme switch, which they rarely touch, gets a circle
+   that grows from the button. */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+
+html.vt-theme::view-transition-old(root),
+html.vt-theme::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* The sidebar's active chip is one element that slides to the open page. */
+#VPSidebarNav.has-marker {
+  position: relative;
+  isolation: isolate;
+}
+
+#VPSidebarNav.has-marker .VPSidebarItem.is-active > .item {
+  background: transparent;
+  box-shadow: none;
+}
+
+.gp-sidebar-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: 7px;
+  background: var(--gp-chip);
+  box-shadow: inset 0 0 0 1px var(--gp-line);
+  pointer-events: none;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.15s;
+}
+
+.gp-sidebar-marker.instant {
+  transition: none;
+}
+
+/* Copy buttons on code blocks: a press, then a small pop when it worked. */
+.vp-doc [class*='language-'] > button.copy {
+  transition:
+    border-color 0.25s,
+    background-color 0.25s,
+    opacity 0.25s,
+    transform 0.1s;
+}
+
+.vp-doc [class*='language-'] > button.copy:active {
+  transform: scale(0.94);
+}
+
+.vp-doc [class*='language-'] > button.copy.copied {
+  animation: gp-pop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vp-doc [class*='language-'] > button.copy.copied::before {
+  animation: gp-slide-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes gp-pop {
+  from {
+    transform: scale(0.86);
+  }
+}
+
+@keyframes gp-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-100% + 6px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-sidebar-marker,
+  .vp-doc [class*='language-'] > button.copy {
+    transition: none;
+  }
+
+  .vp-doc [class*='language-'] > button.copy.copied,
+  .vp-doc [class*='language-'] > button.copy.copied::before {
+    animation: none;
+  }
+}
