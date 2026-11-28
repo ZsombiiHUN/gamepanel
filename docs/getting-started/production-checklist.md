@@ -21,7 +21,7 @@ GamePanel is **pre-alpha**. It works end to end and is well tested, but it has n
 ## Running it
 
 - [ ] **systemd units** (or another supervisor) restart the panel and daemons after a crash or reboot. Examples: [panel](/panel/installing#_5-run-it-as-a-service), [node](/nodes/installing#run-it-as-a-service).
-- [ ] **Someone watches it.** There is no health endpoint or metrics endpoint yet. At least monitor that the panel's address answers and that the systemd units are active.
+- [ ] **Someone watches it.** Point your uptime monitoring at `/readyz`, and scrape `/metrics` if you run Prometheus, with an alert for nodes that are not connected. See [Monitoring](/panel/monitoring).
 - [ ] **You know how to upgrade** and how to go back. See [Upgrading](/panel/upgrading).
 - [ ] **Disk space** on the panel's database disk and the nodes' data disks is watched.
 
@@ -31,7 +31,6 @@ These are not built yet. Plan around them:
 
 | Gap | What to do meanwhile |
 |---|---|
-| No health or metrics endpoint | Check the login page over HTTPS from your monitoring |
 | No built-in panel backup command | Use `sqlite3 .backup` as shown in [Backing up the panel](/panel/backing-up) |
 | Activity and audit logs are never pruned | Watch the database size; it grows slowly |
 | Pterodactyl application API not built | Billing modules need the [GamePanel API](/server-creation#selling-servers-the-shop-api) |

@@ -72,7 +72,7 @@ Read this before you move anything that matters.
 - **SQLite only.** This is fine for one panel with many servers, but you cannot point several panels at one shared database.
 - **The console websocket is not Pterodactyl-compatible.** Bots that stream a console over Pterodactyl's websocket do not work. Bots that use the REST client API do.
 - **Browser file transfers go through the panel.** Uploads and downloads in the browser stream through the panel's connection, while Pterodactyl sends them straight to the node. For very large worlds, use [SFTP](/nodes/sftp), which goes to the node directly.
-- **No health or metrics endpoint**, and no CurseForge support.
+- **No CurseForge support.** The mod installer uses Modrinth only.
 - **Linux and Docker only.** No Windows game servers. Crafty and AMP run on Windows.
 - **A small community.** If you get stuck, you get help from the issue tracker and [Discussions](https://github.com/ZsombiiHUN/gamepanel/discussions), not from a large Discord or years of forum threads.
 
