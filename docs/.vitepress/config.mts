@@ -64,6 +64,7 @@ export default defineConfig({
       { text: 'Install', link: '/panel/installing' },
       { text: 'API', link: '/api/reference', activeMatch: '^/api/' },
       { text: 'Troubleshooting', link: '/troubleshooting' },
+      { text: 'Releases', link: 'https://github.com/ZsombiiHUN/gamepanel/releases' },
     ],
     sidebar: [
       {
