@@ -3,8 +3,9 @@
 // panel/installing.md, panel/docker.md and getting-started/quick-start.md, the
 // table from guides/compare.md, the releases from CHANGELOG.md and the
 // checklist from getting-started/production-checklist.md. Keep them in step.
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
+import { AnimatePresence, MotionConfig, animate, motion } from 'motion-v'
 
 const GH = 'https://github.com/ZsombiiHUN/gamepanel'
 
@@ -21,6 +22,14 @@ const shots = [
 ]
 const shotId = ref('console')
 const shot = computed(() => shots.find((s) => s.id === shotId.value)!)
+const shotDir = ref(1)
+const shotTouched = ref(false)
+function pickShot(id: string) {
+  if (id === shotId.value) return
+  shotDir.value = direction(shots, shotId.value, id)
+  shotTouched.value = true
+  shotId.value = id
+}
 
 /* ---------- install ---------- */
 
@@ -63,10 +72,14 @@ const installs: { id: string; label: string; lines: Line[]; note: string }[] = [
 ]
 const installId = ref('installer')
 const install = computed(() => installs.find((i) => i.id === installId.value)!)
+const installDir = ref(1)
 
 const copied = ref(false)
+const flash = ref<HTMLElement>()
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 function pickInstall(id: string) {
+  if (id === installId.value) return
+  installDir.value = direction(installs, installId.value, id)
   installId.value = id
   copied.value = false
 }
@@ -78,9 +91,61 @@ async function copy() {
     return
   }
   copied.value = true
+  if (flash.value) animate(flash.value, { opacity: [0, 1, 0] }, { duration: 0.7, times: [0, 0.12, 1], ease: 'easeOut' })
   clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => (copied.value = false), 1600)
 }
+
+/* ---------- motion ----------
+   Only things the visitor does move, and only to show what changed: the tab
+   marker slides to the tab they picked, the old content leaves away from it and
+   the new one arrives from its side. Exits are quicker than entrances. With
+   reduced motion on, MotionConfig turns the movement into plain fades. */
+
+// Which way the picked tab lies: 1 to the right, -1 to the left. With reduced
+// motion it is 0, so the content does not travel at all and only fades.
+function direction(list: { id: string }[], from: string, to: string) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
+  return Math.sign(list.findIndex((x) => x.id === to) - list.findIndex((x) => x.id === from))
+}
+
+const ease = [0.22, 1, 0.36, 1] as const
+const glide = { type: 'spring', bounce: 0, visualDuration: 0.28 } as const
+
+const swap = {
+  enter: (d: number) => ({ opacity: 0, x: 18 * d, filter: 'blur(2px)' }),
+  center: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: 0.22, ease } },
+  exit: (d: number) => ({ opacity: 0, x: -12 * d, filter: 'blur(2px)', transition: { duration: 0.14, ease: 'easeIn' } }),
+}
+
+// The new screenshot fades in over the old one, which stays put until it is
+// covered: two half-transparent screenshots would dim the frame mid-change.
+const scene = {
+  enter: (d: number) => ({ opacity: 0, scale: 0.985, x: 14 * d, zIndex: 1 }),
+  center: { opacity: 1, scale: 1, x: 0, zIndex: 1, transition: { duration: 0.3, ease } },
+  exit: { opacity: 0, zIndex: 0, transition: { delay: 0.26, duration: 0.01 } },
+}
+
+// The install box eases to the height of the new commands, so what sits under
+// it does not jump.
+const swapInner = ref<HTMLElement>()
+const swapHeight = ref<number>()
+let ro: ResizeObserver | undefined
+onMounted(() => {
+  if (swapInner.value) {
+    ro = new ResizeObserver(([e]) => (swapHeight.value = e.borderBoxSize?.[0]?.blockSize ?? e.target.getBoundingClientRect().height))
+    ro.observe(swapInner.value)
+  }
+  // Fetch the other screenshots once the page is idle, so a tab never shows a
+  // blank frame while its image loads.
+  const preload = () => shots.forEach((s) => (new Image().src = withBase(`/screenshots/${s.id}-dark.webp`)))
+  if ('requestIdleCallback' in window) requestIdleCallback(preload, { timeout: 3000 })
+  else setTimeout(preload, 1500)
+})
+onBeforeUnmount(() => {
+  ro?.disconnect()
+  clearTimeout(copiedTimer)
+})
 
 /* ---------- documentation index ---------- */
 
@@ -187,6 +252,7 @@ const sitemap: { title: string; items: [string, string][] }[] = [
 </script>
 
 <template>
+  <MotionConfig reduced-motion="user">
   <div class="gp-home">
     <!-- The dark band: always dark, like the panel itself. -->
     <div class="band gp-band">
@@ -226,16 +292,50 @@ const sitemap: { title: string; items: [string, string][] }[] = [
                   @click="pickInstall(i.id)"
                 >
                   {{ i.label }}
+                  <motion.span v-if="i.id === installId" layout-id="install-ink" class="ink" :transition="glide" />
                 </button>
               </div>
-              <button type="button" class="copy" aria-label="Copy the commands" @click="copy">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
-                <span aria-live="polite">{{ copied ? 'Copied' : 'Copy' }}</span>
+              <button type="button" class="copy" :class="{ done: copied }" aria-label="Copy the commands" @click="copy">
+                <span class="icon" aria-hidden="true">
+                  <AnimatePresence :initial="false">
+                    <motion.svg
+                      v-if="!copied"
+                      key="copy"
+                      width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                      :initial="{ opacity: 0, scale: 0.6 }"
+                      :animate="{ opacity: 1, scale: 1 }"
+                      :exit="{ opacity: 0, scale: 0.6 }"
+                      :transition="{ duration: 0.12 }"
+                    ><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></motion.svg>
+                    <motion.svg
+                      v-else
+                      key="done"
+                      width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+                      :initial="{ opacity: 0, scale: 0.6 }"
+                      :animate="{ opacity: 1, scale: 1 }"
+                      :exit="{ opacity: 0, scale: 0.6 }"
+                      :transition="{ duration: 0.12 }"
+                    ><motion.path d="M20 6 9 17l-5-5" :initial="{ pathLength: 0 }" :animate="{ pathLength: 1 }" :transition="{ duration: 0.26, ease: 'easeOut', delay: 0.04 }" /></motion.svg>
+                  </AnimatePresence>
+                </span>
+                <span class="label" aria-hidden="true"><span class="a">Copy</span><span class="b">Copied</span></span>
+                <span class="sr" aria-live="polite">{{ copied ? 'Copied' : '' }}</span>
               </button>
             </div>
-            <pre><code><span v-for="(l, n) in install.lines" :key="n" :class="{ c: l.comment }">{{ l.text }}
+            <motion.div class="swap" :initial="false" :animate="swapHeight === undefined ? {} : { height: swapHeight }" :transition="glide">
+              <div ref="swapInner" class="swap-inner">
+                <AnimatePresence mode="popLayout" :initial="false" :custom="installDir">
+                  <motion.div :key="installId" class="swap-item" :custom="installDir" initial="enter" animate="center" exit="exit" :variants="swap">
+                    <div class="code">
+                      <pre><code><span v-for="(l, n) in install.lines" :key="n" :class="{ c: l.comment }">{{ l.text }}
 </span></code></pre>
-            <p class="install-note">{{ install.note }}</p>
+                      <span ref="flash" class="flash" aria-hidden="true" />
+                    </div>
+                    <p class="install-note">{{ install.note }}</p>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </motion.div>
           </div>
 
           <nav class="side" aria-label="Where to start">
@@ -262,16 +362,36 @@ const sitemap: { title: string; items: [string, string][] }[] = [
               type="button"
               :class="{ on: s.id === shotId }"
               :aria-pressed="s.id === shotId"
-              @click="shotId = s.id"
+              @click="pickShot(s.id)"
             >
-              {{ s.label }}
+              <motion.span v-if="s.id === shotId" layout-id="shot-pill" class="pill" :transition="glide" />
+              <span class="t">{{ s.label }}</span>
             </button>
           </div>
           <figure>
             <div class="frame">
-              <img :src="withBase(`/screenshots/${shot.id}-dark.webp`)" :alt="shot.alt" width="1440" height="900" decoding="async" />
+              <AnimatePresence :initial="false" :custom="shotDir">
+                <motion.img
+                  :key="shot.id"
+                  :src="withBase(`/screenshots/${shot.id}-dark.webp`)"
+                  :alt="shot.alt"
+                  width="1440"
+                  height="900"
+                  decoding="async"
+                  :custom="shotDir"
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  :variants="scene"
+                />
+              </AnimatePresence>
             </div>
-            <figcaption>{{ shot.caption }}</figcaption>
+            <motion.figcaption
+              :key="shot.id"
+              :initial="shotTouched ? { opacity: 0 } : false"
+              :animate="{ opacity: 1 }"
+              :transition="{ duration: 0.2, delay: 0.06 }"
+            >{{ shot.caption }}</motion.figcaption>
           </figure>
         </div>
       </div>
@@ -411,6 +531,7 @@ const sitemap: { title: string; items: [string, string][] }[] = [
       </div>
     </footer>
   </div>
+  </MotionConfig>
 </template>
 
 <style scoped>
@@ -467,6 +588,15 @@ ol {
 button {
   font: inherit;
   cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    transform 0.1s;
+}
+
+/* A press registers at once, before anything else happens. */
+button:active {
+  transform: scale(0.97);
 }
 
 .sr {
@@ -597,10 +727,10 @@ h1 {
 }
 
 .tabs button {
+  position: relative;
   height: 46px;
   padding: 0 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   background: transparent;
   font-size: 14px;
@@ -612,9 +742,18 @@ h1 {
 }
 
 .tabs button.on {
-  border-bottom-color: var(--gp-text);
   color: var(--gp-text);
-  font-weight: 500;
+}
+
+/* The underline is one element that slides from tab to tab. */
+.ink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--gp-text);
 }
 
 .copy {
@@ -634,6 +773,70 @@ h1 {
 .copy:hover {
   background: var(--gp-line);
   color: var(--gp-text);
+}
+
+.copy.done,
+.copy.done:hover {
+  color: var(--gp-good);
+}
+
+.copy .icon {
+  display: grid;
+  width: 14px;
+  height: 14px;
+}
+
+.copy .icon > * {
+  grid-area: 1 / 1;
+}
+
+/* Both words sit in one cell, so the button keeps its width when it changes. */
+.copy .label {
+  display: grid;
+  justify-items: start;
+}
+
+.copy .label > span {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.15s,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.copy .label .b,
+.copy.done .label .a {
+  opacity: 0;
+  transform: translateY(5px);
+}
+
+.copy.done .label .a {
+  transform: translateY(-5px);
+}
+
+.copy.done .label .b {
+  opacity: 1;
+  transform: none;
+}
+
+.swap {
+  overflow: hidden;
+}
+
+.swap-inner {
+  position: relative;
+}
+
+.code {
+  position: relative;
+}
+
+/* Lights up the commands for a moment when they are copied. */
+.flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--gp-good) 12%, transparent);
 }
 
 .install pre {
@@ -726,6 +929,7 @@ h1 {
 }
 
 .shot-tabs button {
+  position: relative;
   height: 36px;
   padding: 0 14px;
   border: 1px solid transparent;
@@ -740,10 +944,20 @@ h1 {
 }
 
 .shot-tabs button.on {
-  border-color: var(--gp-line-strong);
-  background: var(--gp-chip);
   color: var(--gp-text);
-  font-weight: 500;
+}
+
+/* One pill that slides to the picked screen. */
+.pill {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--gp-line-strong);
+  border-radius: 8px;
+  background: var(--gp-chip);
+}
+
+.shot-tabs .t {
+  position: relative;
 }
 
 figure {
@@ -751,6 +965,7 @@ figure {
 }
 
 .frame {
+  display: grid;
   border: 1px solid var(--gp-line-strong);
   border-radius: 14px;
   overflow: hidden;
@@ -761,6 +976,7 @@ figure {
 }
 
 .frame img {
+  grid-area: 1 / 1;
   display: block;
   width: 100%;
   height: auto;
@@ -1118,6 +1334,17 @@ thead .us {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .copy .label > span {
+    transition: none;
+  }
+
+  button:active {
+    transform: none;
+  }
 }
 
 @media (max-width: 640px) {

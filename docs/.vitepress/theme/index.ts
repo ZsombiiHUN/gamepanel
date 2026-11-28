@@ -3,6 +3,7 @@ import type { Theme } from 'vitepress'
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import './custom.css'
+import Layout from './Layout.vue'
 import Home from './Home.vue'
 import SystemMap from './SystemMap.vue'
 import PageActions from './PageActions.vue'
@@ -11,6 +12,7 @@ import Shot from './Shot.vue'
 
 export default {
   extends: DefaultTheme,
+  Layout,
   enhanceApp({ app }) {
     app.component('Home', Home)
     app.component('SystemMap', SystemMap)
