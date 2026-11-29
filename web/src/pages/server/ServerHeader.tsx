@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Check, Copy, Loader2, MoreVertical, Play, RotateCw, Skull, Square } from "lucide-react";
 import { api, call, type components } from "../../api/client";
 import { invalidates, keys } from "../../api/queries";
@@ -30,10 +31,12 @@ export function ServerHeader({
   const power = useMutation({
     mutationFn: (action: PowerAction) => call(api.POST("/servers/{uuid}/power", { params: { path: { uuid } }, body: { action } })),
     meta: invalidates(keys.server(uuid)),
+    onSuccess: (_data, action) => toast.success(t(`toast.${action}`)),
   });
   const reinstall = useMutation({
     mutationFn: () => call(api.POST("/servers/{uuid}/reinstall", { params: { path: { uuid } } })),
     meta: invalidates(keys.server(uuid)),
+    onSuccess: () => toast.success(t("toast.reinstallStarted")),
   });
   // The panel answers before a slow action (a graceful stop) is done, so the
   // buttons stay held from an accepted action until the state moves on, or

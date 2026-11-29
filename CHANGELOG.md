@@ -11,6 +11,22 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Added
+
+- A short confirmation pops up in the corner after one-click actions: power
+  buttons, reinstall, starting, deleting or restoring a backup, and running or
+  deleting a schedule.
+- The new-schedule form says in words when the cron expression runs ("Every 15
+  minutes, between 09:00 and 17:59, Monday through Friday"), and warns when it
+  does not parse.
+
+### Changed
+
+- Schedules describe any cron expression in plain words, not only daily and
+  hourly ones.
+- Folders with more than 300 entries (world region files, big mod packs) stay
+  fast: the file list renders only the rows near the screen.
+
 ### Fixed
 
 - Server cards no longer cut off memory and disk use at common window widths

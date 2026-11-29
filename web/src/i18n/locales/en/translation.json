@@ -659,8 +659,6 @@
     "tasksRunInOrderA": "Tasks (run in order; a failure stops the schedule unless marked to continue)",
     "addTask": "Add task",
     "createSchedule": "Create schedule",
-    "everyDayAt": "Every day at {{time}}",
-    "everyHourAt": "Every hour at :{{minute}}",
     "count_one": "{{count}} schedule",
     "count_other": "{{count}} schedules",
     "onlyWhileRunning": "only while running",
@@ -684,7 +682,8 @@
     "leaveOut": "Leave out (comma separated, e.g. logs, *.tmp)",
     "waitSeconds": "Wait (s)",
     "continueOnFailure": "continue on failure",
-    "removeTask": "Remove task {{n}}"
+    "removeTask": "Remove task {{n}}",
+    "invalidCron": "Not a valid cron expression"
   },
   "usersTab": {
     "custom": "Custom",
@@ -1549,5 +1548,17 @@
       "busy": "Starting or installing",
       "problem": "Needs attention"
     }
+  },
+  "toast": {
+    "start": "Starting the server",
+    "stop": "Stopping the server",
+    "restart": "Restarting the server",
+    "kill": "Server killed",
+    "reinstallStarted": "Reinstall started",
+    "backupStarted": "Backup started",
+    "backupDeleted": "Backup deleted",
+    "restoreStarted": "Restore started",
+    "scheduleRunning": "Schedule started",
+    "scheduleDeleted": "Schedule deleted"
   }
 }
