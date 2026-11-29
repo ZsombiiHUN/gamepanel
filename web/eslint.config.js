@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import globals from "globals";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
+import { plugin as shadcn } from "@shadcn/lint";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -67,6 +68,17 @@ export default tseslint.config(
 		// Plain JS config files are not part of a TypeScript project.
 		files: ["**/*.js"],
 		...tseslint.configs.disableTypeChecked,
+	},
+	{
+		// Tailwind silently drops classes it cannot generate (typos) or cannot see at build time (`bg-${x}`).
+		files: ["src/**/*.tsx"],
+		plugins: { shadcn },
+		// No components.json, so name the shared component directory for the component-only checks.
+		settings: { shadcn: { componentImports: ["(^|/)components/"] } },
+		rules: {
+			"shadcn/no-unknown-classes": "error",
+			"shadcn/require-static-classes": "error",
+		},
 	},
 	{
 		// Query keys live in one place so a typo is a compile error, not a cache that never refreshes.
