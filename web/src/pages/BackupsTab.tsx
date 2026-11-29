@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Archive, Cloud, Download, Loader2, Lock, LockOpen, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { api, call } from "../api/client";
 import { backupsQuery, invalidates, keys, serverQuery } from "../api/queries";
@@ -26,11 +27,13 @@ export function BackupsTab({ uuid }: { uuid: string }) {
     onSuccess: () => {
       setName("");
       closeForm();
+      toast.success(t("toast.backupStarted"));
     },
   });
   const remove = useMutation({
     mutationFn: (backup: string) => call(api.DELETE("/servers/{uuid}/backups/{backup}", { params: { path: { uuid, backup } } })),
     meta,
+    onSuccess: () => toast.success(t("toast.backupDeleted")),
   });
   const lock = useMutation({
     mutationFn: (v: { backup: string; locked: boolean }) =>
@@ -42,6 +45,7 @@ export function BackupsTab({ uuid }: { uuid: string }) {
     mutationFn: (backup: string) =>
       call(api.POST("/servers/{uuid}/backups/{backup}/restore", { params: { path: { uuid, backup } }, body: { truncate } })),
     meta,
+    onSuccess: () => toast.success(t("toast.restoreStarted")),
   });
   const restoring = list.data?.some((b) => b.restore_status === "running") ?? false;
 

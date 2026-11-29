@@ -28,6 +28,7 @@ import { dirQuery, invalidatesAlways, keys, serverQuery } from "../api/queries";
 import { SearchInput } from "../components/SearchInput";
 import { ErrorBox, Spinner } from "../components/ui";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useVirtualRows } from "../hooks/useVirtualRows";
 import { useFileSearch } from "../hooks/useFileSearch";
 import { useSearchText } from "../hooks/useSearchText";
 import { useUploads } from "../hooks/useUploads";
@@ -85,14 +86,16 @@ export function FilesTab({ uuid }: { uuid: string }) {
 
   const entries = [...(list.data ?? [])].sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
   const crumbs = dir.split("/").filter(Boolean);
+  const rows: Row[] = needle
+    ? (found?.hits ?? []).map((h) => ({ ...h, mode: h.mode ?? 0, parent: parentPath(h.path) }))
+    : entries.map((f) => ({ ...f, path: joinPath(dir, f.name), parent: "" }));
+  // Big folders (a world's region files, a mod pack) render only the rows near the viewport.
+  const { anchor: bodyRef, measure: rowRef, ...virtual } = useVirtualRows(rows.length);
 
   if (openFile) {
     return <FileEditor uuid={uuid} path={openFile} onClose={() => setOpenFile(null)} onDeleted={() => setOpenFile(null)} />;
   }
 
-  const rows: Row[] = needle
-    ? (found?.hits ?? []).map((h) => ({ ...h, mode: h.mode ?? 0, parent: parentPath(h.path) }))
-    : entries.map((f) => ({ ...f, path: joinPath(dir, f.name), parent: "" }));
   const open = (f: { dir: boolean; path: string }) => {
     if (f.dir) {
       setQ("");
@@ -378,7 +381,7 @@ export function FilesTab({ uuid }: { uuid: string }) {
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={bodyRef}>
                 {dir !== "/" && !needle && (
                   <tr className="border-t border-line">
                     <td />
@@ -403,68 +406,75 @@ export function FilesTab({ uuid }: { uuid: string }) {
                     </td>
                   </tr>
                 )}
-                {rows.map((f) => (
-                  <tr
-                    key={f.path}
-                    className={`group border-t border-line hover:bg-row-hover ${selected.has(f.path) ? "bg-indigo-500/5" : ""}`}
-                  >
-                    <td className="py-2.5 pl-4">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 accent-indigo-500"
-                        aria-label={t("filesTab.select", { name: f.path.slice(1) })}
-                        checked={selected.has(f.path)}
-                        onChange={() => toggle(f.path)}
-                      />
-                    </td>
-                    <td className="px-2 py-2.5">
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-3 rounded text-left text-[14.5px] text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500"
-                        onClick={() => open(f)}
-                      >
-                        {f.dir ? (
-                          <Folder className="h-[17px] w-[17px] shrink-0 text-indigo-400" aria-hidden />
-                        ) : isArchive(f.name) ? (
-                          <FileArchive className="h-[17px] w-[17px] shrink-0 text-warn-text" aria-hidden />
-                        ) : (
-                          <FileIcon className="h-[17px] w-[17px] shrink-0 text-zinc-500" aria-hidden />
-                        )}
-                        <span className="break-all">
-                          {f.name}
-                          {f.parent && (
-                            <span className="ml-2 font-mono text-xs text-zinc-500">
-                              <span className="sr-only">{t("filesTab.in")} </span>
-                              {f.parent}
-                            </span>
+                {virtual.top > 0 && <tr aria-hidden style={{ height: virtual.top }} />}
+                {virtual.indexes
+                  .map((i) => rows[i])
+                  .filter((f) => f !== undefined)
+                  .map((f, n) => (
+                    <tr
+                      key={f.path}
+                      ref={rowRef}
+                      data-index={virtual.indexes[n]}
+                      className={`group border-t border-line hover:bg-row-hover ${selected.has(f.path) ? "bg-indigo-500/5" : ""}`}
+                    >
+                      <td className="py-2.5 pl-4">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-indigo-500"
+                          aria-label={t("filesTab.select", { name: f.path.slice(1) })}
+                          checked={selected.has(f.path)}
+                          onChange={() => toggle(f.path)}
+                        />
+                      </td>
+                      <td className="px-2 py-2.5">
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-3 rounded text-left text-[14.5px] text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500"
+                          onClick={() => open(f)}
+                        >
+                          {f.dir ? (
+                            <Folder className="h-[17px] w-[17px] shrink-0 text-indigo-400" aria-hidden />
+                          ) : isArchive(f.name) ? (
+                            <FileArchive className="h-[17px] w-[17px] shrink-0 text-warn-text" aria-hidden />
+                          ) : (
+                            <FileIcon className="h-[17px] w-[17px] shrink-0 text-zinc-500" aria-hidden />
                           )}
+                          <span className="break-all">
+                            {f.name}
+                            {f.parent && (
+                              <span className="ml-2 font-mono text-xs text-zinc-500">
+                                <span className="sr-only">{t("filesTab.in")} </span>
+                                {f.parent}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[12.5px] text-zinc-400">{f.dir ? "-" : formatBytes(f.size)}</td>
+                      <td className="hidden px-3 py-2.5 font-mono text-[12.5px] text-zinc-500 md:table-cell">
+                        {f.mode ? modeString(f.mode) : "-"}
+                      </td>
+                      <td className="hidden px-3 py-2.5 text-[13px] text-zinc-400 sm:table-cell">
+                        {f.mod_unix ? new Date(f.mod_unix * 1000).toLocaleString() : "-"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <span className="inline-flex items-center gap-0.5">
+                          {!f.dir && (
+                            <a
+                              href={downloadUrl(uuid, f.path)}
+                              download
+                              className={`${iconBtn} opacity-60 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100`}
+                              aria-label={t("filesTab.downloadName", { name: f.path.slice(1) })}
+                            >
+                              <Download className="h-4 w-4" aria-hidden />
+                            </a>
+                          )}
+                          <RowMenu label={t("filesTab.actionsFor", { name: f.path.slice(1) })} items={menu(f)} />
                         </span>
-                      </button>
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[12.5px] text-zinc-400">{f.dir ? "-" : formatBytes(f.size)}</td>
-                    <td className="hidden px-3 py-2.5 font-mono text-[12.5px] text-zinc-500 md:table-cell">
-                      {f.mode ? modeString(f.mode) : "-"}
-                    </td>
-                    <td className="hidden px-3 py-2.5 text-[13px] text-zinc-400 sm:table-cell">
-                      {f.mod_unix ? new Date(f.mod_unix * 1000).toLocaleString() : "-"}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <span className="inline-flex items-center gap-0.5">
-                        {!f.dir && (
-                          <a
-                            href={downloadUrl(uuid, f.path)}
-                            download
-                            className={`${iconBtn} opacity-60 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100`}
-                            aria-label={t("filesTab.downloadName", { name: f.path.slice(1) })}
-                          >
-                            <Download className="h-4 w-4" aria-hidden />
-                          </a>
-                        )}
-                        <RowMenu label={t("filesTab.actionsFor", { name: f.path.slice(1) })} items={menu(f)} />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  ))}
+                {virtual.bottom > 0 && <tr aria-hidden style={{ height: virtual.bottom }} />}
               </tbody>
             </table>
           </div>

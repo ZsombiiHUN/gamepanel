@@ -1,11 +1,12 @@
 import { useState, type SubmitEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import cronstrue from "cronstrue";
 import { Database, Loader2, Play, Plus, Power, Terminal, Trash2, X } from "lucide-react";
 import { api, call } from "../api/client";
 import { invalidates, keys, refreshLater, schedulesQuery } from "../api/queries";
 import { ErrorBox, Field } from "../components/ui";
 import { useTranslation } from "react-i18next";
-import i18n from "../i18n";
 
 type Action = "command" | "power" | "backup";
 interface TaskDraft {
@@ -18,14 +19,16 @@ interface TaskDraft {
 const blankTask = (): TaskDraft => ({ action: "command", payload: "", offset_seconds: 0, continue_on_failure: false });
 const when = (secs: number) =>
   secs ? new Date(secs * 1000).toLocaleString(undefined, { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "-";
-const pad = (n: string) => n.padStart(2, "0");
-/** Plain words for the common "every day at hh:mm" shapes; anything else stays as cron. */
-function humanCron(c: string): string {
-  const m = /^(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(c.trim());
-  if (m?.[1] && m[2]) return i18n.t("schedulesTab.everyDayAt", { time: `${pad(m[2])}:${pad(m[1])}` });
-  const h = /^(\d{1,2}) \* \* \* \*$/.exec(c.trim());
-  if (h?.[1]) return i18n.t("schedulesTab.everyHourAt", { minute: pad(h[1]) });
-  return c;
+/**
+ * A cron expression in plain words ("At 04:00"), or null when it does not parse.
+ * cronstrue's English is the default; register its locale files here when the panel gains other languages.
+ */
+function describeCron(c: string): string | null {
+  try {
+    return cronstrue.toString(c, { use24HourTimeFormat: true, verbose: false });
+  } catch {
+    return null;
+  }
 }
 
 export function SchedulesTab({ uuid }: { uuid: string }) {
@@ -72,11 +75,15 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
   const remove = useMutation({
     mutationFn: (id: number) => call(api.DELETE("/servers/{uuid}/schedules/{id}", { params: { path: { uuid, id } } })),
     meta,
+    onSuccess: () => toast.success(t("toast.scheduleDeleted")),
   });
   const run = useMutation({
     mutationFn: (id: number) => call(api.POST("/servers/{uuid}/schedules/{id}/run", { params: { path: { uuid, id } } })),
     // Tasks run in the background; look again shortly for the result.
-    onSuccess: () => refreshLater(qc, keys.schedules(uuid), 2500),
+    onSuccess: () => {
+      toast.success(t("toast.scheduleRunning"));
+      refreshLater(qc, keys.schedules(uuid), 2500);
+    },
   });
 
   const submit = (e: SubmitEvent) => {
@@ -142,7 +149,7 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
               <div className="min-w-0 flex-1 basis-60">
                 <div className="text-[15px] font-medium">{s.name}</div>
                 <div className="mt-0.5 text-[13px] text-zinc-400">
-                  {humanCron(s.cron)}
+                  {describeCron(s.cron) ?? s.cron}
                   {s.only_when_online && ` · ${t("schedulesTab.onlyWhileRunning")}`}
                 </div>
               </div>
@@ -219,6 +226,9 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
               {(id) => <input id={id} className="input font-mono" required value={cron} onChange={(e) => setCron(e.target.value)} />}
             </Field>
           </div>
+          <p className="text-[13px] text-zinc-400" aria-live="polite">
+            {describeCron(cron) ?? <span className="text-warn-text">{t("schedulesTab.invalidCron")}</span>}
+          </p>
           <label className="flex items-center gap-2 text-sm text-zinc-300">
             <input type="checkbox" checked={onlyOnline} onChange={(e) => setOnlyOnline(e.target.checked)} />{" "}
             {t("schedulesTab.onlyRunWhileTheServer")}

@@ -245,3 +245,22 @@ describe("Files tab: managing files", () => {
     await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/files/folder`)[0]?.body).toEqual({ path: "/worlds" }));
   });
 });
+
+describe("Files tab: big folders", () => {
+  const regions = Array.from({ length: 2000 }, (_, i) => f(`r.${String(i).padStart(4, "0")}.mca`));
+
+  it("renders only the rows near the viewport, and Select all still takes every file", async () => {
+    await open({ "/": regions }, {}, "r.0000.mca");
+    const rendered = screen.getAllByRole("checkbox", { name: /^Select r\./ });
+    expect(rendered.length).toBeGreaterThan(10);
+    expect(rendered.length).toBeLessThan(200);
+    expect(screen.queryByText("r.1999.mca")).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    expect(await screen.findByText(/2000 selected/)).toBeTruthy();
+  });
+
+  it("keeps every row in the page for an ordinary folder", async () => {
+    await open();
+    expect(names()).toHaveLength(5);
+  });
+});

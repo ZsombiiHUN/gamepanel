@@ -7,6 +7,7 @@ import "./i18n";
 import { createAppRouter } from "./router";
 import { setUnauthorizedHandler } from "./api/client";
 import { queryClient } from "./queryClient";
+import { Toaster } from "./components/Toaster";
 
 const router = createAppRouter(queryClient);
 
@@ -21,6 +22,7 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <Toaster />
     </QueryClientProvider>
   </StrictMode>,
 );
