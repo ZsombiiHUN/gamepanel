@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -83,6 +84,11 @@ type Deps struct {
 	// MetricsToken is the bearer token /metrics wants
 	// (GAMEPANEL_METRICS_TOKEN); empty means /metrics is not served.
 	MetricsToken string
+	// PanelName is what the panel calls itself ("" = DefaultPanelName).
+	PanelName string
+	// Locked lists the settings (store.Setting* keys) an environment
+	// variable fixes, which first-run setup shows but cannot change.
+	Locked []string
 }
 
 type App struct {
@@ -110,6 +116,9 @@ type App struct {
 	// order, to the goroutine that keeps install statuses (see webhooks.go).
 	hookWake chan struct{}
 	states   stateQueue
+	// live holds the settings that first-run setup can change while the
+	// panel runs (see setup.go); Deps keeps the values it started with.
+	live atomic.Pointer[liveSettings]
 }
 
 type ctxKey struct{}
@@ -156,6 +165,7 @@ func New(d Deps) http.Handler {
 		Deps: d, limiter: newLimiter(10, time.Minute), fails: newLimiter(20, 15*time.Minute), mailLimit: newLimiter(10, 15*time.Minute),
 		hookWake: make(chan struct{}, 1), states: stateQueue{wake: make(chan struct{}, 1)},
 	}
+	a.live.Store(&liveSettings{PanelName: d.PanelName, PublicURL: d.PublicURL, Signup: d.Signup, RequireMFA: d.RequireMFA})
 	errLog.Store(d.Log)
 	if a.AuthRecheck <= 0 {
 		a.AuthRecheck = 10 * time.Second
@@ -231,6 +241,7 @@ func apiConfig() huma.Config {
 // register adds every API operation.
 func (a *App) register(api huma.API) {
 	a.registerAuth(api)
+	a.registerSetup(api)
 	a.registerAccount(api)
 	a.registerMFA(api)
 	a.registerSessions(api)

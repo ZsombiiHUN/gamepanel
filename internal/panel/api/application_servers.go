@@ -77,7 +77,7 @@ func (a *App) nodeAddress(n store.Node) string {
 	if n.SFTPHost != "" {
 		return n.SFTPHost
 	}
-	if u, err := url.Parse(a.PublicURL); err == nil && u.Hostname() != "" {
+	if u, err := url.Parse(a.publicURL()); err == nil && u.Hostname() != "" {
 		return u.Hostname()
 	}
 	return "0.0.0.0"

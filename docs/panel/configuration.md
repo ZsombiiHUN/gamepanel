@@ -1,6 +1,6 @@
 # Panel configuration reference
 
-The panel is configured only through environment variables. With systemd, put them in `/etc/gamepanel/panel.env` (see [Installing the panel](/panel/installing#_3-configure)). The panel reads them at start, so restart it after a change.
+The panel is configured through environment variables. A few (the name, public address, sign-up and two-factor policy) can also be chosen once, in the browser, during [first-run setup](/panel/installing#_4-finish-setup-in-the-browser); the panel keeps those in its database, and a variable that is set always wins over them. With systemd, put them in `/etc/gamepanel/panel.env` (see [Installing the panel](/panel/installing#_3-configure)). The panel reads them at start, so restart it after a change.
 
 The panel **refuses to start** when a setting is invalid, and says which one. It **warns** (and starts) for combinations that work but are probably a mistake, such as SMTP without a public URL.
 
@@ -12,6 +12,7 @@ The only command-line flag is `--addr`, which overrides `GAMEPANEL_ADDR`.
 |---|---|---|
 | `GAMEPANEL_ADDR` | `127.0.0.1:8080` | Address and port to listen on. Keep it on loopback behind a reverse proxy |
 | `GAMEPANEL_DB` | `./panel.db` | Path of the SQLite database. Created, and migrated to the current schema, at start. New files get mode `0600` |
+| `GAMEPANEL_NAME` | `GamePanel` | What the panel calls itself on the sign-in page and in the sidebar. First-run setup can set it too |
 | `GAMEPANEL_PUBLIC_URL` | unset | The panel's address as users see it, e.g. `https://panel.example.com`. Links in emails are built from it, never from a request's `Host` header. Passkeys and single sign-on need it; passkeys need a domain name (or `localhost`), not an IP address |
 | `GAMEPANEL_SECRET_KEY` | key file `<db>.key` | 64 hex characters (32 bytes) that encrypt two-factor secrets at rest. If unset, a key file is created next to the database with mode `0600`. **Back it up with the database**: without it, enrolled authenticators cannot be checked |
 

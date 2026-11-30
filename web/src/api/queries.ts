@@ -26,6 +26,7 @@ export const keys = {
   databaseHosts: ["database-hosts"] as const,
   activity: (uuid: string) => ["activity", uuid] as const,
   authOptions: ["auth-options"] as const,
+  setup: ["setup"] as const,
   invite: ["invite"] as const,
   identities: ["identities"] as const,
   passkeys: ["passkeys"] as const,
@@ -77,6 +78,13 @@ export const authOptionsQuery = queryOptions({
   queryKey: keys.authOptions,
   queryFn: () => call(api.GET("/auth/options")),
   staleTime: 5 * 60_000,
+});
+
+/** First-run setup: whether it is open, the settings it starts from and the bundled game templates. */
+export const setupQuery = queryOptions({
+  queryKey: keys.setup,
+  queryFn: () => call(api.GET("/setup")),
+  staleTime: 0,
 });
 
 /** Single sign-on links of the signed-in account. */

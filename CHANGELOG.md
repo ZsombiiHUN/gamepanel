@@ -13,6 +13,14 @@ Upgrade the panel and every node to the same version together. See
 
 ### Added
 
+- First-run setup in the browser. A panel without accounts sends visitors to
+  `/setup`, which asks for a one-time setup code from the panel's log (or
+  `panel setup-code`), then the first admin account, the panel's name, public
+  address, sign-up and two-factor policy, the bundled game templates to
+  install, and the first node, whose daemon token it shows at the end. The
+  choices are kept in the database; a `GAMEPANEL_*` variable that is set wins
+  and shows as locked.
+- `GAMEPANEL_NAME` names the panel on the sign-in page and in the sidebar.
 - A short confirmation pops up in the corner after one-click actions: power
   buttons, reinstall, starting, deleting or restoring a backup, and running or
   deleting a schedule.
@@ -22,6 +30,9 @@ Upgrade the panel and every node to the same version together. See
 
 ### Changed
 
+- `install.sh` no longer asks for the admin's email: it prints a setup code and
+  the rest is chosen in the browser. `--email` still makes the admin from the
+  terminal (and then sets `GAMEPANEL_REQUIRE_MFA=admins` as before).
 - Schedules describe any cron expression in plain words, not only daily and
   hourly ones.
 - Folders with more than 300 entries (world region files, big mod packs) stay

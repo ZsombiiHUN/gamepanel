@@ -635,8 +635,7 @@ panel_questions() {
 	if [ -f "$PANEL_HOME/panel.db" ]; then
 		check_line ok "keeping the existing database and its accounts"
 	elif [ -z "$EMAIL" ]; then
-		out '    %sThe first admin account; its password is made for you and shown at the end.%s\n' "$DIM" "$RST"
-		ask EMAIL "Admin email" "" check_email
+		check_line ok "First admin and settings" "chosen in the browser after install (setup code shown at the end)"
 	fi
 	if [ "$CADDY" = auto ] || [ "$CADDY" = busy ]; then
 		if command -v caddy >/dev/null; then
@@ -667,8 +666,10 @@ GAMEPANEL_ADDR=127.0.0.1:8080
 GAMEPANEL_DB=$PANEL_HOME/panel.db
 GAMEPANEL_PUBLIC_URL=https://$DOMAIN
 GAMEPANEL_TRUSTED_PROXIES=127.0.0.1,::1
-GAMEPANEL_REQUIRE_MFA=admins
 EOF
+		# With --email the admin is made here, so the two-factor policy is
+		# too; otherwise first-run setup in the browser asks for it.
+		[ -z "$EMAIL" ] || echo "GAMEPANEL_REQUIRE_MFA=admins" >>"$ETC/panel.env"
 		chown root:gamepanel "$ETC/panel.env"
 		chmod 0640 "$ETC/panel.env"
 	else
@@ -680,6 +681,13 @@ EOF
 	fi
 	install -m 0644 "$TMP/packaging/systemd/gamepanel.service" /etc/systemd/system/gamepanel.service
 	systemctl daemon-reload
+}
+
+# setup_code saves the code that unlocks first-run setup in the browser
+# (empty once the panel has an account).
+setup_code() {
+	runuser -u gamepanel -- sh -c "set -a; . $ETC/panel.env; exec $BIN/panel setup-code" 2>/dev/null |
+		sed -n 's/^ *\([A-Z0-9]\{4\}-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}\) *$/\1/p' >"$TMP/setup-code" || true
 }
 
 create_admin() {
@@ -723,7 +731,11 @@ cmd_panel() {
 	local -a plan=("GamePanel $VERSION ($(arch)), checked against the release's checksums"
 		"$BIN/panel, settings in $ETC/panel.env, data in $PANEL_HOME"
 		"systemd service gamepanel, listening on 127.0.0.1:8080")
-	[ -n "$EMAIL" ] && plan+=("the first admin, $EMAIL")
+	if [ -n "$EMAIL" ]; then
+		plan+=("the first admin, $EMAIL")
+	elif [ "$HAD_DB" -eq 0 ]; then
+		plan+=("a setup code, to finish setting up in your browser")
+	fi
 	[ "$CADDY" = no ] || plan+=("Caddy for https://$DOMAIN")
 	ready "${plan[@]}"
 
@@ -737,6 +749,7 @@ cmd_panel() {
 	run "Installing the panel" panel_files
 	[ -n "$EMAIL" ] && run "Creating the admin account" create_admin
 	run "Starting the panel" start_panel
+	[ "$HAD_DB" -eq 1 ] || [ -n "$EMAIL" ] || setup_code
 	record_terms panel
 	if [ "$CADDY" != no ]; then
 		if ! command -v caddy >/dev/null; then
@@ -766,8 +779,10 @@ panel_done() {
 	if [ "$PRETTY" -eq 0 ]; then
 		say "Done: GamePanel $VERSION runs at https://$DOMAIN"
 		[ -s "$TMP/admin" ] && cat "$TMP/admin"
-		if [ "$HAD_DB" -eq 0 ] && [ ! -s "$TMP/admin" ]; then
-			echo "    Create an admin: sudo runuser -u gamepanel -- sh -c 'set -a; . $ETC/panel.env; exec panel create-admin you@example.com'"
+		if [ -s "$TMP/setup-code" ]; then
+			echo "    Finish setup: open https://$DOMAIN/setup and enter the setup code $(cat "$TMP/setup-code")"
+		elif [ "$HAD_DB" -eq 0 ] && [ ! -s "$TMP/admin" ]; then
+			echo "    Finish setup at https://$DOMAIN/setup; the code: sudo runuser -u gamepanel -- sh -c 'set -a; . $ETC/panel.env; exec panel setup-code'"
 		fi
 		[ -s "$TMP/caddy-snippet" ] && cat "$TMP/caddy-snippet"
 		echo "    Back up $PANEL_HOME/panel.db and panel.db.key (docs/panel/backing-up.md)."
@@ -780,6 +795,9 @@ panel_done() {
 	else
 		printf '    %-10s %s%s%s\n' "Open" "$BOLD" "https://$DOMAIN" "$RST"
 	fi
+	if [ -s "$TMP/setup-code" ]; then
+		printf '    %-10s %s%s%s  %senter it in the browser to choose your admin and settings%s\n' "Setup code" "$YLW$BOLD" "$(cat "$TMP/setup-code")" "$RST" "$DIM" "$RST"
+	fi
 	if [ -n "$pw" ]; then
 		printf '    %-10s %s\n' "Email" "$EMAIL"
 		printf '    %-10s %s%s%s  %sshown only now; change it after signing in%s\n' "Password" "$YLW$BOLD" "$pw" "$RST" "$DIM" "$RST"
@@ -789,15 +807,19 @@ panel_done() {
 		sed 's/^/      /' "$TMP/caddy-snippet"
 	fi
 	printf '\n  %sNext%s\n' "$BOLD" "$RST"
-	printf '    1. Sign in. Admins set up a second factor (passkey or authenticator app) first.\n'
+	if [ -s "$TMP/setup-code" ]; then
+		printf '    1. Open %shttps://%s%s and finish setup: admin account, settings, games, first node.\n' "$BOLD" "$DOMAIN" "$RST"
+	else
+		printf '    1. Sign in. Admins set up a second factor (passkey or authenticator app) first.\n'
+	fi
 	if [ "${TERMS_ROLE:-}" = both ]; then
 		printf '    2. Back up %s/panel.db and panel.db.key %s(docs/panel/backing-up.md)%s.\n' "$PANEL_HOME" "$DIM" "$RST"
 	else
 		printf '    2. Add a node: %sNodes %s Create node%s, then run this installer on that machine.\n' "$BOLD" "$ARROW" "$RST"
 		printf '    3. Back up %s/panel.db and panel.db.key %s(docs/panel/backing-up.md)%s.\n' "$PANEL_HOME" "$DIM" "$RST"
 	fi
-	if [ -z "$pw" ] && [ "$HAD_DB" -eq 0 ]; then
-		printf '\n    No admin yet. Create one:\n      %ssudo runuser -u gamepanel -- sh -c '"'"'set -a; . %s/panel.env; exec panel create-admin you@example.com'"'"'%s\n' "$BOLD" "$ETC" "$RST"
+	if [ -z "$pw" ] && [ "$HAD_DB" -eq 0 ] && [ ! -s "$TMP/setup-code" ]; then
+		printf '\n    Finish setup in the browser. The setup code:\n      %ssudo runuser -u gamepanel -- sh -c '"'"'set -a; . %s/panel.env; exec panel setup-code'"'"'%s\n' "$BOLD" "$ETC" "$RST"
 	fi
 	printf '\n  %sLog: %s%s\n' "$DIM" "$LOG" "$RST"
 }
@@ -1462,7 +1484,11 @@ wizard() {
 			return
 		fi
 		rule "Now the node"
-		printf '\n    Sign in, open %sNodes %s Create node%s and copy its token. The node talks to\n' "$BOLD" "$ARROW" "$RST"
+		if [ -s "$TMP/setup-code" ]; then
+			printf '\n    Finish setup in the browser with the code above and choose %sAdd one now%s at\n    %sFirst node%s; copy the token it shows at the end. The node talks to\n' "$BOLD" "$RST" "$BOLD" "$RST"
+		else
+			printf '\n    Sign in, open %sNodes %s Create node%s and copy its token. The node talks to\n' "$BOLD" "$ARROW" "$RST"
+		fi
 		printf '    the panel on this machine directly, so it works before HTTPS does.\n\n'
 		if ! ask_yn "Set up the node now?" y; then
 			printf '\n    Later, run: %scurl -fsSL https://github.com/%s/releases/latest/download/install.sh | sudo bash -s -- node --panel ws://127.0.0.1:8080/daemon/connect --token <token>%s\n\n' "$BOLD" "$REPO" "$RST"

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -88,7 +89,7 @@ func run(args []string) error {
 		return err
 	}
 	commands := map[string]func(*store.Store, []string) error{
-		"reset-2fa": reset2FA, "reset-link": resetLink, "create-admin": createAdmin,
+		"reset-2fa": reset2FA, "reset-link": resetLink, "create-admin": createAdmin, "setup-code": setupCode,
 	}
 	if len(args) > 0 {
 		if cmd, ok := commands[args[0]]; ok {
@@ -102,7 +103,9 @@ const usage = `Usage: panel [command]
 
 Commands:
   (none)                      run the panel (-addr overrides GAMEPANEL_ADDR)
+  setup-code                  print the code that unlocks first-run setup in the browser
   create-admin <email>        create an admin account and print its password
+                              (skips the browser setup)
   reset-2fa <email>           remove an account's second factors
   reset-link <email>          print a one-time password reset link
   import-pterodactyl          show what importing a Pterodactyl panel would do
@@ -137,8 +140,12 @@ func serve(st *store.Store, log *slog.Logger, args []string) error {
 	defer stop()
 	deps.SchedulerCtx = ctx
 	handler := api.New(deps)
-	if n, err := st.CountUsers(ctx); err == nil && n == 0 {
-		log.Warn("no users yet: run `panel create-admin you@example.com` to create the first admin")
+	if code, err := st.SetupCode(ctx); err != nil {
+		log.Warn("could not make the first-run setup code", "err", err)
+	} else if code != "" {
+		where := cmp.Or(deps.PublicURL, "http://"+*addr)
+		log.Warn("this panel is not set up yet: open it in a browser and enter the setup code",
+			"url", where+"/setup", "setup_code", code)
 	}
 	// No overall read or write timeout: uploads, downloads and websockets run
 	// for as long as they move data. Idle keep-alive connections are closed,
@@ -180,16 +187,34 @@ func configure(st *store.Store, log *slog.Logger, addr string) (api.Deps, error)
 	if err != nil {
 		return api.Deps{}, err
 	}
-	publicURL := strings.TrimRight(os.Getenv("GAMEPANEL_PUBLIC_URL"), "/")
+	stored, err := st.Settings(context.Background())
+	if err != nil {
+		return api.Deps{}, fmt.Errorf("read settings: %w", err)
+	}
+	var locked []string
+	// setting is the environment variable when it is set (and then locked
+	// against first-run setup), else what setup stored, else def.
+	setting := func(key, name, def string) string {
+		if v := os.Getenv(name); v != "" {
+			locked = append(locked, key)
+			return v
+		}
+		return cmp.Or(stored[key], def)
+	}
+	panelName := setting(store.SettingPanelName, "GAMEPANEL_NAME", "")
+	publicURL := strings.TrimRight(setting(store.SettingPublicURL, "GAMEPANEL_PUBLIC_URL", ""), "/")
+	if publicURL != "" && !api.ValidPublicURL(publicURL) {
+		log.Warn("the panel's public address does not look like https://panel.example.com; links in email and single sign-on may not work", "public_url", publicURL)
+	}
 	mailer, err := smtpMailer(log, publicURL)
 	if err != nil {
 		return api.Deps{}, err
 	}
-	signup := env("GAMEPANEL_SIGNUP", "invite")
+	signup := setting(store.SettingSignup, "GAMEPANEL_SIGNUP", "invite")
 	if signup != "invite" && signup != "open" {
 		return api.Deps{}, fmt.Errorf("GAMEPANEL_SIGNUP must be invite or open, not %q", signup)
 	}
-	requireMFA := os.Getenv("GAMEPANEL_REQUIRE_MFA")
+	requireMFA := setting(store.SettingRequireMFA, "GAMEPANEL_REQUIRE_MFA", "")
 	if !api.ValidMFAPolicy(requireMFA) {
 		return api.Deps{}, fmt.Errorf("GAMEPANEL_REQUIRE_MFA must be off, admins or all, not %q", requireMFA)
 	}
@@ -204,6 +229,7 @@ func configure(st *store.Store, log *slog.Logger, addr string) (api.Deps, error)
 		CookieSecure: cookieSecure, RequireMFA: requireMFA, HSTS: hsts,
 		WebhookAllowPrivate: os.Getenv("GAMEPANEL_WEBHOOK_ALLOW_PRIVATE") == "1",
 		MetricsToken:        os.Getenv("GAMEPANEL_METRICS_TOKEN"),
+		PanelName:           panelName, Locked: locked,
 	}
 	if mailer != nil { // never a typed nil in the interface
 		deps.Mail = mailer
@@ -336,7 +362,11 @@ func resetLink(st *store.Store, args []string) error {
 	if err != nil {
 		return err
 	}
-	base := strings.TrimRight(os.Getenv("GAMEPANEL_PUBLIC_URL"), "/")
+	stored, err := st.Settings(context.Background())
+	if err != nil {
+		return err
+	}
+	base := strings.TrimRight(cmp.Or(os.Getenv("GAMEPANEL_PUBLIC_URL"), stored[store.SettingPublicURL]), "/")
 	if base == "" {
 		base = "<panel address>"
 	}
@@ -357,6 +387,22 @@ func createAdmin(st *store.Store, args []string) error {
 		return err
 	}
 	fmt.Printf("Admin created.\n  email:    %s\n  password: %s\nChange it after signing in.\n", args[0], pw)
+	return nil
+}
+
+// setupCode prints the code that unlocks first-run setup in the browser.
+func setupCode(st *store.Store, args []string) error {
+	if len(args) != 0 {
+		return errors.New("usage: panel setup-code")
+	}
+	code, err := st.SetupCode(context.Background())
+	if err != nil {
+		return err
+	}
+	if code == "" {
+		return errors.New("this panel is already set up (it has an account); sign in, or use reset-link for a forgotten password")
+	}
+	fmt.Printf("Open the panel in a browser and enter this setup code:\n\n    %s\n\n", code)
 	return nil
 }
 

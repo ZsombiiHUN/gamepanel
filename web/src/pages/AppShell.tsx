@@ -23,6 +23,7 @@ import { isTypingTarget } from "../lib/palette";
 import { shownState, sortServers } from "../lib/servers";
 import { TAB_INFO } from "../lib/tabs";
 import { useTranslation } from "react-i18next";
+import { usePanelName } from "../hooks/usePanelName";
 
 const item =
   "group flex min-h-8 items-center gap-2.5 rounded-[7px] px-2 text-[13.5px] text-zinc-400 hover:bg-row-hover hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500";
@@ -62,6 +63,7 @@ function Sidebar({
   onSearch: () => void;
 }) {
   const { t } = useTranslation();
+  const panelName = usePanelName();
   const servers = useQuery(serversQuery);
   const current = useParams({ from: "/app/servers/$uuid", shouldThrow: false })?.uuid;
   const n = servers.data?.length;
@@ -74,7 +76,7 @@ function Sidebar({
       >
         <Mark />
         <span className="min-w-0 leading-tight">
-          <span className="block text-sm font-semibold tracking-tight text-zinc-100">{t("appShell.gamepanel")}</span>
+          <span className="block text-sm font-semibold tracking-tight text-zinc-100">{panelName}</span>
           <span className="block text-xs text-zinc-500">{n === undefined ? "\u00a0" : t("appShell.servers", { count: n })}</span>
         </span>
       </Link>
@@ -223,10 +225,11 @@ function Crumbs() {
  */
 function RestrictedSidebar({ email, onSignOut, signingOut }: { email: string; onSignOut: () => void; signingOut: boolean }) {
   const { t } = useTranslation();
+  const panelName = usePanelName();
   return (
     <div className="flex h-full flex-col gap-3 px-2.5 pb-2.5 pt-3">
       <span className="flex shrink-0 items-center gap-2.5 px-1.5 py-1.5 text-sm font-semibold tracking-tight">
-        <Mark /> {t("appShell.gamepanel")}
+        <Mark /> {panelName}
       </span>
       <p className="flex-1 px-2 text-[13px] text-zinc-500">{t("appShell.setUpTwoFactorAuthentication")}</p>
       <div className="truncate px-2 text-[13px] text-zinc-400">{email}</div>
@@ -251,6 +254,7 @@ function SignInAgain() {
 
 export function AppShell() {
   const { t } = useTranslation();
+  const panelName = usePanelName();
   const routeUser = useRouteContext({ from: "/app", select: (c) => c.me });
   // Follow the live answer, so setting up a second factor lifts the restriction at once.
   const user = useQuery(meQuery).data ?? routeUser;
@@ -305,7 +309,7 @@ export function AppShell() {
         >
           <Menu className="h-5 w-5" aria-hidden />
         </button>
-        <span className="text-[15px] font-semibold tracking-tight">{t("appShell.gamepanel")}</span>
+        <span className="text-[15px] font-semibold tracking-tight">{panelName}</span>
       </header>
       {open && <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
       <aside

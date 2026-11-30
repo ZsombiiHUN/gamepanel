@@ -28,10 +28,10 @@ func (a *App) passkeysOn() bool { return a.webauthn() != nil }
 
 func (a *App) webauthn() *webauthn.WebAuthn {
 	a.waOnce.Do(func() {
-		if a.PublicURL == "" {
+		if a.publicURL() == "" {
 			return
 		}
-		u, err := url.Parse(a.PublicURL)
+		u, err := url.Parse(a.publicURL())
 		if err != nil || u.Hostname() == "" {
 			return
 		}

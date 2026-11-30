@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { AlertTriangle, Compass, Lock } from "lucide-react";
 import { ApiError } from "./api/client";
-import { auditQuery, databaseHostsQuery, eggsQuery, meQuery, nodesQuery, serverQuery, serversQuery } from "./api/queries";
+import { authOptionsQuery, auditQuery, databaseHostsQuery, eggsQuery, meQuery, nodesQuery, serverQuery, serversQuery } from "./api/queries";
 import { Empty } from "./components/ui";
 import { errorText } from "./lib/problem";
 import { GROUPS } from "./lib/servers";
@@ -28,6 +28,7 @@ import { NodesPage } from "./pages/NodesPage";
 import { ForgotPage, RegisterPage, ResetPage } from "./pages/PasswordPages";
 import { ServerDetailPage } from "./pages/ServerDetailPage";
 import { ServersPage } from "./pages/ServersPage";
+import { SetupPage } from "./pages/SetupPage";
 import { useTranslation } from "react-i18next";
 
 export interface RouterContext {
@@ -87,6 +88,15 @@ async function currentUser(queryClient: QueryClient) {
   }
 }
 
+/** A fresh panel with no account yet: everyone goes to first-run setup. A failure to ask is not fatal here. */
+async function setupOpen(queryClient: QueryClient) {
+  try {
+    return (await queryClient.query({ ...authOptionsQuery, staleTime: 0 })).setup;
+  } catch {
+    return false;
+  }
+}
+
 const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet, notFoundComponent: NotFound, errorComponent: AppError });
 
 const loginRoute = createRoute({
@@ -97,11 +107,14 @@ const loginRoute = createRoute({
     sso: text(s.sso),
     sso_error: text(s.sso_error),
   }),
-  // Already signed in: skip the form.
+  // Already signed in: skip the form. A panel without accounts has nobody to sign in yet.
   beforeLoad: async ({ context }) => {
     if (await currentUser(context.queryClient)) throw redirect({ to: "/" });
+    if (await setupOpen(context.queryClient)) throw redirect({ to: "/setup" });
   },
 });
+
+const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: "/setup", component: SetupPage });
 
 // Pages for people who are not signed in. Signed-in visitors skip forgot and sign-up.
 const skipWhenSignedIn = async ({ context }: { context: RouterContext }) => {
@@ -123,7 +136,7 @@ const appRoute = createRoute({
   component: AppShell,
   beforeLoad: async ({ context, location }) => {
     const me = await currentUser(context.queryClient);
-    if (!me) throw redirect({ to: "/login" });
+    if (!me) throw redirect({ to: (await setupOpen(context.queryClient)) ? "/setup" : "/login" });
     // The panel requires two factors and this session has not used them yet:
     // only the account page (where they are set up) works.
     if (me.mfa_required && location.pathname !== "/account") throw redirect({ to: "/account" });
@@ -236,6 +249,7 @@ const auditRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  setupRoute,
   forgotRoute,
   resetRoute,
   registerRoute,

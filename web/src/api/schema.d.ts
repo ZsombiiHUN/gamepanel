@@ -1635,6 +1635,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether first-run setup is open, and its defaults (public) */
+        get: operations["setupState"];
+        put?: never;
+        /** Finish first-run setup: make the first administrator and sign in (public, needs the setup code) */
+        post: operations["completeSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setup/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a first-run setup code (public) */
+        post: operations["checkSetupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -2471,6 +2506,19 @@ export interface components {
              */
             port: number;
         };
+        NodeStruct: {
+            /** Format: int64 */
+            disk_mb?: number;
+            /** Format: int64 */
+            memory_mb?: number;
+            name: string;
+            /** Format: int64 */
+            overallocate_pct?: number;
+            /** Format: int64 */
+            port_end: number;
+            /** Format: int64 */
+            port_start: number;
+        };
         NodeView: {
             /** Format: int64 */
             allocated_disk_mb: number;
@@ -2500,8 +2548,10 @@ export interface components {
             version_mismatch: boolean;
         };
         OptionsOutBody: {
+            panel_name: string;
             passkeys: boolean;
             password_reset: boolean;
+            setup: boolean;
             /** @enum {string} */
             signup: "invite" | "open";
             sso: components["schemas"]["SsoProvider"][];
@@ -2885,6 +2935,52 @@ export interface components {
             /** @description how it signed in: password, password+totp, password+recovery, passkey, sso:<provider name>, sso+totp:<provider name>, register; empty for sessions from before this was recorded */
             method: string;
             user_agent: string;
+        };
+        SetupCodeInBody: {
+            code: string;
+        };
+        SetupInBody: {
+            code: string;
+            /** Format: email */
+            email: string;
+            /** @description the first node to register; leave out to add one later */
+            node?: components["schemas"]["NodeStruct"];
+            panel_name?: string;
+            password: string;
+            public_url?: string;
+            /** @description off, admins or all */
+            require_mfa?: string;
+            /** @description invite or open */
+            signup?: string;
+            /** @description bundled game templates to install, by id */
+            templates?: string[] | null;
+        };
+        SetupOutBody: {
+            node?: components["schemas"]["Node"];
+            /** @description Shown once. Set as GAMEPANEL_NODE_TOKEN on the daemon. */
+            node_token?: string;
+            /** @description names of the installed templates */
+            templates: string[];
+            user: components["schemas"]["User"];
+        };
+        SetupSetting: {
+            /** @enum {string} */
+            key: "panel_name" | "public_url" | "signup" | "require_mfa";
+            /** @description set by an environment variable, which wins over setup */
+            locked: boolean;
+            value: string;
+        };
+        SetupStateOutBody: {
+            /** @description the panel has no account yet */
+            needed: boolean;
+            settings: components["schemas"]["SetupSetting"][];
+            templates: components["schemas"]["SetupTemplate"][];
+        };
+        SetupTemplate: {
+            description: string;
+            game: string;
+            id: string;
+            name: string;
         };
         SftpInfoOutBody: {
             host: string;
@@ -6725,6 +6821,100 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setupState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStateOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    completeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    checkSetupCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupCodeInBody"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

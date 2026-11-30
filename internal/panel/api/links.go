@@ -31,6 +31,10 @@ type optionsOut struct {
 		Signup        string        `json:"signup" enum:"invite,open"`
 		SSO           []ssoProvider `json:"sso" nullable:"false"`
 		Passkeys      bool          `json:"passkeys"`
+		// PanelName is what this panel calls itself.
+		PanelName string `json:"panel_name"`
+		// Setup: the panel has no account yet, so the web app opens first-run setup.
+		Setup bool `json:"setup"`
 	}
 }
 
@@ -99,12 +103,12 @@ type serverInviteIDIn struct {
 // link builds a link into the panel. Without a configured public URL it is
 // relative, and the browser that shows it completes it.
 func (a *App) link(path, token string) string {
-	return strings.TrimRight(a.PublicURL, "/") + path + "#token=" + token
+	return strings.TrimRight(a.publicURL(), "/") + path + "#token=" + token
 }
 
 // mailOn reports whether the panel can email links: SMTP and a public URL
 // (links in mail must never be built from a request's Host header).
-func (a *App) mailOn() bool { return a.Mail != nil && a.PublicURL != "" }
+func (a *App) mailOn() bool { return a.Mail != nil && a.publicURL() != "" }
 
 // sendMail sends in the background, so how long a request takes never shows
 // whether an email went out.
@@ -120,8 +124,14 @@ func (a *App) sendMail(m mail.Message) {
 
 func (a *App) registerLinks(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "authOptions", Method: "GET", Path: "/auth/options", Summary: "Ways to sign in on this panel (public)"},
-		func(_ context.Context, _ *struct{}) (*optionsOut, error) {
+		func(ctx context.Context, _ *struct{}) (*optionsOut, error) {
 			out := &optionsOut{}
+			need, err := a.setupNeeded(ctx)
+			if err != nil {
+				return nil, huma.Error500InternalServerError("db error", err)
+			}
+			out.Body.Setup = need
+			out.Body.PanelName = a.panelName()
 			out.Body.PasswordReset = a.mailOn()
 			out.Body.Signup = a.signup()
 			out.Body.SSO = a.ssoList()
@@ -324,11 +334,4 @@ func (a *App) deliverInvite(by store.User, inv store.Invite, tok, serverName str
 		out.Body.Emailed = true
 	}
 	return out, nil
-}
-
-func (a *App) signup() string {
-	if a.Signup == SignupOpen {
-		return SignupOpen
-	}
-	return SignupInvite
 }

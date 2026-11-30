@@ -2,17 +2,19 @@ import type { ReactNode } from "react";
 import { Gamepad2 } from "lucide-react";
 import { ServerIcon } from "./ui";
 import { useTranslation } from "react-i18next";
+import { usePanelName } from "../hooks/usePanelName";
 
 /** The two-column frame of the sign-in, sign-up and password pages. */
 export function AuthLayout({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
+  const name = usePanelName();
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <main className="flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm space-y-6">
           <div className="flex items-center gap-2.5 text-zinc-100">
             <Gamepad2 className="h-5 w-5 text-indigo-300" aria-hidden />
-            <span className="h-display text-lg">{t("authLayout.gamepanel")}</span>
+            <span className="h-display text-lg">{name}</span>
           </div>
           <div>
             <h1 id="auth-title" className="h-display text-3xl">
