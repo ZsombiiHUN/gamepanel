@@ -21,12 +21,12 @@ Both are built for `amd64` and `arm64`. Tags: `0.1.0` (one release), `0.1` (its 
    curl -fL -o .env https://raw.githubusercontent.com/ZsombiiHUN/gamepanel/main/.env.example
    nano .env                       # GAMEPANEL_DOMAIN, and pin GAMEPANEL_VERSION
    ```
-3. Start the panel and create the first admin:
+3. Start the panel and get its setup code:
    ```sh
    docker compose up -d
-   docker compose exec panel panel create-admin you@example.com
+   docker compose exec panel panel setup-code
    ```
-4. Sign in at `https://<your domain>`, open **Nodes → Create node**, and put the token in `.env` as `GAMEPANEL_NODE_TOKEN`.
+4. Open `https://<your domain>` and finish [first-run setup](/panel/installing#_4-finish-setup-in-the-browser) with the code. At **First node**, choose **Add one now**, and put the token it shows in `.env` as `GAMEPANEL_NODE_TOKEN`.
 5. Start the node:
    ```sh
    docker compose --profile node up -d

@@ -20,7 +20,7 @@ On Debian or Ubuntu, one command does every step on this page (and sets up Caddy
 curl -fsSL https://github.com/ZsombiiHUN/gamepanel/releases/latest/download/install.sh | sudo bash
 ```
 
-It asks what to install (the panel, a node, or both on one machine), checks the machine (memory, disk, ports 80 and 443) and whether your domain points at it, asks for the domain and the admin's email, and shows the terms you accept by installing: the [AGPL-3.0](https://github.com/ZsombiiHUN/gamepanel/blob/main/LICENSE) licence and, with Caddy, the [Let's Encrypt Subscriber Agreement](https://letsencrypt.org/repository/). It lists what it will do and waits for a yes. Then it downloads the newest release, checks it against the release's `checksums.txt`, installs the same files, user and systemd unit described below, and prints the admin's password once. Each step's output goes to `/var/log/gamepanel-install.log`; the password never does. A dated copy of the accepted terms is kept in `/etc/gamepanel/terms-accepted.txt`.
+It asks what to install (the panel, a node, or both on one machine), checks the machine (memory, disk, ports 80 and 443) and whether your domain points at it, asks for the domain, and shows the terms you accept by installing: the [AGPL-3.0](https://github.com/ZsombiiHUN/gamepanel/blob/main/LICENSE) licence and, with Caddy, the [Let's Encrypt Subscriber Agreement](https://letsencrypt.org/repository/). It lists what it will do and waits for a yes. Then it downloads the newest release, checks it against the release's `checksums.txt`, installs the same files, user and systemd unit described below, and prints a **setup code**. Open the panel in your browser and enter it: [first-run setup](#_4-finish-setup-in-the-browser) asks for your admin account, the panel's name and access rules, the games to install, and the first node. Each step's output goes to `/var/log/gamepanel-install.log`. A dated copy of the accepted terms is kept in `/etc/gamepanel/terms-accepted.txt`.
 
 To run it without questions (scripts, cloud-init), give the answers as options and add `--yes`:
 
@@ -29,7 +29,7 @@ curl -fsSL https://github.com/ZsombiiHUN/gamepanel/releases/latest/download/inst
   | sudo bash -s -- panel --domain panel.example.com --email you@example.com --yes
 ```
 
-`--yes` accepts the terms (`install.sh terms` prints them) and installs Caddy if it is missing; `--accept-terms` only accepts the terms. Add `--version v0.1.0` to pin a release, `--no-caddy` to bring your own proxy. Without a terminal, colours and spinners are off; `NO_COLOR=1` turns colours off anywhere. Running it again is safe: it keeps an existing `panel.env` and database. Read the script first if you like; it is [`scripts/install.sh`](https://github.com/ZsombiiHUN/gamepanel/blob/main/scripts/install.sh).
+With `--email`, the installer makes the admin itself and prints its password once (never into the log), and the browser setup is skipped. `--yes` accepts the terms (`install.sh terms` prints them) and installs Caddy if it is missing; `--accept-terms` only accepts the terms. Add `--version v0.1.0` to pin a release, `--no-caddy` to bring your own proxy. Without a terminal, colours and spinners are off; `NO_COLOR=1` turns colours off anywhere. Running it again is safe: it keeps an existing `panel.env` and database. Read the script first if you like; it is [`scripts/install.sh`](https://github.com/ZsombiiHUN/gamepanel/blob/main/scripts/install.sh).
 
 Prefer containers? See [Docker Compose](/panel/docker). The rest of this page does it by hand.
 
@@ -99,7 +99,6 @@ GAMEPANEL_ADDR=127.0.0.1:8080
 GAMEPANEL_DB=/var/lib/gamepanel/panel.db
 GAMEPANEL_PUBLIC_URL=https://panel.example.com
 GAMEPANEL_TRUSTED_PROXIES=127.0.0.1,::1
-GAMEPANEL_REQUIRE_MFA=admins
 ```
 
 ```sh
@@ -109,15 +108,24 @@ sudo chmod 0640 /etc/gamepanel/panel.env
 
 The file will hold secrets once you add SMTP, S3 or single sign-on, so keep it readable only by root and the panel. Every setting is in the [configuration reference](/panel/configuration).
 
-## 4. Create the first admin
+## 4. Finish setup in the browser
 
-Run the command as the panel's user, with the same settings the service will use:
+Once the service runs (next step), open the panel. A panel without accounts shows **first-run setup**: it asks for
+
+1. the **setup code**, so only you can claim the new panel,
+2. your **admin account**,
+3. the panel's **name**, its **public address**, **who can sign up** and the **two-factor policy**,
+4. the **game templates** to install (the Minecraft ones ship with the panel),
+5. the **first node**, whose daemon token it shows at the end.
+
+The panel writes the setup code to its log each time it starts until setup is done. Get it with either:
 
 ```sh
-sudo -u gamepanel sh -c 'set -a; . /etc/gamepanel/panel.env; exec /usr/local/bin/panel create-admin you@example.com'
+sudo journalctl -u gamepanel | grep setup_code
+sudo -u gamepanel sh -c 'set -a; . /etc/gamepanel/panel.env; exec /usr/local/bin/panel setup-code'
 ```
 
-It prints a random password **once**. The first run also creates the database and the key file `/var/lib/gamepanel/panel.db.key`.
+Settings chosen there are kept in the database. A variable set in `panel.env` wins over them, and setup shows it locked. Prefer the terminal? `panel create-admin you@example.com` makes the admin and prints a random password **once**, and setup never shows.
 
 ## 5. Run it as a service
 

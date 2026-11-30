@@ -165,11 +165,10 @@ git clone https://github.com/ZsombiiHUN/gamepanel && cd gamepanel
 make web build                           # builds the UI, then bin/panel and bin/daemon
 
 export GAMEPANEL_DB=./panel.db
-bin/panel create-admin you@example.com   # prints a random password once
-bin/panel                                # http://127.0.0.1:8080
+bin/panel                                # http://127.0.0.1:8080, logs a setup_code
 ```
 
-Sign in, open **Nodes → Create node**, copy the token, and start a daemon:
+Open the panel and finish first-run setup with the code from the log (or `bin/panel setup-code`). At **First node**, choose **Add one now**, copy the token, and start a daemon:
 
 ```sh
 # Fake runtime: no containers, good for a first look

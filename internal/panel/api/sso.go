@@ -223,7 +223,7 @@ type ssoProvider struct {
 // address: the callback the provider sends people back to is built from it.
 func (a *App) ssoList() []ssoProvider {
 	out := []ssoProvider{}
-	if a.PublicURL == "" {
+	if a.publicURL() == "" {
 		return out
 	}
 	for _, p := range a.SSO {
@@ -255,7 +255,7 @@ func randomToken() string {
 }
 
 func (a *App) ssoRedirect(id string) string {
-	return strings.TrimRight(a.PublicURL, "/") + "/api/auth/sso/" + id + "/callback"
+	return strings.TrimRight(a.publicURL(), "/") + "/api/auth/sso/" + id + "/callback"
 }
 
 // shortCookie is a short-lived helper cookie for the SSO round trip. It must
@@ -275,7 +275,7 @@ func shortCookie(r *http.Request, name, value, path string, ttl time.Duration) *
 // ssoStart sends the browser to the provider.
 func (a *App) ssoStart(w http.ResponseWriter, r *http.Request) {
 	p := a.ssoProvider(r.PathValue("provider"))
-	if p == nil || a.PublicURL == "" {
+	if p == nil || a.publicURL() == "" {
 		writeProblem(w, http.StatusNotFound, "this sign-in method is not set up")
 		return
 	}

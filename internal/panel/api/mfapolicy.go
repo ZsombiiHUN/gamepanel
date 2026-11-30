@@ -28,7 +28,7 @@ func ValidMFAPolicy(p string) bool {
 
 // mfaRequired reports whether the panel requires two factors of u.
 func (a *App) mfaRequired(u store.User) bool {
-	switch a.RequireMFA {
+	switch a.mfaPolicy() {
 	case MFAAll:
 		return true
 	case MFAAdmins:
