@@ -168,13 +168,8 @@ func TestSFTPSetstatTruncates(t *testing.T) {
 	d.reserveDisk(id, 0)
 
 	setSize := func(n uint64) error {
-		r := sftp.NewRequest("Setstat", "/f.bin")
-		r.Flags = 0x1 // SSH_FILEXFER_ATTR_SIZE
-		r.Attrs = []byte{0, 0, 0, 0, 0, 0, 0, 0}
-		for i := range 8 {
-			r.Attrs[i] = byte(n >> (56 - 8*i))
-		}
-		return h.Filecmd(r)
+		fl, a := attrs(&n, nil, nil, nil)
+		return setstat(h, "/f.bin", fl, a)
 	}
 	if err := setSize(100 << 10); err != nil {
 		t.Fatal(err)

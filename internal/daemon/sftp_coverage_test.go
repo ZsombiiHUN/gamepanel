@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -510,10 +511,60 @@ func attrs(size *uint64, uidgid *[2]uint32, perm *uint32, times *[2]uint32) (uin
 	return flags, b
 }
 
+// setstat sends one SSH_FXP_SETSTAT packet to a request server serving h, the
+// way a client does. Since pkg/sftp 1.13.13 the attribute flags of a request
+// live in an unexported field that only the packet parser sets.
 func setstat(h *sftpFS, p string, flags uint32, a []byte) error {
-	r := sftp.NewRequest("Setstat", p)
-	r.Flags, r.Attrs = flags, a
-	return h.Filecmd(r)
+	cli, srvConn := net.Pipe()
+	defer cli.Close()
+	srv := sftp.NewRequestServer(srvConn, sftp.Handlers{FileGet: h, FilePut: h, FileCmd: h, FileList: h})
+	defer srv.Close()
+	go srv.Serve()
+
+	send := func(body []byte) error {
+		_, err := cli.Write(binary.BigEndian.AppendUint32(nil, uint32(len(body))))
+		if err == nil {
+			_, err = cli.Write(body)
+		}
+		return err
+	}
+	recv := func() ([]byte, error) {
+		var n [4]byte
+		if _, err := io.ReadFull(cli, n[:]); err != nil {
+			return nil, err
+		}
+		b := make([]byte, binary.BigEndian.Uint32(n[:]))
+		_, err := io.ReadFull(cli, b)
+		return b, err
+	}
+
+	// SSH_FXP_INIT, version 3; the reply is SSH_FXP_VERSION.
+	if err := send([]byte{1, 0, 0, 0, 3}); err != nil {
+		return err
+	}
+	if _, err := recv(); err != nil {
+		return err
+	}
+	pkt := []byte{9}                            // SSH_FXP_SETSTAT
+	pkt = binary.BigEndian.AppendUint32(pkt, 1) // request id
+	pkt = binary.BigEndian.AppendUint32(pkt, uint32(len(p)))
+	pkt = append(pkt, p...)
+	pkt = binary.BigEndian.AppendUint32(pkt, flags)
+	pkt = append(pkt, a...)
+	if err := send(pkt); err != nil {
+		return err
+	}
+	reply, err := recv()
+	if err != nil {
+		return err
+	}
+	if len(reply) < 9 || reply[0] != 101 { // SSH_FXP_STATUS
+		return fmt.Errorf("unexpected reply %v", reply)
+	}
+	if code := binary.BigEndian.Uint32(reply[5:9]); code != 0 {
+		return fmt.Errorf("setstat: status %d", code)
+	}
+	return nil
 }
 
 func TestSFTPSetstatCombined(t *testing.T) {
