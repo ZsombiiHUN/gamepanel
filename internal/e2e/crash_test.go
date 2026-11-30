@@ -62,6 +62,9 @@ func TestCrashedServersRestart(t *testing.T) {
 	// Crashing again within a minute leaves it stopped, shown as crashed.
 	command("crash")
 	waitFor(t, "crashed", is("crashed"))
+	// The panel writes crash entries off the node's connection, so the state
+	// can arrive before the entry does.
+	waitFor(t, "second crash recorded", func() bool { return len(crashes()) == 2 })
 	if c := crashes(); len(c) != 2 || !strings.Contains(c[0], "not restarted") {
 		t.Fatalf("crash entries %v", c)
 	}
@@ -79,6 +82,7 @@ func TestCrashedServersRestart(t *testing.T) {
 	}
 	command("crash")
 	waitFor(t, "left crashed", is("crashed"))
+	waitFor(t, "third crash recorded", func() bool { return len(crashes()) == 3 })
 	if c := crashes(); len(c) != 3 || !strings.Contains(c[0], "automatic restart is off") {
 		t.Fatalf("crash entries %v", c)
 	}
