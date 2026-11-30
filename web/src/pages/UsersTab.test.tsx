@@ -12,6 +12,10 @@ const PERMS = ["console.read", "console.send", "power", "files.read", "files.wri
   (id) => ({ id, description: id }),
 );
 
+// A constant of its own: inline, the route type (which allows a string reply)
+// makes typescript-eslint read `link` as the deprecated String.prototype.link.
+const INVITED = { added: true, emailed: false, link: "" };
+
 function setup(users: unknown[] = []) {
   const srv = { ...server({ name: "Survival" }), uuid: UUID, owner: true, owner_email: "admin@example.com" };
   const api = new FakeApi({
@@ -21,7 +25,7 @@ function setup(users: unknown[] = []) {
     "GET /api/permissions": PERMS,
     [`GET /api/servers/${UUID}/users`]: users,
     [`GET /api/servers/${UUID}/invites`]: [],
-    [`POST /api/servers/${UUID}/invites`]: { added: true, emailed: false, link: "" },
+    [`POST /api/servers/${UUID}/invites`]: INVITED,
     [`PUT /api/servers/${UUID}/users/7`]: {},
   });
   renderApp(api, `/servers/${UUID}?tab=users`);
