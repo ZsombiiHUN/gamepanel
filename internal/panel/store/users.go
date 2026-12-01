@@ -1,0 +1,101 @@
+package store
+
+import "context"
+
+type User struct {
+	ID      int64  `json:"id"`
+	Email   string `json:"email"`
+	IsAdmin bool   `json:"is_admin"`
+	// TOTPEnabled reports whether a second factor is required at sign-in.
+	TOTPEnabled bool `json:"totp_enabled"`
+	// MFARequired: the panel requires two factors of this account and the
+	// current session did not use them, so only account security settings
+	// can be used until a second factor is set up (see api.RequireMFA).
+	MFARequired bool `json:"mfa_required"`
+	// MFASignInAgain: as MFARequired, but the account already has a second
+	// factor that this session did not use, so the only way on is to sign out
+	// and sign in again with it.
+	MFASignInAgain bool `json:"mfa_sign_in_again"`
+	// SessionMFA: the session this request came with signed in with two
+	// factors. HasPasskey: the account has at least one passkey.
+	SessionMFA bool `json:"-"`
+	HasPasskey bool `json:"-"`
+	hash       string
+}
+
+// upgradeHash replaces a hash that is not Argon2id (an imported bcrypt one)
+// once pw has been checked against it. A failure only means the next sign-in
+// tries again, so it is logged and not returned.
+func (s *Store) upgradeHash(ctx context.Context, userID int64, pw, enc string) {
+	if !isBcrypt(enc) {
+		return
+	}
+	// The WHERE on the old hash keeps a password change made in between.
+	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=? AND password_hash=?`, hashPassword(pw), userID, enc); err != nil && s.Log != nil {
+		s.Log.Warn("upgrade password hash", "user", userID, "err", err)
+	}
+}
+
+func (s *Store) CreateUser(ctx context.Context, email, password string, admin bool) (User, error) {
+	if err := ValidatePassword(password, email); err != nil {
+		return User{}, err
+	}
+	res, err := s.exec(ctx, `INSERT INTO users(email,password_hash,is_admin,created_at) VALUES(?,?,?,?)`,
+		email, hashPassword(password), admin, now())
+	if err != nil {
+		return User{}, err
+	}
+	id, _ := res.LastInsertId()
+	return User{ID: id, Email: email, IsAdmin: admin}, nil
+}
+
+func (s *Store) CountUsers(ctx context.Context) (int, error) {
+	return count(ctx, s.RO, `SELECT COUNT(*) FROM users`)
+}
+
+// dummyHash lets Login spend the same time for unknown emails (no user enumeration by timing).
+var dummyHash = hashPassword("dummy-password-for-timing")
+
+func (s *Store) Login(ctx context.Context, email, password string) (User, error) {
+	var u User
+	err := s.RO.QueryRowContext(ctx, `SELECT id,email,is_admin,totp_enabled,EXISTS(SELECT 1 FROM passkeys p WHERE p.user_id=users.id),password_hash FROM users WHERE email=?`, email).
+		Scan(&u.ID, &u.Email, &u.IsAdmin, &u.TOTPEnabled, &u.HasPasskey, &u.hash)
+	if err != nil {
+		checkPassword(password, dummyHash)
+		return User{}, userErr("invalid email or password")
+	}
+	if !checkPassword(password, u.hash) {
+		return User{}, userErr("invalid email or password")
+	}
+	s.upgradeHash(ctx, u.ID, password, u.hash)
+	return u, nil
+}
+
+// ChangePassword verifies the current password, sets the new one, and revokes
+// every session except keepToken (the caller's own).
+func (s *Store) ChangePassword(ctx context.Context, userID int64, current, next, keepToken string) error {
+	var enc, email string
+	if err := s.RO.QueryRowContext(ctx, `SELECT password_hash,email FROM users WHERE id=?`, userID).Scan(&enc, &email); err != nil {
+		checkPassword(current, dummyHash)
+		return ErrBadPassword
+	}
+	// Check the current password first, so the policy message for the new one
+	// is only shown to someone who has proved who they are.
+	if !checkPassword(current, enc) {
+		return ErrBadPassword
+	}
+	if err := ValidatePassword(next, email); err != nil {
+		return err
+	}
+	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=?`, hashPassword(next), userID); err != nil {
+		return err
+	}
+	return s.DeleteOtherSessions(ctx, userID, keepToken)
+}
+
+// GetUser loads an account by id.
+func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {
+	var u User
+	err := s.RO.QueryRowContext(ctx, `SELECT id,email,is_admin,totp_enabled FROM users WHERE id=?`, id).Scan(&u.ID, &u.Email, &u.IsAdmin, &u.TOTPEnabled)
+	return u, nf(err)
+}

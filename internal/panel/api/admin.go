@@ -74,144 +74,190 @@ type (
 )
 
 func (a *App) registerAdmin(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "createNode", Method: "POST", Path: "/nodes", Summary: "Register a node", DefaultStatus: 201},
-		func(ctx context.Context, in *nodeCreateIn) (*nodeCreateOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			if in.Body.PortEnd < in.Body.PortStart {
-				return nil, huma.Error422UnprocessableEntity("port_end must be >= port_start")
-			}
-			n, tok, err := a.Store.CreateNode(ctx, in.Body.Name, in.Body.PortStart, in.Body.PortEnd)
-			if err != nil {
-				return nil, huma.Error409Conflict("could not create node (name taken?)")
-			}
-			if b := in.Body; b.MemoryMB > 0 || b.DiskMB > 0 || b.OverallocatePct > 0 {
-				if err := a.Store.SetNodeCapacity(ctx, n.ID, b.MemoryMB, b.DiskMB, b.OverallocatePct); err != nil {
-					return nil, userErr(http.StatusUnprocessableEntity, err)
-				}
-				n.MemoryMB, n.DiskMB, n.OverallocatePct = b.MemoryMB, b.DiskMB, b.OverallocatePct
-			}
-			a.audit(ctx, mustUser(ctx), "node.create", n.Name, "")
-			out := &nodeCreateOut{}
-			out.Body.Node, out.Body.Token = n, tok
-			return out, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "createNode",
+		Method:        "POST",
+		Path:          "/nodes",
+		Summary:       "Register a node",
+		DefaultStatus: 201,
+	}, a.createNode)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "setNodeCapacity", Method: "PUT", Path: "/nodes/{id}/capacity",
-		Summary: "Set what a node can hold (0 = not tracked); existing servers are not touched", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *nodeCapacityIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			b := in.Body
-			if err := a.Store.SetNodeCapacity(ctx, in.ID, b.MemoryMB, b.DiskMB, b.OverallocatePct); err != nil {
-				if errors.Is(err, store.ErrNotFound) {
-					return nil, huma.Error404NotFound("node not found")
-				}
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "node.capacity", strconv.FormatInt(in.ID, 10), fmt.Sprintf("mem=%d disk=%d over=%d%%", b.MemoryMB, b.DiskMB, b.OverallocatePct))
-			return nil, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "listNodes", Method: "GET", Path: "/nodes", Summary: "List nodes"},
-		func(ctx context.Context, _ *struct{}) (*nodeListOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			ns, err := a.Store.ListNodes(ctx)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			out := &nodeListOut{Body: []nodeView{}}
-			for _, n := range ns {
-				v := a.Hub.Version(n.ID)
-				out.Body = append(out.Body, nodeView{
-					Node: n, Online: a.Hub.Online(n.ID), UnknownServers: a.unknownOn(n.ID),
-					Version: v, VersionMismatch: v != "" && v != version.Version,
-				})
-			}
-			return out, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "deleteNode", Method: "DELETE", Path: "/nodes/{id}", Summary: "Delete a node", DefaultStatus: 204},
-		func(ctx context.Context, in *idIn) (*struct{}, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			switch err := a.Store.DeleteNode(ctx, in.ID); {
-			case errors.Is(err, store.ErrNodeInUse):
-				return nil, huma.Error409Conflict("move or delete this node's servers first")
-			case errors.Is(err, store.ErrNotFound):
-				return nil, huma.Error404NotFound("node not found")
-			case err != nil:
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			// Its token is gone; do not keep talking to it.
-			a.Hub.Disconnect(in.ID)
-			a.unknown.Delete(in.ID)
-			a.audit(ctx, mustUser(ctx), "node.delete", strconv.FormatInt(in.ID, 10), "")
-			return nil, nil
-		})
+		OperationID:   "setNodeCapacity",
+		Method:        "PUT",
+		Path:          "/nodes/{id}/capacity",
+		Summary:       "Set what a node can hold (0 = not tracked); existing servers are not touched",
+		DefaultStatus: 204,
+	}, a.setNodeCapacity)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "removeUnknownServer", Method: "DELETE", Path: "/nodes/{id}/unknown/{uuid}",
-		Summary:     "Remove a server the panel does not know from a node",
-		Description: "Deletes the container and files of a server the node reported but the panel has no record of.", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *nodeServerIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if !slices.Contains(a.unknownOn(in.ID), in.UUID) {
-				return nil, huma.Error404NotFound("the node did not report that server")
-			}
-			if _, err := a.Store.GetServer(ctx, in.UUID); err == nil {
-				return nil, huma.Error409Conflict("the panel knows this server; delete it from the server page")
-			}
-			if _, err := a.Hub.Request(ctx, in.ID, proto.ReqServerDelete, proto.UUIDOnly{UUID: in.UUID}); err != nil {
-				return nil, nodeErr(err)
-			}
-			a.forgetUnknown(in.ID, in.UUID)
-			a.audit(ctx, u, "node.unknown.remove", strconv.FormatInt(in.ID, 10), in.UUID)
-			return nil, nil
-		})
+		OperationID: "listNodes",
+		Method:      "GET",
+		Path:        "/nodes",
+		Summary:     "List nodes",
+	}, a.listNodes)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "importEgg", Method: "POST", Path: "/eggs/import", Summary: "Import a Pterodactyl (PTDL) egg", DefaultStatus: 201,
-		RequestBody:  &huma.RequestBody{Content: map[string]*huma.MediaType{"application/json": {Schema: &huma.Schema{Type: "object"}}}},
-		MaxBodyBytes: 1 << 20,
-	},
-		func(ctx context.Context, in *eggImportIn) (*eggOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			e, err := importPTDL(in.RawBody)
-			if err != nil {
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			e, err = a.Store.CreateEgg(ctx, e)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			a.audit(ctx, mustUser(ctx), "egg.import", e.Name, "")
-			return &eggOut{Body: e}, nil
-		})
+		OperationID:   "deleteNode",
+		Method:        "DELETE",
+		Path:          "/nodes/{id}",
+		Summary:       "Delete a node",
+		DefaultStatus: 204,
+	}, a.deleteNode)
 
-	huma.Register(api, huma.Operation{OperationID: "listEggs", Method: "GET", Path: "/eggs", Summary: "List eggs"},
-		func(ctx context.Context, _ *struct{}) (*eggListOut, error) {
-			if _, err := requireUser(ctx); err != nil {
-				return nil, err
-			}
-			es, err := a.Store.ListEggs(ctx)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &eggListOut{Body: es}, nil
+	huma.Register(api, huma.Operation{
+		OperationID:   "removeUnknownServer",
+		Method:        "DELETE",
+		Path:          "/nodes/{id}/unknown/{uuid}",
+		Summary:       "Remove a server the panel does not know from a node",
+		Description:   "Deletes the container and files of a server the node reported but the panel has no record of.",
+		DefaultStatus: 204,
+	}, a.removeUnknownServer)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "importEgg",
+		Method:        "POST",
+		Path:          "/eggs/import",
+		Summary:       "Import a Pterodactyl (PTDL) egg",
+		DefaultStatus: 201,
+		RequestBody:   &huma.RequestBody{Content: map[string]*huma.MediaType{"application/json": {Schema: &huma.Schema{Type: "object"}}}},
+		MaxBodyBytes:  1 << 20,
+	}, a.importEgg)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listEggs",
+		Method:      "GET",
+		Path:        "/eggs",
+		Summary:     "List eggs",
+	}, a.listEggs)
+}
+
+// createNode serves POST /nodes.
+func (a *App) createNode(ctx context.Context, in *nodeCreateIn) (*nodeCreateOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	if in.Body.PortEnd < in.Body.PortStart {
+		return nil, huma.Error422UnprocessableEntity("port_end must be >= port_start")
+	}
+	node, tok, err := a.Store.CreateNode(ctx, in.Body.Name, in.Body.PortStart, in.Body.PortEnd)
+	if err != nil {
+		return nil, huma.Error409Conflict("could not create node (name taken?)")
+	}
+	if body := in.Body; body.MemoryMB > 0 || body.DiskMB > 0 || body.OverallocatePct > 0 {
+		if err := a.Store.SetNodeCapacity(ctx, node.ID, body.MemoryMB, body.DiskMB, body.OverallocatePct); err != nil {
+			return nil, userErr(http.StatusUnprocessableEntity, err)
+		}
+		node.MemoryMB, node.DiskMB, node.OverallocatePct = body.MemoryMB, body.DiskMB, body.OverallocatePct
+	}
+	a.audit(ctx, mustUser(ctx), "node.create", node.Name, "")
+	out := &nodeCreateOut{}
+	out.Body.Node, out.Body.Token = node, tok
+	return out, nil
+}
+
+// setNodeCapacity serves PUT /nodes/{id}/capacity.
+func (a *App) setNodeCapacity(ctx context.Context, in *nodeCapacityIn) (*struct{}, error) {
+	user, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := in.Body
+	if err := a.Store.SetNodeCapacity(ctx, in.ID, body.MemoryMB, body.DiskMB, body.OverallocatePct); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, huma.Error404NotFound("node not found")
+		}
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, user, "node.capacity", strconv.FormatInt(in.ID, 10), fmt.Sprintf("mem=%d disk=%d over=%d%%", body.MemoryMB, body.DiskMB, body.OverallocatePct))
+	return nil, nil
+}
+
+// listNodes serves GET /nodes.
+func (a *App) listNodes(ctx context.Context, _ *struct{}) (*nodeListOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	ns, err := a.Store.ListNodes(ctx)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	out := &nodeListOut{Body: []nodeView{}}
+	for _, node := range ns {
+		v := a.Hub.Version(node.ID)
+		out.Body = append(out.Body, nodeView{
+			Node: node, Online: a.Hub.Online(node.ID), UnknownServers: a.unknownOn(node.ID),
+			Version: v, VersionMismatch: v != "" && v != version.Version,
 		})
+	}
+	return out, nil
+}
+
+// deleteNode serves DELETE /nodes/{id}.
+func (a *App) deleteNode(ctx context.Context, in *idIn) (*struct{}, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	switch err := a.Store.DeleteNode(ctx, in.ID); {
+	case errors.Is(err, store.ErrNodeInUse):
+		return nil, huma.Error409Conflict("move or delete this node's servers first")
+	case errors.Is(err, store.ErrNotFound):
+		return nil, huma.Error404NotFound("node not found")
+	case err != nil:
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	// Its token is gone; do not keep talking to it.
+	a.Hub.Disconnect(in.ID)
+	a.unknown.Delete(in.ID)
+	a.audit(ctx, mustUser(ctx), "node.delete", strconv.FormatInt(in.ID, 10), "")
+	return nil, nil
+}
+
+// removeUnknownServer serves DELETE /nodes/{id}/unknown/{uuid}.
+func (a *App) removeUnknownServer(ctx context.Context, in *nodeServerIn) (*struct{}, error) {
+	user, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(a.unknownOn(in.ID), in.UUID) {
+		return nil, huma.Error404NotFound("the node did not report that server")
+	}
+	if _, err := a.Store.GetServer(ctx, in.UUID); err == nil {
+		return nil, huma.Error409Conflict("the panel knows this server; delete it from the server page")
+	}
+	if _, err := a.Hub.Request(ctx, in.ID, proto.ReqServerDelete, proto.UUIDOnly{UUID: in.UUID}); err != nil {
+		return nil, nodeErr(err)
+	}
+	a.forgetUnknown(in.ID, in.UUID)
+	a.audit(ctx, user, "node.unknown.remove", strconv.FormatInt(in.ID, 10), in.UUID)
+	return nil, nil
+}
+
+// importEgg serves POST /eggs/import.
+func (a *App) importEgg(ctx context.Context, in *eggImportIn) (*eggOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	egg, err := importPTDL(in.RawBody)
+	if err != nil {
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	egg, err = a.Store.CreateEgg(ctx, egg)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	a.audit(ctx, mustUser(ctx), "egg.import", egg.Name, "")
+	return &eggOut{Body: egg}, nil
+}
+
+// listEggs serves GET /eggs.
+func (a *App) listEggs(ctx context.Context, _ *struct{}) (*eggListOut, error) {
+	if _, err := requireUser(ctx); err != nil {
+		return nil, err
+	}
+	es, err := a.Store.ListEggs(ctx)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &eggListOut{Body: es}, nil
 }

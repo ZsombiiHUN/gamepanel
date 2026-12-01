@@ -71,21 +71,21 @@ type startupIn struct {
 }
 
 // startupFor describes a server's startup settings as the caller may see them.
-func startupFor(u store.User, perms []string, s store.Server, egg store.Egg) startupView {
-	admin := u.IsAdmin
+func startupFor(user store.User, perms []string, srv store.Server, egg store.Egg) startupView {
+	admin := user.IsAdmin
 	v := startupView{
-		Command: egg.Startup, EggCommand: egg.Startup, CustomCommand: s.Startup != "",
-		Builtins: map[string]string{"SERVER_MEMORY": strconv.FormatInt(s.MemoryMB, 10), "SERVER_PORT": strconv.Itoa(s.Port)},
+		Command: egg.Startup, EggCommand: egg.Startup, CustomCommand: srv.Startup != "",
+		Builtins: map[string]string{"SERVER_MEMORY": strconv.FormatInt(srv.MemoryMB, 10), "SERVER_PORT": strconv.Itoa(srv.Port)},
 		Image:    egg.DockerImage, Images: egg.DockerImages,
 		CanEditCommand: admin,
 		Variables:      []startupVar{},
-		CrashRestart:   s.CrashRestart, CanEditCrashRestart: admin || has(perms, PermStartupUpdate),
+		CrashRestart:   srv.CrashRestart, CanEditCrashRestart: admin || has(perms, PermStartupUpdate),
 	}
-	if s.Startup != "" {
-		v.Command = s.Startup
+	if srv.Startup != "" {
+		v.Command = srv.Startup
 	}
-	if s.Image != "" {
-		v.Image = s.Image
+	if srv.Image != "" {
+		v.Image = srv.Image
 	}
 	v.CustomImage = !slices.ContainsFunc(egg.DockerImages, func(i store.EggImage) bool { return i.Image == v.Image })
 	v.CanChangeImage = admin || (has(perms, PermStartupImage) && !v.CustomImage && len(egg.DockerImages) > 1)
@@ -94,7 +94,7 @@ func startupFor(u store.User, perms []string, s store.Server, egg store.Egg) sta
 		if !admin && !ev.UserViewable {
 			continue
 		}
-		val, ok := s.Env[ev.Env]
+		val, ok := srv.Env[ev.Env]
 		if !ok {
 			val = ev.Default
 		}
@@ -113,12 +113,12 @@ func startupFor(u store.User, perms []string, s store.Server, egg store.Egg) sta
 
 // startupChange checks a requested change against the caller's rights and
 // the egg's rules, and returns what to store.
-func startupChange(u store.User, perms []string, s store.Server, egg store.Egg, env map[string]string, image, startup *string) (store.StartupChange, error) {
-	admin := u.IsAdmin
-	c := store.StartupChange{Env: map[string]string{}}
+func startupChange(user store.User, perms []string, srv store.Server, egg store.Egg, env map[string]string, image, startup *string) (store.StartupChange, error) {
+	admin := user.IsAdmin
+	change := store.StartupChange{Env: map[string]string{}}
 	byEnv := map[string]store.EggVar{}
-	for _, v := range egg.Variables {
-		byEnv[v.Env] = v
+	for _, eggVar := range egg.Variables {
+		byEnv[eggVar.Env] = eggVar
 	}
 	keys := make([]string, 0, len(env))
 	for k := range env {
@@ -129,20 +129,20 @@ func startupChange(u store.User, perms []string, s store.Server, egg store.Egg, 
 		val := env[k]
 		ev, ok := byEnv[k]
 		if !ok || (!admin && !ev.UserViewable) {
-			return c, huma.Error422UnprocessableEntity("this egg has no variable " + truncate(k, 64))
+			return change, huma.Error422UnprocessableEntity("this egg has no variable " + truncate(k, 64))
 		}
 		if !admin && (!has(perms, PermStartupUpdate) || !ev.UserEditable) {
-			return c, huma.Error403Forbidden("you cannot change " + ev.Name)
+			return change, huma.Error403Forbidden("you cannot change " + ev.Name)
 		}
 		if err := store.ValidateVar(ev, val); err != nil {
-			return c, userErr(http.StatusUnprocessableEntity, err)
+			return change, userErr(http.StatusUnprocessableEntity, err)
 		}
-		c.Env[k] = val
+		change.Env[k] = val
 	}
 	if image != nil {
 		img := strings.TrimSpace(*image)
 		listed := img == "" || slices.ContainsFunc(egg.DockerImages, func(i store.EggImage) bool { return i.Image == img })
-		cur := s.Image
+		cur := srv.Image
 		if cur == "" {
 			cur = egg.DockerImage
 		}
@@ -150,39 +150,39 @@ func startupChange(u store.User, perms []string, s store.Server, egg store.Egg, 
 		switch {
 		case admin:
 			if img != "" && !validImage(img) {
-				return c, huma.Error422UnprocessableEntity("that is not a valid Docker image name")
+				return change, huma.Error422UnprocessableEntity("that is not a valid Docker image name")
 			}
 		case !has(perms, PermStartupImage):
-			return c, huma.Error403Forbidden("you do not have permission to do that (" + PermStartupImage + ")")
+			return change, huma.Error403Forbidden("you do not have permission to do that (" + PermStartupImage + ")")
 		case custom:
-			return c, huma.Error403Forbidden("an administrator chose this server's image; ask them to change it")
+			return change, huma.Error403Forbidden("an administrator chose this server's image; ask them to change it")
 		case !listed:
-			return c, huma.Error422UnprocessableEntity("pick one of the egg's images")
+			return change, huma.Error422UnprocessableEntity("pick one of the egg's images")
 		}
 		if img == egg.DockerImage {
 			img = "" // follow the egg's default
 		}
-		c.Image = &img
+		change.Image = &img
 	}
 	if startup != nil {
 		if !admin {
-			return c, huma.Error403Forbidden("only administrators can change the startup command")
+			return change, huma.Error403Forbidden("only administrators can change the startup command")
 		}
 		cmd := strings.TrimSpace(*startup)
 		if strings.ContainsAny(cmd, "\x00\r\n") {
-			return c, huma.Error422UnprocessableEntity("the startup command must be a single line")
+			return change, huma.Error422UnprocessableEntity("the startup command must be a single line")
 		}
 		if cmd == strings.TrimSpace(egg.Startup) {
 			cmd = ""
 		}
-		c.Startup = &cmd
+		change.Startup = &cmd
 	}
-	return c, nil
+	return change, nil
 }
 
 // crashRestartChange checks that the caller may switch automatic restarts.
-func crashRestartChange(u store.User, perms []string, v *bool) error {
-	if v != nil && !u.IsAdmin && !has(perms, PermStartupUpdate) {
+func crashRestartChange(user store.User, perms []string, v *bool) error {
+	if v != nil && !user.IsAdmin && !has(perms, PermStartupUpdate) {
 		return huma.Error403Forbidden("you do not have permission to do that (" + PermStartupUpdate + ")")
 	}
 	return nil
@@ -190,97 +190,105 @@ func crashRestartChange(u store.User, perms []string, v *bool) error {
 
 func (a *App) registerStartup(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "getStartup", Method: "GET", Path: "/servers/{uuid}/startup",
-		Summary: "Startup command, Docker image and variables",
-	},
-		func(ctx context.Context, in *uuidIn) (*startupOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
-			if err != nil {
-				return nil, err
-			}
-			egg, err := a.Store.GetEgg(ctx, s.EggID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not load the egg", err)
-			}
-			perms, _, _ := a.access(ctx, u, s)
-			v := startupFor(u, perms, s, egg)
-			v.Pending = a.pendingStartup(s.UUID)
-			return &startupOut{Body: v}, nil
-		})
+		OperationID: "getStartup",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/startup",
+		Summary:     "Startup command, Docker image and variables",
+	}, a.getStartup)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "updateStartup", Method: "PUT", Path: "/servers/{uuid}/startup",
+		OperationID: "updateStartup",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/startup",
 		Summary:     "Change variables, the Docker image or the startup command",
 		Description: "Applies at once to a stopped server, otherwise at its next start (`pending` in the reply).",
-	},
-		func(ctx context.Context, in *startupIn) (*startupOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
-			if err != nil {
-				return nil, err
-			}
-			egg, err := a.Store.GetEgg(ctx, s.EggID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not load the egg", err)
-			}
-			perms, _, _ := a.access(ctx, u, s)
-			b := in.Body
-			c, err := startupChange(u, perms, s, egg, b.Env, b.Image, b.Startup)
-			if err != nil {
-				return nil, err
-			}
-			if err := crashRestartChange(u, perms, b.CrashRestart); err != nil {
-				return nil, err
-			}
-			c.CrashRestart = b.CrashRestart
-			saved, pending, err := a.changeStartup(ctx, u, s, egg, c)
-			if err != nil {
-				return nil, err
-			}
-			v := startupFor(u, perms, saved, egg)
-			v.Pending = pending
-			return &startupOut{Body: v}, nil
-		})
+	}, a.updateStartup)
+}
+
+// getStartup serves GET /servers/{uuid}/startup.
+func (a *App) getStartup(ctx context.Context, in *uuidIn) (*startupOut, error) {
+	user, srv, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
+	if err != nil {
+		return nil, err
+	}
+	egg, err := a.Store.GetEgg(ctx, srv.EggID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not load the egg", err)
+	}
+	perms, _, _ := a.access(ctx, user, srv)
+	v := startupFor(user, perms, srv, egg)
+	v.Pending = a.pendingStartup(srv.UUID)
+	return &startupOut{Body: v}, nil
+}
+
+// updateStartup serves PUT /servers/{uuid}/startup.
+func (a *App) updateStartup(ctx context.Context, in *startupIn) (*startupOut, error) {
+	user, srv, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
+	if err != nil {
+		return nil, err
+	}
+	egg, err := a.Store.GetEgg(ctx, srv.EggID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not load the egg", err)
+	}
+	perms, _, _ := a.access(ctx, user, srv)
+	body := in.Body
+	change, err := startupChange(user, perms, srv, egg, body.Env, body.Image, body.Startup)
+	if err != nil {
+		return nil, err
+	}
+	if err := crashRestartChange(user, perms, body.CrashRestart); err != nil {
+		return nil, err
+	}
+	change.CrashRestart = body.CrashRestart
+	saved, pending, err := a.changeStartup(ctx, user, srv, egg, change)
+	if err != nil {
+		return nil, err
+	}
+	v := startupFor(user, perms, saved, egg)
+	v.Pending = pending
+	return &startupOut{Body: v}, nil
 }
 
 // changeStartup applies a checked startup change on the node, then saves
 // it. pending reports that the server was running, so the change waits for
 // its next start.
-func (a *App) changeStartup(ctx context.Context, u store.User, s store.Server, egg store.Egg, c store.StartupChange) (store.Server, bool, error) {
-	next := s
-	next.Env = maps.Clone(s.Env)
+func (a *App) changeStartup(ctx context.Context, user store.User, srv store.Server, egg store.Egg, change store.StartupChange) (store.Server, bool, error) {
+	next := srv
+	next.Env = maps.Clone(srv.Env)
 	if next.Env == nil {
 		next.Env = map[string]string{}
 	}
-	maps.Copy(next.Env, c.Env)
-	if c.Image != nil {
-		next.Image = *c.Image
+	maps.Copy(next.Env, change.Env)
+	if change.Image != nil {
+		next.Image = *change.Image
 	}
-	if c.Startup != nil {
-		next.Startup = *c.Startup
+	if change.Startup != nil {
+		next.Startup = *change.Startup
 	}
-	if c.CrashRestart != nil {
-		next.CrashRestart = *c.CrashRestart
+	if change.CrashRestart != nil {
+		next.CrashRestart = *change.CrashRestart
 	}
 	pending, err := a.applySpec(ctx, next)
 	if err != nil {
-		return s, false, err
+		return srv, false, err
 	}
-	saved, err := a.Store.UpdateStartup(ctx, s.UUID, c)
+	saved, err := a.Store.UpdateStartup(ctx, srv.UUID, change)
 	if err != nil {
-		return s, false, huma.Error500InternalServerError("the node took the change but the panel could not save it", err)
+		return srv, false, huma.Error500InternalServerError("the node took the change but the panel could not save it", err)
 	}
-	a.audit(ctx, u, "server.startup", s.UUID, startupAuditText(c, egg))
-	return saved, pending || a.pendingStartup(s.UUID), nil
+	a.audit(ctx, user, "server.startup", srv.UUID, startupAuditText(change, egg))
+	return saved, pending || a.pendingStartup(srv.UUID), nil
 }
 
 // applySpec sends a server's spec to its node. pending reports that the
 // server was running, so the change waits for its next start.
-func (a *App) applySpec(ctx context.Context, s store.Server) (pending bool, err error) {
-	spec, err := a.specFor(ctx, s)
+func (a *App) applySpec(ctx context.Context, srv store.Server) (pending bool, err error) {
+	spec, err := a.specFor(ctx, srv)
 	if err != nil {
 		return false, huma.Error500InternalServerError("could not build the server spec", err)
 	}
-	raw, err := a.Hub.Request(ctx, s.NodeID, proto.ReqServerUpdate, spec)
+	raw, err := a.Hub.Request(ctx, srv.NodeID, proto.ReqServerUpdate, spec)
 	if err != nil {
 		return false, nodeErr(err)
 	}
@@ -300,32 +308,32 @@ func (a *App) pendingStartup(uuid string) bool {
 
 // startupAuditText lists what changed, never the values: variables often
 // hold passwords and license keys.
-func startupAuditText(c store.StartupChange, egg store.Egg) string {
+func startupAuditText(change store.StartupChange, egg store.Egg) string {
 	var parts []string
-	if len(c.Env) > 0 {
-		names := make([]string, 0, len(c.Env))
-		for k := range c.Env {
+	if len(change.Env) > 0 {
+		names := make([]string, 0, len(change.Env))
+		for k := range change.Env {
 			names = append(names, k)
 		}
 		sort.Strings(names)
 		parts = append(parts, "variables "+strings.Join(names, ", "))
 	}
-	if c.Image != nil {
-		img := *c.Image
+	if change.Image != nil {
+		img := *change.Image
 		if img == "" {
 			img = egg.DockerImage + " (egg default)"
 		}
 		parts = append(parts, "image "+img)
 	}
-	if c.CrashRestart != nil {
-		if *c.CrashRestart {
+	if change.CrashRestart != nil {
+		if *change.CrashRestart {
 			parts = append(parts, "automatic restart after a crash on")
 		} else {
 			parts = append(parts, "automatic restart after a crash off")
 		}
 	}
-	if c.Startup != nil {
-		if *c.Startup == "" {
+	if change.Startup != nil {
+		if *change.Startup == "" {
 			parts = append(parts, "startup command reset to the egg's")
 		} else {
 			parts = append(parts, "startup command changed")

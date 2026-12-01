@@ -38,26 +38,26 @@ func (l *appLookups) node(id int64) (store.Node, bool) {
 	if l.nodes == nil {
 		l.nodes = map[int64]store.Node{}
 		if ns, err := l.a.Store.ListNodes(l.ctx); err == nil {
-			for _, n := range ns {
-				l.nodes[n.ID] = n
+			for _, node := range ns {
+				l.nodes[node.ID] = node
 			}
 		}
 	}
-	n, ok := l.nodes[id]
-	return n, ok
+	node, ok := l.nodes[id]
+	return node, ok
 }
 
 func (l *appLookups) egg(id int64) (store.Egg, bool) {
 	if l.eggs == nil {
 		l.eggs = map[int64]store.Egg{}
 		if es, err := l.a.Store.ListEggs(l.ctx); err == nil {
-			for _, e := range es {
-				l.eggs[e.ID] = e
+			for _, egg := range es {
+				l.eggs[egg.ID] = egg
 			}
 		}
 	}
-	e, ok := l.eggs[id]
-	return e, ok
+	egg, ok := l.eggs[id]
+	return egg, ok
 }
 
 // allocID is the id an allocation (a port on a node) has in this API.
@@ -73,9 +73,9 @@ func splitAllocID(id int64) (node int64, port int, ok bool) {
 
 // nodeAddress is where players reach a node: its SFTP host, else the
 // panel's host, else 0.0.0.0.
-func (a *App) nodeAddress(n store.Node) string {
-	if n.SFTPHost != "" {
-		return n.SFTPHost
+func (a *App) nodeAddress(node store.Node) string {
+	if node.SFTPHost != "" {
+		return node.SFTPHost
 	}
 	if u, err := url.Parse(a.publicURL()); err == nil && u.Hostname() != "" {
 		return u.Hostname()
@@ -83,66 +83,69 @@ func (a *App) nodeAddress(n store.Node) string {
 	return "0.0.0.0"
 }
 
-func (a *App) appAllocation(n store.Node, port int, notes string, assigned bool) map[string]any {
+func (a *App) appAllocation(node store.Node, port int, notes string, assigned bool) map[string]any {
 	return map[string]any{
-		"id": allocID(n.ID, port), "ip": a.nodeAddress(n), "alias": nil, "port": port,
+		"id": allocID(node.ID, port), "ip": a.nodeAddress(node), "alias": nil, "port": port,
 		"notes": nullable(notes), "assigned": assigned,
 	}
 }
 
 // appStatus is Pterodactyl's server status: null when it is ready.
-func appStatus(s store.Server) any {
+func appStatus(srv store.Server) any {
 	switch {
-	case s.Suspended:
+	case srv.Suspended:
 		return "suspended"
-	case s.InstallStatus == store.InstallInstalling:
+	case srv.InstallStatus == store.InstallInstalling:
 		return "installing"
-	case s.InstallStatus == store.InstallFailed:
+	case srv.InstallStatus == store.InstallFailed:
 		return "install_failed"
 	}
 	return nil
 }
 
 // appServer is a server in Pterodactyl's application shape.
-func (l *appLookups) appServer(s store.Server, m store.ServerMeta, inc map[string]bool) map[string]any {
-	egg, _ := l.egg(s.EggID)
+func (l *appLookups) appServer(srv store.Server, m store.ServerMeta, inc map[string]bool) map[string]any {
+	egg, _ := l.egg(srv.EggID)
 	image, startup := egg.DockerImage, egg.Startup
-	if s.Image != "" {
-		image = s.Image
+	if srv.Image != "" {
+		image = srv.Image
 	}
-	if s.Startup != "" {
-		startup = s.Startup
+	if srv.Startup != "" {
+		startup = srv.Startup
 	}
 	env := map[string]string{}
-	for _, v := range egg.Variables {
-		val, ok := s.Env[v.Env]
+	for _, eggVar := range egg.Variables {
+		val, ok := srv.Env[eggVar.Env]
 		if !ok {
-			val = v.Default
+			val = eggVar.Default
 		}
-		env[v.Env] = val
+		env[eggVar.Env] = val
 	}
 	installed := 0
-	if s.InstallStatus == store.InstallInstalled {
+	if srv.InstallStatus == store.InstallInstalled {
 		installed = 1
 	}
 	out := map[string]any{
-		"id": m.ID, "external_id": nullable(s.ExternalID), "uuid": s.UUID, "identifier": s.UUID[:8],
-		"name": s.Name, "description": s.Description, "status": appStatus(s), "suspended": s.Suspended,
+		"id": m.ID, "external_id": nullable(srv.ExternalID), "uuid": srv.UUID, "identifier": srv.UUID[:8],
+		"name": srv.Name, "description": srv.Description, "status": appStatus(srv), "suspended": srv.Suspended,
 		"limits": map[string]any{
-			"memory": s.MemoryMB, "swap": s.SwapMB, "disk": s.DiskMB, "io": s.IOWeight, "cpu": s.CPUPct,
-			"threads": nullable(s.CPUSet), "oom_disabled": false,
+			"memory": srv.MemoryMB, "swap": srv.SwapMB, "disk": srv.DiskMB, "io": srv.IOWeight, "cpu": srv.CPUPct,
+			"threads": nullable(srv.CPUSet), "oom_disabled": false,
 		},
-		"feature_limits": map[string]any{"databases": s.DatabaseLimit, "allocations": s.PortLimit + 1, "backups": s.BackupLimit},
-		"user":           s.OwnerID, "node": s.NodeID, "allocation": allocID(s.NodeID, s.Port), "nest": appNest, "egg": s.EggID,
+		"feature_limits": map[string]any{"databases": srv.DatabaseLimit, "allocations": srv.PortLimit + 1, "backups": srv.BackupLimit},
+		"user":           srv.OwnerID, "node": srv.NodeID, "allocation": allocID(srv.NodeID, srv.Port), "nest": appNest, "egg": srv.EggID,
 		"container":  map[string]any{"startup_command": startup, "image": image, "installed": installed, "environment": env},
 		"created_at": pteroTime(m.CreatedAt), "updated_at": pteroTime(m.CreatedAt),
 	}
 	if inc["allocations"] {
 		var allocs []any
-		if n, ok := l.node(s.NodeID); ok {
-			ports, _ := l.a.Store.ListPorts(l.ctx, s.UUID)
-			for _, p := range ports {
-				allocs = append(allocs, pteroObj{"allocation", l.a.appAllocation(n, p.Port, p.Notes, true)})
+		if node, ok := l.node(srv.NodeID); ok {
+			ports, err := l.a.Store.ListPorts(l.ctx, srv.UUID)
+			if err != nil {
+				l.a.Log.WarnContext(l.ctx, "could not list a server's ports", "server", srv.UUID, "err", err)
+			}
+			for _, port := range ports {
+				allocs = append(allocs, pteroObj{"allocation", l.a.appAllocation(node, port.Port, port.Notes, true)})
 			}
 		}
 		out["relationships"] = map[string]any{"allocations": map[string]any{"object": "list", "data": orEmpty(allocs)}}
@@ -163,93 +166,98 @@ func (a *App) appServerByID(r *http.Request) (store.Server, store.ServerMeta, er
 	if err != nil {
 		return store.Server{}, store.ServerMeta{}, err
 	}
-	s, err := a.Store.ServerByNumber(r.Context(), id)
+	srv, err := a.Store.ServerByNumber(r.Context(), id)
 	if err != nil {
-		return s, store.ServerMeta{}, notFound()
+		return srv, store.ServerMeta{}, notFound()
 	}
-	return s, store.ServerMeta{ID: id, CreatedAt: a.createdAt(r.Context(), s.UUID)}, nil
-}
-
-func (a *App) createdAt(ctx context.Context, uuid string) int64 {
-	m, _ := a.Store.GetServerMeta(ctx, uuid)
-	return m.CreatedAt
+	m, err := a.Store.GetServerMeta(r.Context(), srv.UUID)
+	return srv, m, err
 }
 
 // writeAppServer answers with one server.
-func (a *App) writeAppServer(w http.ResponseWriter, r *http.Request, status int, s store.Server) error {
-	m, err := a.Store.GetServerMeta(r.Context(), s.UUID)
+func (a *App) writeAppServer(w http.ResponseWriter, r *http.Request, status int, srv store.Server) error {
+	m, err := a.Store.GetServerMeta(r.Context(), srv.UUID)
 	if err != nil {
 		return err
 	}
-	pteroJSON(w, status, pteroObj{"server", a.lookups(r.Context()).appServer(s, m, includes(r))})
+	pteroJSON(w, status, pteroObj{"server", a.lookups(r.Context()).appServer(srv, m, includes(r))})
 	return nil
 }
 
 func (a *App) registerAppServers(mux *http.ServeMux) {
 	h := a.appRoute(mux)
 
-	h("GET /api/application/servers", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		ctx := r.Context()
-		all, err := a.Store.ListServers(ctx, u)
-		if err != nil {
-			return err
-		}
-		metas, err := a.Store.ServerMetas(ctx)
-		if err != nil {
-			return err
-		}
-		q := r.URL.Query()
-		match := func(s store.Server) bool {
-			if v := q.Get("filter[external_id]"); v != "" && s.ExternalID != v {
-				return false
-			}
-			if v := q.Get("filter[uuid]"); v != "" && s.UUID != v {
-				return false
-			}
-			if v := q.Get("filter[uuidShort]"); v != "" && s.UUID[:8] != v {
-				return false
-			}
-			if v := q.Get("filter[name]"); v != "" && !strings.Contains(strings.ToLower(s.Name), strings.ToLower(v)) {
-				return false
-			}
-			return true
-		}
-		var list []store.Server
-		for _, s := range all {
-			if match(s) {
-				list = append(list, s)
-			}
-		}
-		// By id, as Pterodactyl lists them.
-		slices.SortFunc(list, func(x, y store.Server) int { return cmp.Compare(metas[x.UUID].ID, metas[y.UUID].ID) })
-		p := pageOf(r)
-		l, inc := a.lookups(ctx), includes(r)
-		items := []any{}
-		for _, s := range pageSlice(list, p) {
-			items = append(items, l.appServer(s, metas[s.UUID], inc))
-		}
-		pteroList(w, "server", items, len(list), p)
-		return nil
-	})
+	h("GET /api/application/servers", a.appListServers)
 
-	h("GET /api/application/servers/{id}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		s, m, err := a.appServerByID(r)
-		if err != nil {
-			return err
-		}
-		pteroJSON(w, http.StatusOK, pteroObj{"server", a.lookups(r.Context()).appServer(s, m, includes(r))})
-		return nil
-	})
+	h("GET /api/application/servers/{id}", a.appGetServer)
 
-	h("GET /api/application/servers/external/{external}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		s, err := a.Store.ServerByExternalID(r.Context(), r.PathValue("external"))
-		if err != nil {
-			return notFound()
-		}
-		return a.writeAppServer(w, r, http.StatusOK, s)
-	})
+	h("GET /api/application/servers/external/{external}", a.appGetServerByExternalID)
 
 	h("POST /api/application/servers", a.appCreateServer)
+}
+
+// appListServers serves GET /api/application/servers.
+func (a *App) appListServers(w http.ResponseWriter, r *http.Request, user store.User) error {
+	ctx := r.Context()
+	all, err := a.Store.ListServers(ctx, user)
+	if err != nil {
+		return err
+	}
+	metas, err := a.Store.ServerMetas(ctx)
+	if err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	match := func(srv store.Server) bool {
+		if v := q.Get("filter[external_id]"); v != "" && srv.ExternalID != v {
+			return false
+		}
+		if v := q.Get("filter[uuid]"); v != "" && srv.UUID != v {
+			return false
+		}
+		if v := q.Get("filter[uuidShort]"); v != "" && srv.UUID[:8] != v {
+			return false
+		}
+		if v := q.Get("filter[name]"); v != "" && !strings.Contains(strings.ToLower(srv.Name), strings.ToLower(v)) {
+			return false
+		}
+		return true
+	}
+	var list []store.Server
+	for _, srv := range all {
+		if match(srv) {
+			list = append(list, srv)
+		}
+	}
+	// By id, as Pterodactyl lists them.
+	slices.SortFunc(list, func(x, y store.Server) int { return cmp.Compare(metas[x.UUID].ID, metas[y.UUID].ID) })
+	p := pageOf(r)
+	l, inc := a.lookups(ctx), includes(r)
+	items := []any{}
+	for _, srv := range pageSlice(list, p) {
+		items = append(items, l.appServer(srv, metas[srv.UUID], inc))
+	}
+	pteroList(w, "server", items, len(list), p)
+	return nil
+}
+
+// appGetServer serves GET /api/application/servers/{id}.
+func (a *App) appGetServer(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	srv, m, err := a.appServerByID(r)
+	if err != nil {
+		return err
+	}
+	pteroJSON(w, http.StatusOK, pteroObj{"server", a.lookups(r.Context()).appServer(srv, m, includes(r))})
+	return nil
+}
+
+// appGetServerByExternalID serves GET /api/application/servers/external/{external}.
+func (a *App) appGetServerByExternalID(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	srv, err := a.Store.ServerByExternalID(r.Context(), r.PathValue("external"))
+	if err != nil {
+		return notFound()
+	}
+	return a.writeAppServer(w, r, http.StatusOK, srv)
 }
 
 type appLimitsIn struct {
@@ -296,39 +304,39 @@ type appCreateIn struct {
 // Block IO weight is not taken: Wings no longer applies it either, and a
 // node without the io.weight controller would refuse to start the server.
 func (in appLimitsIn) apply(cur store.Limits) (store.Limits, error) {
-	l := cur
+	limits := cur
 	if in.Memory.Set {
 		switch {
 		case in.Memory.V == 0:
-			return l, invalid("limits.memory", "min", "GamePanel needs a memory limit: 0 (unlimited) is not supported.")
+			return limits, invalid("limits.memory", "min", "GamePanel needs a memory limit: 0 (unlimited) is not supported.")
 		case in.Memory.V < 64:
-			return l, invalid("limits.memory", "min", "The memory limit must be at least 64 MB.")
+			return limits, invalid("limits.memory", "min", "The memory limit must be at least 64 MB.")
 		}
-		l.MemoryMB = in.Memory.V
+		limits.MemoryMB = in.Memory.V
 	}
-	l.SwapMB = in.Swap.or(l.SwapMB)
-	l.DiskMB = in.Disk.or(l.DiskMB)
-	l.CPUPct = in.CPU.or(l.CPUPct)
+	limits.SwapMB = in.Swap.or(limits.SwapMB)
+	limits.DiskMB = in.Disk.or(limits.DiskMB)
+	limits.CPUPct = in.CPU.or(limits.CPUPct)
 	if in.Threads.Set { // null or "" unpins; left out keeps it
-		l.CPUSet = strings.ReplaceAll(in.Threads.V, " ", "")
+		limits.CPUSet = strings.ReplaceAll(in.Threads.V, " ", "")
 	}
-	return l, nil
+	return limits, nil
 }
 
 // apply maps feature limits: allocations counts the primary port, and
 // GamePanel keeps at least one backup.
 func (in appFeatureLimitsIn) apply(cur store.Limits) store.Limits {
-	l := cur
+	limits := cur
 	if in.Databases.Set || in.Databases.Null {
-		l.DatabaseLimit = min(max(in.Databases.V, 0), 100)
+		limits.DatabaseLimit = min(max(in.Databases.V, 0), 100)
 	}
 	if in.Allocations.Set || in.Allocations.Null {
-		l.PortLimit = min(max(in.Allocations.V-1, 0), 100)
+		limits.PortLimit = min(max(in.Allocations.V-1, 0), 100)
 	}
 	if in.Backups.Set || in.Backups.Null {
-		l.BackupLimit = min(max(in.Backups.V, 1), 100)
+		limits.BackupLimit = min(max(in.Backups.V, 1), 100)
 	}
-	return l
+	return limits
 }
 
 // portRanges parses deploy.port_range: "25565" or "25565-25575" each.
@@ -358,15 +366,15 @@ func portRanges(in []flexString) ([]store.PortRange, error) {
 // names are ignored, as Pterodactyl does.
 func appEnv(egg store.Egg, in map[string]flexString) map[string]string {
 	env := map[string]string{}
-	for _, v := range egg.Variables {
-		if val, ok := in[v.Env]; ok {
-			env[v.Env] = string(val)
+	for _, eggVar := range egg.Variables {
+		if val, ok := in[eggVar.Env]; ok {
+			env[eggVar.Env] = string(val)
 		}
 	}
 	return env
 }
 
-func (a *App) appCreateServer(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appCreateServer(w http.ResponseWriter, r *http.Request, user store.User) error {
 	ctx := r.Context()
 	var in appCreateIn
 	if err := readJSON(r, &in); err != nil {
@@ -392,17 +400,17 @@ func (a *App) appCreateServer(w http.ResponseWriter, r *http.Request, u store.Us
 	if !in.Limits.Memory.Set {
 		return invalid("limits.memory", "required", "The limits.memory field is required.")
 	}
-	l, err := in.Limits.apply(store.Limits{})
+	limits, err := in.Limits.apply(store.Limits{})
 	if err != nil {
 		return err
 	}
-	l = in.FeatureLimits.apply(l)
-	l.BackupLimit = max(l.BackupLimit, 1)
+	limits = in.FeatureLimits.apply(limits)
+	limits.BackupLimit = max(limits.BackupLimit, 1)
 	env := appEnv(egg, in.Environment)
 	if err := checkCreateEnv(egg, env); err != nil {
 		return err
 	}
-	v := store.Server{UUID: newUUID(), Name: name, Description: strings.TrimSpace(in.Description), OwnerID: in.User.V, EggID: egg.ID, Env: env, Limits: l}
+	v := store.Server{UUID: newUUID(), Name: name, Description: strings.TrimSpace(in.Description), OwnerID: in.User.V, EggID: egg.ID, Env: env, Limits: limits}
 	if in.ExternalID != nil {
 		v.ExternalID = strings.TrimSpace(*in.ExternalID)
 		if len(v.ExternalID) > 191 {
@@ -425,14 +433,14 @@ func (a *App) appCreateServer(w http.ResponseWriter, r *http.Request, u store.Us
 	if err := a.appPlacement(r, in, &ns); err != nil {
 		return err
 	}
-	s, err := a.createServer(ctx, u, ns)
+	srv, err := a.createServer(ctx, user, ns)
 	switch {
 	case errors.Is(err, store.ErrExternalIDTaken):
 		return invalid("external_id", "unique", "The external id has already been taken.")
 	case err != nil:
 		return err
 	}
-	return a.writeAppServer(w, r, http.StatusCreated, s)
+	return a.writeAppServer(w, r, http.StatusCreated, srv)
 }
 
 // appPlacement sets where a new server goes: the allocations it was given,

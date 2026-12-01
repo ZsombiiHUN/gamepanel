@@ -63,64 +63,86 @@ func modErr(err error) error {
 }
 
 func (a *App) registerMods(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "searchMods", Method: "GET", Path: "/servers/{uuid}/mods/search", Summary: "Search Modrinth"},
-		func(ctx context.Context, in *modSearchIn) (*modSearchOut, error) {
-			if _, _, err := a.authorizeP(ctx, in.UUID, PermFilesWrite); err != nil {
-				return nil, err
-			}
-			r, err := a.modrinth().Search(ctx, in.Q, in.Type, strings.ToLower(in.Loader), in.Version, in.Offset)
-			if err != nil {
-				return nil, modErr(err)
-			}
-			return &modSearchOut{Body: r}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "searchMods",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/mods/search",
+		Summary:     "Search Modrinth",
+	}, a.searchMods)
 
-	huma.Register(api, huma.Operation{OperationID: "modVersions", Method: "GET", Path: "/servers/{uuid}/mods/{project}/versions", Summary: "A project's versions on Modrinth"},
-		func(ctx context.Context, in *modVersionsIn) (*modVersionsOut, error) {
-			if _, _, err := a.authorizeP(ctx, in.UUID, PermFilesWrite); err != nil {
-				return nil, err
-			}
-			vs, err := a.modrinth().Versions(ctx, in.Project, strings.ToLower(in.Loader), in.Version)
-			if err != nil {
-				return nil, modErr(err)
-			}
-			return &modVersionsOut{Body: vs}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "modVersions",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/mods/{project}/versions",
+		Summary:     "A project's versions on Modrinth",
+	}, a.modVersions)
 
-	huma.Register(api, huma.Operation{OperationID: "installMod", Method: "POST", Path: "/servers/{uuid}/mods", Summary: "Install a Modrinth version into the server", DefaultStatus: 201},
-		func(ctx context.Context, in *modInstallIn) (*transferOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
-			if err != nil {
-				return nil, err
-			}
-			v, f, err := a.modrinth().Download(ctx, in.Body.VersionID)
-			if err != nil {
-				if errors.Is(err, modrinth.ErrNotFound) {
-					return nil, huma.Error404NotFound("that version is not on Modrinth")
-				}
-				if strings.Contains(err.Error(), "modrinth answered") {
-					return nil, modErr(err)
-				}
-				return nil, huma.Error422UnprocessableEntity(err.Error())
-			}
-			folder := in.Body.Folder
-			if folder == "" {
-				folder = modrinth.Folders[in.Body.Type]
-			}
-			name := strings.ReplaceAll(strings.ReplaceAll(f.Filename, "/", "_"), "\\", "_")
-			c, cancel := context.WithTimeout(ctx, pullRequestTimeout)
-			defer cancel()
-			raw, err := a.Hub.Request(c, s.NodeID, proto.ReqFilesPull, proto.Transfer{
-				UUID: s.UUID, URL: f.URL, Path: strings.TrimRight(folder, "/") + "/" + name, SHA512: f.Hashes.SHA512,
-			})
-			if err != nil {
-				return nil, nodeErr(err)
-			}
-			out := &transferOut{}
-			if err := decodeReply(raw, &out.Body); err != nil {
-				return nil, err
-			}
-			a.audit(ctx, u, "mod.install", s.UUID, v.ProjectID+" "+v.Number+" -> "+out.Body.Path)
-			return out, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "installMod",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/mods",
+		Summary:       "Install a Modrinth version into the server",
+		DefaultStatus: 201,
+	}, a.installMod)
+}
+
+// searchMods serves GET /servers/{uuid}/mods/search.
+func (a *App) searchMods(ctx context.Context, in *modSearchIn) (*modSearchOut, error) {
+	if _, _, err := a.authorizeP(ctx, in.UUID, PermFilesWrite); err != nil {
+		return nil, err
+	}
+	r, err := a.modrinth().Search(ctx, in.Q, in.Type, strings.ToLower(in.Loader), in.Version, in.Offset)
+	if err != nil {
+		return nil, modErr(err)
+	}
+	return &modSearchOut{Body: r}, nil
+}
+
+// modVersions serves GET /servers/{uuid}/mods/{project}/versions.
+func (a *App) modVersions(ctx context.Context, in *modVersionsIn) (*modVersionsOut, error) {
+	if _, _, err := a.authorizeP(ctx, in.UUID, PermFilesWrite); err != nil {
+		return nil, err
+	}
+	vs, err := a.modrinth().Versions(ctx, in.Project, strings.ToLower(in.Loader), in.Version)
+	if err != nil {
+		return nil, modErr(err)
+	}
+	return &modVersionsOut{Body: vs}, nil
+}
+
+// installMod serves POST /servers/{uuid}/mods.
+func (a *App) installMod(ctx context.Context, in *modInstallIn) (*transferOut, error) {
+	user, srv, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
+	if err != nil {
+		return nil, err
+	}
+	v, f, err := a.modrinth().Download(ctx, in.Body.VersionID)
+	if err != nil {
+		if errors.Is(err, modrinth.ErrNotFound) {
+			return nil, huma.Error404NotFound("that version is not on Modrinth")
+		}
+		if strings.Contains(err.Error(), "modrinth answered") {
+			return nil, modErr(err)
+		}
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	}
+	folder := in.Body.Folder
+	if folder == "" {
+		folder = modrinth.Folders[in.Body.Type]
+	}
+	name := strings.ReplaceAll(strings.ReplaceAll(f.Filename, "/", "_"), "\\", "_")
+	opCtx, cancel := context.WithTimeout(ctx, pullRequestTimeout)
+	defer cancel()
+	raw, err := a.Hub.Request(opCtx, srv.NodeID, proto.ReqFilesPull, proto.Transfer{
+		UUID: srv.UUID, URL: f.URL, Path: strings.TrimRight(folder, "/") + "/" + name, SHA512: f.Hashes.SHA512,
+	})
+	if err != nil {
+		return nil, nodeErr(err)
+	}
+	out := &transferOut{}
+	if err := decodeReply(raw, &out.Body); err != nil {
+		return nil, err
+	}
+	a.audit(ctx, user, "mod.install", srv.UUID, v.ProjectID+" "+v.Number+" -> "+out.Body.Path)
+	return out, nil
 }

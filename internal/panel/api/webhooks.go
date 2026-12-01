@@ -79,8 +79,8 @@ type serverEventData struct {
 	InstallStatus string `json:"install_status"`
 }
 
-func serverData(s store.Server) serverEventData {
-	return serverEventData{UUID: s.UUID, Name: s.Name, ExternalID: s.ExternalID, OwnerID: s.OwnerID, NodeID: s.NodeID, Suspended: s.Suspended, InstallStatus: s.InstallStatus}
+func serverData(srv store.Server) serverEventData {
+	return serverEventData{UUID: srv.UUID, Name: srv.Name, ExternalID: srv.ExternalID, OwnerID: srv.OwnerID, NodeID: srv.NodeID, Suspended: srv.Suspended, InstallStatus: srv.InstallStatus}
 }
 
 type userEventData struct {
@@ -141,52 +141,52 @@ func (a *App) runWebhooks(ctx context.Context, tick time.Duration) {
 			if len(due) == 0 {
 				break
 			}
-			for _, d := range due {
-				a.deliver(ctx, d)
+			for _, delivery := range due {
+				a.deliver(ctx, delivery)
 			}
 		}
 	}
 }
 
 // deliver makes one try at one delivery and records how it went.
-func (a *App) deliver(ctx context.Context, d store.Delivery) {
-	h, err := a.Store.GetWebhook(ctx, d.WebhookID)
+func (a *App) deliver(ctx context.Context, delivery store.Delivery) {
+	hook, err := a.Store.GetWebhook(ctx, delivery.WebhookID)
 	if err != nil {
 		return // deleted: its deliveries went with it
 	}
-	code, msg := a.post(ctx, h, d)
+	code, msg := a.post(ctx, hook, delivery)
 	if code >= 200 && code < 300 {
-		if err := a.Store.DeliveryDone(ctx, d.ID, code); err != nil {
+		if err := a.Store.DeliveryDone(ctx, delivery.ID, code); err != nil {
 			a.Log.Warn("could not record a webhook delivery", "err", err)
 		}
 		return
 	}
 	var next time.Time
-	if d.Attempts+1 < webhookMaxAttempts {
-		next = time.Now().Add(webhookDelay(d.Attempts + 1))
+	if delivery.Attempts+1 < webhookMaxAttempts {
+		next = time.Now().Add(webhookDelay(delivery.Attempts + 1))
 	} else {
-		a.Log.Warn("gave up on a webhook delivery", "webhook", h.ID, "event", d.Event, "err", msg)
+		a.Log.Warn("gave up on a webhook delivery", "webhook", hook.ID, "event", delivery.Event, "err", msg)
 	}
-	if err := a.Store.DeliveryFailed(ctx, d.ID, code, msg, next); err != nil {
+	if err := a.Store.DeliveryFailed(ctx, delivery.ID, code, msg, next); err != nil {
 		a.Log.Warn("could not record a webhook delivery", "err", err)
 	}
 }
 
 // post sends a delivery. It returns the HTTP status (0 = no answer) and, on
 // failure, why.
-func (a *App) post(ctx context.Context, h store.Webhook, d store.Delivery) (int, string) {
+func (a *App) post(ctx context.Context, hook store.Webhook, delivery store.Delivery) (int, string) {
 	ctx, cancel := context.WithTimeout(ctx, webhookTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.URL, strings.NewReader(d.Payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hook.URL, strings.NewReader(delivery.Payload))
 	if err != nil {
 		return 0, err.Error()
 	}
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "GamePanel-Webhook/1")
-	req.Header.Set("X-GamePanel-Event", d.Event)
-	req.Header.Set("X-GamePanel-Delivery", strconv.FormatInt(d.ID, 10))
-	req.Header.Set("X-GamePanel-Signature", "t="+ts+",v1="+signWebhook(h.Secret, ts, []byte(d.Payload)))
+	req.Header.Set("X-GamePanel-Event", delivery.Event)
+	req.Header.Set("X-GamePanel-Delivery", strconv.FormatInt(delivery.ID, 10))
+	req.Header.Set("X-GamePanel-Signature", "t="+ts+",v1="+signWebhook(hook.Secret, ts, []byte(delivery.Payload)))
 	resp, err := a.hookClient().Do(req)
 	if err != nil {
 		var ue *url.Error
@@ -326,8 +326,8 @@ func (a *App) noteState(ctx context.Context, uuid, state string) {
 	if ev == "" {
 		return
 	}
-	if s, err := a.Store.GetServer(ctx, uuid); err == nil {
-		a.emit(ctx, ev, serverData(s))
+	if srv, err := a.Store.GetServer(ctx, uuid); err == nil {
+		a.emit(ctx, ev, serverData(srv))
 	}
 }
 
@@ -375,8 +375,8 @@ type pingOut struct {
 // checkWebhook validates an address and events and normalises them. An
 // address that is plainly private (an IP or localhost) is refused at once
 // unless allowPrivate; names that resolve inward fail at delivery.
-func checkWebhook(b *webhookBody, allowPrivate bool) error {
-	u, err := url.Parse(strings.TrimSpace(b.URL))
+func checkWebhook(body *webhookBody, allowPrivate bool) error {
+	u, err := url.Parse(strings.TrimSpace(body.URL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return huma.Error422UnprocessableEntity("the url must be an http:// or https:// address, without a user name or password in it")
 	}
@@ -387,10 +387,10 @@ func checkWebhook(b *webhookBody, allowPrivate bool) error {
 			return huma.Error422UnprocessableEntity("webhooks cannot go to private or local addresses; the panel's operator can allow that with GAMEPANEL_WEBHOOK_ALLOW_PRIVATE=1")
 		}
 	}
-	b.URL = u.String()
+	body.URL = u.String()
 	seen := map[string]bool{}
 	var evs []string
-	for _, e := range b.Events {
+	for _, e := range body.Events {
 		e = strings.TrimSpace(e)
 		if e != "*" && !slices.Contains(webhookEvents, e) {
 			return huma.Error422UnprocessableEntity("unknown event " + truncate(e, 64) + "; use one of " + strings.Join(webhookEvents, ", ") + " or *")
@@ -400,136 +400,182 @@ func checkWebhook(b *webhookBody, allowPrivate bool) error {
 			evs = append(evs, e)
 		}
 	}
-	b.Events = evs
+	body.Events = evs
 	return nil
 }
 
 func (a *App) registerWebhooks(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "createWebhook", Method: "POST", Path: "/webhooks", Summary: "Send events to an address (admin)", DefaultStatus: 201,
+		OperationID:   "createWebhook",
+		Method:        "POST",
+		Path:          "/webhooks",
+		Summary:       "Send events to an address (admin)",
+		DefaultStatus: 201,
 		Description: "Each event is POSTed as JSON with an `X-GamePanel-Signature: t=<unix time>,v1=<hex>` header, where v1 is HMAC-SHA256 of `<t>.<body>` keyed with the secret returned here (shown once). " +
 			"Answer 2xx; anything else, or no answer within 10 s, is retried with growing gaps (30 s up to 6 h) for about a day.",
-	},
-		func(ctx context.Context, in *webhookCreateIn) (*webhookOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			b := in.Body
-			if err := checkWebhook(&b, a.WebhookAllowPrivate); err != nil {
-				return nil, err
-			}
-			h, err := a.Store.CreateWebhook(ctx, store.Webhook{URL: b.URL, Description: strings.TrimSpace(b.Description), Events: b.Events, Enabled: b.Enabled == nil || *b.Enabled})
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			a.audit(ctx, u, "webhook.create", strconv.FormatInt(h.ID, 10), h.URL)
-			return &webhookOut{Body: webhookWithSecret{Webhook: h, Secret: h.Secret}}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "listWebhooks", Method: "GET", Path: "/webhooks", Summary: "List webhooks (admin)"},
-		func(ctx context.Context, _ *struct{}) (*webhookListOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			l, err := a.Store.ListWebhooks(ctx)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &webhookListOut{Body: l}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "updateWebhook", Method: "PUT", Path: "/webhooks/{id}", Summary: "Change a webhook (admin)"},
-		func(ctx context.Context, in *webhookUpdateIn) (*webhookOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			h, err := a.Store.GetWebhook(ctx, in.ID)
-			if err != nil {
-				return nil, huma.Error404NotFound("webhook not found")
-			}
-			b := in.Body.webhookBody
-			if err := checkWebhook(&b, a.WebhookAllowPrivate); err != nil {
-				return nil, err
-			}
-			h.URL, h.Description, h.Events = b.URL, strings.TrimSpace(b.Description), b.Events
-			if b.Enabled != nil {
-				h.Enabled = *b.Enabled
-			}
-			h, err = a.Store.UpdateWebhook(ctx, h, in.Body.RotateSecret)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			detail := h.URL
-			out := webhookWithSecret{Webhook: h}
-			if in.Body.RotateSecret {
-				out.Secret = h.Secret
-				detail += " (new secret)"
-			}
-			a.audit(ctx, u, "webhook.update", strconv.FormatInt(h.ID, 10), detail)
-			return &webhookOut{Body: out}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "deleteWebhook", Method: "DELETE", Path: "/webhooks/{id}", Summary: "Delete a webhook and its delivery log (admin)", DefaultStatus: 204},
-		func(ctx context.Context, in *idIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.DeleteWebhook(ctx, in.ID); err != nil {
-				return nil, huma.Error404NotFound("webhook not found")
-			}
-			a.audit(ctx, u, "webhook.delete", strconv.FormatInt(in.ID, 10), "")
-			return nil, nil
-		})
+	}, a.createWebhook)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "pingWebhook", Method: "POST", Path: "/webhooks/{id}/ping", Summary: "Send a test event (admin)", DefaultStatus: 202,
-		Description: "Queues a `ping` event to this webhook, also when it is turned off. Its result shows in the delivery log.",
-	},
-		func(ctx context.Context, in *idIn) (*pingOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			if _, err := a.Store.GetWebhook(ctx, in.ID); err != nil {
-				return nil, huma.Error404NotFound("webhook not found")
-			}
-			out := &pingOut{}
-			out.Body.Queued = a.emitTo(ctx, EvPing, map[string]string{"message": "Webhook test from GamePanel"}, in.ID) > 0
-			return out, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "listWebhookDeliveries", Method: "GET", Path: "/webhooks/{id}/deliveries", Summary: "A webhook's latest 100 deliveries, newest first (admin)"},
-		func(ctx context.Context, in *idIn) (*deliveryListOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			if _, err := a.Store.GetWebhook(ctx, in.ID); err != nil {
-				return nil, huma.Error404NotFound("webhook not found")
-			}
-			l, err := a.Store.ListDeliveries(ctx, in.ID, 100)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &deliveryListOut{Body: l}, nil
-		})
+		OperationID: "listWebhooks",
+		Method:      "GET",
+		Path:        "/webhooks",
+		Summary:     "List webhooks (admin)",
+	}, a.listWebhooks)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "retryWebhookDelivery", Method: "POST", Path: "/webhooks/{id}/deliveries/{delivery}/retry",
-		Summary: "Send a delivered or given-up delivery again now (admin)", DefaultStatus: 202,
-	},
-		func(ctx context.Context, in *deliveryIn) (*struct{}, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			if err := a.Store.RetryDelivery(ctx, in.ID, in.DeliveryID); err != nil {
-				return nil, huma.Error404NotFound("no finished delivery with that id on this webhook")
-			}
-			select {
-			case a.hookWake <- struct{}{}:
-			default:
-			}
-			return nil, nil
-		})
+		OperationID: "updateWebhook",
+		Method:      "PUT",
+		Path:        "/webhooks/{id}",
+		Summary:     "Change a webhook (admin)",
+	}, a.updateWebhook)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "deleteWebhook",
+		Method:        "DELETE",
+		Path:          "/webhooks/{id}",
+		Summary:       "Delete a webhook and its delivery log (admin)",
+		DefaultStatus: 204,
+	}, a.deleteWebhook)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "pingWebhook",
+		Method:        "POST",
+		Path:          "/webhooks/{id}/ping",
+		Summary:       "Send a test event (admin)",
+		DefaultStatus: 202,
+		Description:   "Queues a `ping` event to this webhook, also when it is turned off. Its result shows in the delivery log.",
+	}, a.pingWebhook)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listWebhookDeliveries",
+		Method:      "GET",
+		Path:        "/webhooks/{id}/deliveries",
+		Summary:     "A webhook's latest 100 deliveries, newest first (admin)",
+	}, a.listWebhookDeliveries)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "retryWebhookDelivery",
+		Method:        "POST",
+		Path:          "/webhooks/{id}/deliveries/{delivery}/retry",
+		Summary:       "Send a delivered or given-up delivery again now (admin)",
+		DefaultStatus: 202,
+	}, a.retryWebhookDelivery)
+}
+
+// createWebhook serves POST /webhooks.
+func (a *App) createWebhook(ctx context.Context, in *webhookCreateIn) (*webhookOut, error) {
+	user, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := in.Body
+	if err := checkWebhook(&body, a.WebhookAllowPrivate); err != nil {
+		return nil, err
+	}
+	hook, err := a.Store.CreateWebhook(ctx, store.Webhook{URL: body.URL, Description: strings.TrimSpace(body.Description), Events: body.Events, Enabled: body.Enabled == nil || *body.Enabled})
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	a.audit(ctx, user, "webhook.create", strconv.FormatInt(hook.ID, 10), hook.URL)
+	return &webhookOut{Body: webhookWithSecret{Webhook: hook, Secret: hook.Secret}}, nil
+}
+
+// listWebhooks serves GET /webhooks.
+func (a *App) listWebhooks(ctx context.Context, _ *struct{}) (*webhookListOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	l, err := a.Store.ListWebhooks(ctx)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &webhookListOut{Body: l}, nil
+}
+
+// updateWebhook serves PUT /webhooks/{id}.
+func (a *App) updateWebhook(ctx context.Context, in *webhookUpdateIn) (*webhookOut, error) {
+	user, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hook, err := a.Store.GetWebhook(ctx, in.ID)
+	if err != nil {
+		return nil, huma.Error404NotFound("webhook not found")
+	}
+	body := in.Body.webhookBody
+	if err := checkWebhook(&body, a.WebhookAllowPrivate); err != nil {
+		return nil, err
+	}
+	hook.URL, hook.Description, hook.Events = body.URL, strings.TrimSpace(body.Description), body.Events
+	if body.Enabled != nil {
+		hook.Enabled = *body.Enabled
+	}
+	hook, err = a.Store.UpdateWebhook(ctx, hook, in.Body.RotateSecret)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	detail := hook.URL
+	out := webhookWithSecret{Webhook: hook}
+	if in.Body.RotateSecret {
+		out.Secret = hook.Secret
+		detail += " (new secret)"
+	}
+	a.audit(ctx, user, "webhook.update", strconv.FormatInt(hook.ID, 10), detail)
+	return &webhookOut{Body: out}, nil
+}
+
+// deleteWebhook serves DELETE /webhooks/{id}.
+func (a *App) deleteWebhook(ctx context.Context, in *idIn) (*struct{}, error) {
+	user, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.DeleteWebhook(ctx, in.ID); err != nil {
+		return nil, huma.Error404NotFound("webhook not found")
+	}
+	a.audit(ctx, user, "webhook.delete", strconv.FormatInt(in.ID, 10), "")
+	return nil, nil
+}
+
+// pingWebhook serves POST /webhooks/{id}/ping.
+func (a *App) pingWebhook(ctx context.Context, in *idIn) (*pingOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	if _, err := a.Store.GetWebhook(ctx, in.ID); err != nil {
+		return nil, huma.Error404NotFound("webhook not found")
+	}
+	out := &pingOut{}
+	out.Body.Queued = a.emitTo(ctx, EvPing, map[string]string{"message": "Webhook test from GamePanel"}, in.ID) > 0
+	return out, nil
+}
+
+// listWebhookDeliveries serves GET /webhooks/{id}/deliveries.
+func (a *App) listWebhookDeliveries(ctx context.Context, in *idIn) (*deliveryListOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	if _, err := a.Store.GetWebhook(ctx, in.ID); err != nil {
+		return nil, huma.Error404NotFound("webhook not found")
+	}
+	l, err := a.Store.ListDeliveries(ctx, in.ID, 100)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &deliveryListOut{Body: l}, nil
+}
+
+// retryWebhookDelivery serves POST /webhooks/{id}/deliveries/{delivery}/retry.
+func (a *App) retryWebhookDelivery(ctx context.Context, in *deliveryIn) (*struct{}, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	if err := a.Store.RetryDelivery(ctx, in.ID, in.DeliveryID); err != nil {
+		return nil, huma.Error404NotFound("no finished delivery with that id on this webhook")
+	}
+	select {
+	case a.hookWake <- struct{}{}:
+	default:
+	}
+	return nil, nil
 }

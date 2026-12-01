@@ -41,59 +41,7 @@ type appStartupIn struct {
 func (a *App) registerAppServerChanges(mux *http.ServeMux) {
 	h := a.appRoute(mux)
 
-	h("PATCH /api/application/servers/{id}/details", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		ctx := r.Context()
-		s, _, err := a.appServerByID(r)
-		if err != nil {
-			return err
-		}
-		var in appDetailsIn
-		if err := readJSON(r, &in); err != nil {
-			return err
-		}
-		name, desc := s.Name, s.Description
-		if in.Name != nil {
-			if name, err = serverName(*in.Name); err != nil {
-				return invalid("name", "required", "The name must be one line of plain text.")
-			}
-		}
-		if in.Description != nil {
-			desc = strings.TrimSpace(*in.Description)
-		}
-		var owner store.User
-		if in.User.Set && in.User.V != s.OwnerID {
-			if owner, err = a.Store.GetUser(ctx, in.User.V); err != nil {
-				return invalid("user", "exists", "The selected user is invalid.")
-			}
-		}
-		if in.ExternalID != nil {
-			if ext := strings.TrimSpace(*in.ExternalID); ext != s.ExternalID {
-				switch err := a.Store.SetServerExternalID(ctx, s.UUID, ext); {
-				case errors.Is(err, store.ErrExternalIDTaken):
-					return invalid("external_id", "unique", "The external id has already been taken.")
-				case err != nil:
-					return err
-				}
-				a.audit(ctx, u, "server.external_id", s.UUID, ext)
-			}
-		}
-		if name != s.Name || desc != s.Description {
-			if err := a.Store.RenameServer(ctx, s.UUID, name, desc); err != nil {
-				return err
-			}
-			if name != s.Name {
-				a.audit(ctx, u, "server.rename", s.UUID, s.Name+" -> "+name)
-			}
-		}
-		if owner.ID != 0 {
-			if _, err := a.Store.SetOwner(ctx, s.UUID, owner.Email); err != nil {
-				return userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "server.owner", s.UUID, owner.Email)
-		}
-		s, _ = a.Store.GetServer(ctx, s.UUID)
-		return a.writeAppServer(w, r, http.StatusOK, s)
-	})
+	h("PATCH /api/application/servers/{id}/details", a.appDetails)
 
 	h("PATCH /api/application/servers/{id}/build", a.appBuild)
 	h("PATCH /api/application/servers/{id}/startup", a.appStartup)
@@ -103,12 +51,12 @@ func (a *App) registerAppServerChanges(mux *http.ServeMux) {
 		if to {
 			path = "/suspend"
 		}
-		h("POST /api/application/servers/{id}"+path, func(w http.ResponseWriter, r *http.Request, u store.User) error {
-			s, _, err := a.appServerByID(r)
+		h("POST /api/application/servers/{id}"+path, func(w http.ResponseWriter, r *http.Request, user store.User) error {
+			srv, _, err := a.appServerByID(r)
 			if err != nil {
 				return err
 			}
-			if _, err := a.setSuspended(r.Context(), u, s, to); err != nil {
+			if _, err := a.setSuspended(r.Context(), user, srv, to); err != nil {
 				return err
 			}
 			w.WriteHeader(http.StatusNoContent)
@@ -116,26 +64,15 @@ func (a *App) registerAppServerChanges(mux *http.ServeMux) {
 		})
 	}
 
-	h("POST /api/application/servers/{id}/reinstall", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		s, _, err := a.appServerByID(r)
-		if err != nil {
-			return err
-		}
-		if _, err := a.Hub.Request(r.Context(), s.NodeID, proto.ReqServerReinstall, proto.UUIDOnly{UUID: s.UUID}); err != nil {
-			return nodeErr(err)
-		}
-		a.audit(r.Context(), u, "server.reinstall", s.UUID, s.Name)
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	})
+	h("POST /api/application/servers/{id}/reinstall", a.appReinstall)
 
-	del := func(force bool) func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		return func(w http.ResponseWriter, r *http.Request, u store.User) error {
-			s, _, err := a.appServerByID(r)
+	del := func(force bool) func(w http.ResponseWriter, r *http.Request, user store.User) error {
+		return func(w http.ResponseWriter, r *http.Request, user store.User) error {
+			srv, _, err := a.appServerByID(r)
 			if err != nil {
 				return err
 			}
-			if err := a.deleteServer(r.Context(), u, s, force); err != nil {
+			if err := a.deleteServer(r.Context(), user, srv, force); err != nil {
 				return err
 			}
 			w.WriteHeader(http.StatusNoContent)
@@ -146,12 +83,84 @@ func (a *App) registerAppServerChanges(mux *http.ServeMux) {
 	h("DELETE /api/application/servers/{id}/force", del(true))
 }
 
+// appDetails serves PATCH /api/application/servers/{id}/details.
+func (a *App) appDetails(w http.ResponseWriter, r *http.Request, user store.User) error {
+	ctx := r.Context()
+	srv, _, err := a.appServerByID(r)
+	if err != nil {
+		return err
+	}
+	var in appDetailsIn
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	name, desc := srv.Name, srv.Description
+	if in.Name != nil {
+		if name, err = serverName(*in.Name); err != nil {
+			return invalid("name", "required", "The name must be one line of plain text.")
+		}
+	}
+	if in.Description != nil {
+		desc = strings.TrimSpace(*in.Description)
+	}
+	var owner store.User
+	if in.User.Set && in.User.V != srv.OwnerID {
+		if owner, err = a.Store.GetUser(ctx, in.User.V); err != nil {
+			return invalid("user", "exists", "The selected user is invalid.")
+		}
+	}
+	if in.ExternalID != nil {
+		if ext := strings.TrimSpace(*in.ExternalID); ext != srv.ExternalID {
+			switch err := a.Store.SetServerExternalID(ctx, srv.UUID, ext); {
+			case errors.Is(err, store.ErrExternalIDTaken):
+				return invalid("external_id", "unique", "The external id has already been taken.")
+			case err != nil:
+				return err
+			}
+			a.audit(ctx, user, "server.external_id", srv.UUID, ext)
+		}
+	}
+	if name != srv.Name || desc != srv.Description {
+		if err := a.Store.RenameServer(ctx, srv.UUID, name, desc); err != nil {
+			return err
+		}
+		if name != srv.Name {
+			a.audit(ctx, user, "server.rename", srv.UUID, srv.Name+" -> "+name)
+		}
+	}
+	if owner.ID != 0 {
+		if _, err := a.Store.SetOwner(ctx, srv.UUID, owner.Email); err != nil {
+			return userErr(http.StatusUnprocessableEntity, err)
+		}
+		a.audit(ctx, user, "server.owner", srv.UUID, owner.Email)
+	}
+	srv, err = a.Store.GetServer(ctx, srv.UUID)
+	if err != nil {
+		return err
+	}
+	return a.writeAppServer(w, r, http.StatusOK, srv)
+}
+
+// appReinstall serves POST /api/application/servers/{id}/reinstall.
+func (a *App) appReinstall(w http.ResponseWriter, r *http.Request, user store.User) error {
+	srv, _, err := a.appServerByID(r)
+	if err != nil {
+		return err
+	}
+	if _, err := a.Hub.Request(r.Context(), srv.NodeID, proto.ReqServerReinstall, proto.UUIDOnly{UUID: srv.UUID}); err != nil {
+		return nodeErr(err)
+	}
+	a.audit(r.Context(), user, "server.reinstall", srv.UUID, srv.Name)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 // appBuild changes a server's limits and ports. Every port change is
 // checked before anything is applied; the limits then go to the node, and
 // the ports after them.
-func (a *App) appBuild(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appBuild(w http.ResponseWriter, r *http.Request, user store.User) error {
 	ctx := r.Context()
-	s, _, err := a.appServerByID(r)
+	srv, _, err := a.appServerByID(r)
 	if err != nil {
 		return err
 	}
@@ -159,27 +168,30 @@ func (a *App) appBuild(w http.ResponseWriter, r *http.Request, u store.User) err
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	l, err := in.apply(s.Limits)
+	limits, err := in.apply(srv.Limits)
 	if err != nil {
 		return err
 	}
-	l = in.FeatureLimits.apply(l)
-	pc, err := a.planPorts(r, s, in)
+	limits = in.FeatureLimits.apply(limits)
+	pc, err := a.planPorts(r, srv, in)
 	if err != nil {
 		return err
 	}
-	if l != s.Limits {
-		if err := a.setLimits(ctx, u, s, l); err != nil {
+	if limits != srv.Limits {
+		if err := a.setLimits(ctx, user, srv, limits); err != nil {
 			return err
 		}
 	}
-	if pc.changes(s) {
-		if err := a.applyPorts(r, u, s, pc); err != nil {
+	if pc.changes(srv) {
+		if err := a.applyPorts(r, user, srv, pc); err != nil {
 			return err
 		}
 	}
-	s, _ = a.Store.GetServer(ctx, s.UUID)
-	return a.writeAppServer(w, r, http.StatusOK, s)
+	srv, err = a.Store.GetServer(ctx, srv.UUID)
+	if err != nil {
+		return err
+	}
+	return a.writeAppServer(w, r, http.StatusOK, srv)
 }
 
 // portChange is what a build change does to a server's ports.
@@ -188,13 +200,13 @@ type portChange struct {
 	add, remove []int
 }
 
-func (pc portChange) changes(s store.Server) bool {
-	return len(pc.add)+len(pc.remove) > 0 || pc.primary != s.Port
+func (pc portChange) changes(srv store.Server) bool {
+	return len(pc.add)+len(pc.remove) > 0 || pc.primary != srv.Port
 }
 
 // planPorts checks a build change's allocations against the server's ports.
-func (a *App) planPorts(r *http.Request, s store.Server, in appBuildIn) (portChange, error) {
-	have, err := a.Store.ListPorts(r.Context(), s.UUID)
+func (a *App) planPorts(r *http.Request, srv store.Server, in appBuildIn) (portChange, error) {
+	have, err := a.Store.ListPorts(r.Context(), srv.UUID)
 	if err != nil {
 		return portChange{}, err
 	}
@@ -203,12 +215,12 @@ func (a *App) planPorts(r *http.Request, s store.Server, in appBuildIn) (portCha
 	}
 	onNode := func(field string, id flexInt) (int, error) {
 		node, port, ok := splitAllocID(id.V)
-		if !ok || node != s.NodeID {
+		if !ok || node != srv.NodeID {
 			return 0, invalid(field, "exists", "That allocation is not on this server's node.")
 		}
 		return port, nil
 	}
-	pc := portChange{primary: s.Port}
+	pc := portChange{primary: srv.Port}
 	if in.Allocation.Set {
 		if pc.primary, err = onNode("allocation", in.Allocation); err != nil {
 			return pc, err
@@ -232,7 +244,7 @@ func (a *App) planPorts(r *http.Request, s store.Server, in appBuildIn) (portCha
 			pc.remove = append(pc.remove, p)
 		}
 	}
-	if pc.primary != s.Port && !holds(pc.primary) && !slices.Contains(pc.add, pc.primary) {
+	if pc.primary != srv.Port && !holds(pc.primary) && !slices.Contains(pc.add, pc.primary) {
 		return pc, invalid("allocation", "exists", "The primary allocation must be one this server has.")
 	}
 	if slices.Contains(pc.remove, pc.primary) {
@@ -242,36 +254,36 @@ func (a *App) planPorts(r *http.Request, s store.Server, in appBuildIn) (portCha
 }
 
 // applyPorts makes a planned port change and sends it to the node.
-func (a *App) applyPorts(r *http.Request, u store.User, s store.Server, pc portChange) error {
+func (a *App) applyPorts(r *http.Request, user store.User, srv store.Server, pc portChange) error {
 	ctx := r.Context()
 	for _, p := range pc.add {
-		if _, err := a.Store.AddPort(ctx, s.UUID, p, "", true); err != nil {
+		if _, err := a.Store.AddPort(ctx, srv.UUID, p, "", true); err != nil {
 			msg, _ := safeMessage(err)
 			return invalid("add_allocations", "exists", fmt.Sprintf("Port %d cannot be added: %s.", p, msg))
 		}
-		a.audit(ctx, u, "server.port.add", s.UUID, strconv.Itoa(p))
+		a.audit(ctx, user, "server.port.add", srv.UUID, strconv.Itoa(p))
 	}
-	if pc.primary != s.Port {
-		if err := a.Store.UpdatePort(ctx, s.UUID, pc.primary, nil, true); err != nil {
+	if pc.primary != srv.Port {
+		if err := a.Store.UpdatePort(ctx, srv.UUID, pc.primary, nil, true); err != nil {
 			return portErr(err)
 		}
-		a.audit(ctx, u, "server.port.primary", s.UUID, strconv.Itoa(pc.primary))
+		a.audit(ctx, user, "server.port.primary", srv.UUID, strconv.Itoa(pc.primary))
 	}
 	for _, p := range pc.remove {
-		if err := a.Store.RemovePort(ctx, s.UUID, p); err != nil {
+		if err := a.Store.RemovePort(ctx, srv.UUID, p); err != nil {
 			return portErr(err)
 		}
-		a.audit(ctx, u, "server.port.remove", s.UUID, strconv.Itoa(p))
+		a.audit(ctx, user, "server.port.remove", srv.UUID, strconv.Itoa(p))
 	}
-	_, err := a.applyServer(ctx, s.UUID)
+	_, err := a.applyServer(ctx, srv.UUID)
 	return err
 }
 
 // appStartup changes a server's startup command, image and variables.
 // Changing its egg is not supported.
-func (a *App) appStartup(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appStartup(w http.ResponseWriter, r *http.Request, user store.User) error {
 	ctx := r.Context()
-	s, _, err := a.appServerByID(r)
+	srv, _, err := a.appServerByID(r)
 	if err != nil {
 		return err
 	}
@@ -279,36 +291,39 @@ func (a *App) appStartup(w http.ResponseWriter, r *http.Request, u store.User) e
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	if in.Egg.Set && in.Egg.V != s.EggID {
+	if in.Egg.Set && in.Egg.V != srv.EggID {
 		return invalid("egg", "in", "GamePanel cannot move a server to another egg; create a new server with that egg.")
 	}
-	egg, err := a.Store.GetEgg(ctx, s.EggID)
+	egg, err := a.Store.GetEgg(ctx, srv.EggID)
 	if err != nil {
 		return err
 	}
 	// Only what differs is a change: modules send every value back.
 	env := map[string]string{}
 	for k, v := range appEnv(egg, in.Environment) {
-		if cur, ok := s.Env[k]; !ok || cur != v {
+		if cur, ok := srv.Env[k]; !ok || cur != v {
 			env[k] = v
 		}
 	}
 	image, startup := in.Image, in.Startup
-	if image != nil && (*image == s.Image || (s.Image == "" && *image == egg.DockerImage)) {
+	if image != nil && (*image == srv.Image || (srv.Image == "" && *image == egg.DockerImage)) {
 		image = nil
 	}
-	if startup != nil && (strings.TrimSpace(*startup) == s.Startup || (s.Startup == "" && strings.TrimSpace(*startup) == strings.TrimSpace(egg.Startup))) {
+	if startup != nil && (strings.TrimSpace(*startup) == srv.Startup || (srv.Startup == "" && strings.TrimSpace(*startup) == strings.TrimSpace(egg.Startup))) {
 		startup = nil
 	}
 	if len(env) > 0 || image != nil || startup != nil {
-		c, err := startupChange(u, nil, s, egg, env, image, startup)
+		change, err := startupChange(user, nil, srv, egg, env, image, startup)
 		if err != nil {
 			return err
 		}
-		if _, _, err := a.changeStartup(ctx, u, s, egg, c); err != nil {
+		if _, _, err := a.changeStartup(ctx, user, srv, egg, change); err != nil {
 			return err
 		}
 	}
-	s, _ = a.Store.GetServer(ctx, s.UUID)
-	return a.writeAppServer(w, r, http.StatusOK, s)
+	srv, err = a.Store.GetServer(ctx, srv.UUID)
+	if err != nil {
+		return err
+	}
+	return a.writeAppServer(w, r, http.StatusOK, srv)
 }

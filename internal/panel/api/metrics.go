@@ -124,21 +124,26 @@ type metricsOut struct {
 
 func (a *App) registerMetrics(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "serverMetrics", Method: "GET", Path: "/servers/{uuid}/metrics",
-		Summary: "Usage history", Description: "CPU, memory and disk over time. Minutes are kept for two days, quarter hours for 30 days.",
-	},
-		func(ctx context.Context, in *metricsIn) (*metricsOut, error) {
-			_, s, err := a.authorizeP(ctx, in.UUID, PermConsoleRead)
-			if err != nil {
-				return nil, err
-			}
-			r := metricRanges[in.Range]
-			pts, err := a.Store.Metrics(ctx, s.UUID, time.Now().Add(-r.span), r.step)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			out := &metricsOut{}
-			out.Body.Step, out.Body.Points = r.step, pts
-			return out, nil
-		})
+		OperationID: "serverMetrics",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/metrics",
+		Summary:     "Usage history",
+		Description: "CPU, memory and disk over time. Minutes are kept for two days, quarter hours for 30 days.",
+	}, a.serverMetrics)
+}
+
+// serverMetrics serves GET /servers/{uuid}/metrics.
+func (a *App) serverMetrics(ctx context.Context, in *metricsIn) (*metricsOut, error) {
+	_, srv, err := a.authorizeP(ctx, in.UUID, PermConsoleRead)
+	if err != nil {
+		return nil, err
+	}
+	r := metricRanges[in.Range]
+	pts, err := a.Store.Metrics(ctx, srv.UUID, time.Now().Add(-r.span), r.step)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	out := &metricsOut{}
+	out.Body.Step, out.Body.Points = r.step, pts
+	return out, nil
 }

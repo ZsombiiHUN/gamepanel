@@ -123,7 +123,7 @@ func writeErr(w http.ResponseWriter, err error) {
 
 // downloadFile streams a server file to the browser.
 func (a *App) downloadFile(w http.ResponseWriter, r *http.Request) {
-	_, s, err := a.authorizeP(r.Context(), r.PathValue("uuid"), PermFilesRead)
+	_, srv, err := a.authorizeP(r.Context(), r.PathValue("uuid"), PermFilesRead)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -133,36 +133,36 @@ func (a *App) downloadFile(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusUnprocessableEntity, "choose a file to download")
 		return
 	}
-	a.relayDownload(w, r, s.NodeID, proto.ReqFilesDownload, proto.Transfer{UUID: s.UUID, Path: p})
+	a.relayDownload(w, r, srv.NodeID, proto.ReqFilesDownload, proto.Transfer{UUID: srv.UUID, Path: p})
 }
 
 // downloadBackup streams a backup archive to the browser.
 func (a *App) downloadBackup(w http.ResponseWriter, r *http.Request) {
-	u, s, err := a.authorizeP(r.Context(), r.PathValue("uuid"), PermBackupsDownload)
+	user, srv, err := a.authorizeP(r.Context(), r.PathValue("uuid"), PermBackupsDownload)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	b, err := a.Store.GetBackup(r.Context(), s.UUID, r.PathValue("backup"))
+	backup, err := a.Store.GetBackup(r.Context(), srv.UUID, r.PathValue("backup"))
 	if err != nil {
 		writeProblem(w, http.StatusNotFound, "backup not found")
 		return
 	}
-	if b.Status != "ok" {
+	if backup.Status != "ok" {
 		writeProblem(w, http.StatusConflict, "only a completed backup can be downloaded")
 		return
 	}
-	a.audit(r.Context(), u, "backup.download", s.UUID, b.Name)
-	if b.Disk == diskS3 {
+	a.audit(r.Context(), user, "backup.download", srv.UUID, backup.Name)
+	if backup.Disk == diskS3 {
 		if a.S3 == nil {
 			writeProblem(w, http.StatusServiceUnavailable, "this backup is in S3 storage, which the panel is no longer set up for")
 			return
 		}
 		// Straight from the bucket: a short-lived link for this one file.
-		http.Redirect(w, r, a.S3.DownloadURL(a.S3.Key(s.UUID, b.UUID), safeFileName(b.Name)+".tar.gz", 15*time.Minute), http.StatusFound)
+		http.Redirect(w, r, a.S3.DownloadURL(a.S3.Key(srv.UUID, backup.UUID), safeFileName(backup.Name)+".tar.gz", 15*time.Minute), http.StatusFound)
 		return
 	}
-	a.relayDownload(w, r, s.NodeID, proto.ReqBackupDownload, proto.Transfer{UUID: s.UUID, BackupID: b.UUID})
+	a.relayDownload(w, r, srv.NodeID, proto.ReqBackupDownload, proto.Transfer{UUID: srv.UUID, BackupID: backup.UUID})
 }
 
 func (a *App) relayDownload(w http.ResponseWriter, r *http.Request, node int64, typ string, t proto.Transfer) {
@@ -197,7 +197,7 @@ func (a *App) relayDownload(w http.ResponseWriter, r *http.Request, node int64, 
 
 // uploadFile streams the request body into a file on the server.
 func (a *App) uploadFile(w http.ResponseWriter, r *http.Request) {
-	u, s, err := a.authorizeP(r.Context(), r.PathValue("uuid"), PermFilesWrite)
+	user, srv, err := a.authorizeP(r.Context(), r.PathValue("uuid"), PermFilesWrite)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -213,9 +213,9 @@ func (a *App) uploadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := transferCtx(r)
 	defer cancel()
-	id, tk := a.newTicket(s.NodeID)
+	id, tk := a.newTicket(srv.NodeID)
 	tk.upload = r.Body
-	raw, err := a.Hub.Request(ctx, s.NodeID, proto.ReqFilesUpload, proto.Transfer{UUID: s.UUID, Path: p, Ticket: id, Size: r.ContentLength})
+	raw, err := a.Hub.Request(ctx, srv.NodeID, proto.ReqFilesUpload, proto.Transfer{UUID: srv.UUID, Path: p, Ticket: id, Size: r.ContentLength})
 	select {
 	case <-tk.attached:
 		_ = tk.wait() // never return while the relay still reads the body; the node's reply carries the outcome
@@ -226,7 +226,7 @@ func (a *App) uploadFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, nodeErr(err))
 		return
 	}
-	a.audit(r.Context(), u, "file.upload", s.UUID, p+" ("+strconv.FormatInt(r.ContentLength, 10)+" bytes)")
+	a.audit(r.Context(), user, "file.upload", srv.UUID, p+" ("+strconv.FormatInt(r.ContentLength, 10)+" bytes)")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_, _ = w.Write(raw) // a failed write means the client went away

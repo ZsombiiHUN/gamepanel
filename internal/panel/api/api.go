@@ -128,8 +128,8 @@ type ctxKey struct{}
 type credKey struct{}
 
 func userFrom(ctx context.Context) (store.User, bool) {
-	u, ok := ctx.Value(ctxKey{}).(store.User)
-	return u, ok
+	user, ok := ctx.Value(ctxKey{}).(store.User)
+	return user, ok
 }
 
 // recheckUser resolves the credential the request was made with again.
@@ -142,21 +142,21 @@ func recheckUser(ctx context.Context) (store.User, error) {
 }
 
 func requireUser(ctx context.Context) (store.User, error) {
-	if u, ok := userFrom(ctx); ok {
-		return u, nil
+	if user, ok := userFrom(ctx); ok {
+		return user, nil
 	}
 	return store.User{}, huma.Error401Unauthorized("sign in required")
 }
 
 func requireAdmin(ctx context.Context) (store.User, error) {
-	u, err := requireUser(ctx)
+	user, err := requireUser(ctx)
 	if err != nil {
-		return u, err
+		return user, err
 	}
-	if !u.IsAdmin {
-		return u, huma.Error403Forbidden("admin only")
+	if !user.IsAdmin {
+		return user, huma.Error403Forbidden("admin only")
 	}
-	return u, nil
+	return user, nil
 }
 
 // New builds the full HTTP handler.
@@ -177,8 +177,8 @@ func New(d Deps) http.Handler {
 	d.Hub.OnCrash = a.onCrash
 	d.Hub.OnState = a.onState
 	d.Hub.Locate = func(ctx context.Context, uuid string) (int64, error) {
-		s, err := a.Store.GetServer(ctx, uuid)
-		return s.NodeID, err
+		srv, err := a.Store.GetServer(ctx, uuid)
+		return srv.NodeID, err
 	}
 	if err := a.Store.FailStaleBackups(context.Background()); err != nil {
 		a.Log.Warn("could not mark interrupted backups as failed", "err", err)
@@ -341,12 +341,12 @@ func (a *App) middleware(next http.Handler) http.Handler {
 			viaKey = true
 		}
 		if resolve != nil {
-			if u, err := resolve(r.Context()); err == nil {
+			if user, err := resolve(r.Context()); err == nil {
 				var ok bool
-				if u, ok = a.gateMFA(w, r, u, viaKey); !ok {
+				if user, ok = a.gateMFA(w, r, user, viaKey); !ok {
 					return
 				}
-				ctx := context.WithValue(r.Context(), ctxKey{}, u)
+				ctx := context.WithValue(r.Context(), ctxKey{}, user)
 				ctx = context.WithValue(ctx, credKey{}, resolve)
 				if viaKey {
 					ctx = context.WithValue(ctx, viaKeyCtx{}, true)

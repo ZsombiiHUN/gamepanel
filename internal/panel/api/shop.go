@@ -19,20 +19,20 @@ import (
 
 // existingCreate answers a create whose external id is already used with
 // that server, as a 200. It returns nil, nil when there is none.
-func (a *App) existingCreate(ctx context.Context, u store.User, externalID string) (*serverCreateOut, error) {
+func (a *App) existingCreate(ctx context.Context, user store.User, externalID string) (*serverCreateOut, error) {
 	if externalID == "" {
 		return nil, nil
 	}
-	s, err := a.Store.ServerByExternalID(ctx, externalID)
+	srv, err := a.Store.ServerByExternalID(ctx, externalID)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
-	v := a.viewFor(ctx, u, s)
-	a.label(ctx, &v)
-	return &serverCreateOut{Status: http.StatusOK, Body: v}, nil
+	view := a.viewFor(ctx, user, srv)
+	a.label(ctx, &view)
+	return &serverCreateOut{Status: http.StatusOK, Body: view}, nil
 }
 
 // placeServer stores a new server on its node, or, when it names none, on
@@ -52,41 +52,41 @@ func (a *App) placeServer(ctx context.Context, v store.Server, candidates []int6
 			}
 			v.Port = p
 		}
-		s, err := a.Store.CreateServer(ctx, v)
-		return s, createErr(err)
+		srv, err := a.Store.CreateServer(ctx, v)
+		return srv, createErr(err)
 	}
 	nodes, err := a.Store.ListNodes(ctx)
 	if err != nil {
 		return v, huma.Error500InternalServerError("db error", err)
 	}
 	var pool []store.Node
-	for _, n := range nodes {
-		if (len(candidates) == 0 || slices.Contains(candidates, n.ID)) && a.Hub.Online(n.ID) {
-			pool = append(pool, n)
+	for _, node := range nodes {
+		if (len(candidates) == 0 || slices.Contains(candidates, node.ID)) && a.Hub.Online(node.ID) {
+			pool = append(pool, node)
 		}
 	}
 	if len(pool) == 0 {
 		return v, noNode(http.StatusServiceUnavailable, "none of the nodes the server may go on is online")
 	}
-	free := func(n store.Node) int64 {
-		return n.MemoryMB*(100+n.OverallocatePct)/100 - n.AllocatedMemory
+	free := func(node store.Node) int64 {
+		return node.MemoryMB*(100+node.OverallocatePct)/100 - node.AllocatedMemory
 	}
-	slices.SortStableFunc(pool, func(x, y store.Node) int {
-		if (x.MemoryMB == 0) != (y.MemoryMB == 0) {
+	slices.SortStableFunc(pool, func(x, node store.Node) int {
+		if (x.MemoryMB == 0) != (node.MemoryMB == 0) {
 			if x.MemoryMB == 0 {
 				return 1
 			}
 			return -1
 		}
 		if x.MemoryMB == 0 {
-			return cmp.Compare(x.AllocatedMemory, y.AllocatedMemory)
+			return cmp.Compare(x.AllocatedMemory, node.AllocatedMemory)
 		}
-		return cmp.Compare(free(y), free(x))
+		return cmp.Compare(free(node), free(x))
 	})
-	for _, n := range pool {
-		v.NodeID = n.ID
+	for _, node := range pool {
+		v.NodeID = node.ID
 		if len(ranges) > 0 {
-			p, err := a.Store.FreePortIn(ctx, n.ID, ranges)
+			p, err := a.Store.FreePortIn(ctx, node.ID, ranges)
 			if errors.Is(err, store.ErrNoPortInRange) {
 				continue
 			} else if err != nil {
@@ -94,14 +94,14 @@ func (a *App) placeServer(ctx context.Context, v store.Server, candidates []int6
 			}
 			v.Port = p
 		}
-		s, err := a.Store.CreateServer(ctx, v)
+		srv, err := a.Store.CreateServer(ctx, v)
 		if err == nil {
-			return s, nil
+			return srv, nil
 		}
 		var ce store.CapacityError
 		var ue *store.UserError
 		if errors.Is(err, store.ErrExternalIDTaken) || (!errors.As(err, &ce) && !errors.As(err, &ue)) {
-			return s, createErr(err)
+			return srv, createErr(err)
 		}
 		// This node is full (memory, disk or ports): try the next.
 	}
@@ -130,20 +130,20 @@ type externalIDIn struct {
 func (a *App) registerShop(api huma.API) {
 	suspend := func(to bool) func(context.Context, *uuidIn) (*serverOut, error) {
 		return func(ctx context.Context, in *uuidIn) (*serverOut, error) {
-			u, err := requireAdmin(ctx)
+			user, err := requireAdmin(ctx)
 			if err != nil {
 				return nil, err
 			}
-			s, err := a.Store.GetServer(ctx, in.UUID)
+			srv, err := a.Store.GetServer(ctx, in.UUID)
 			if err != nil {
 				return nil, huma.Error404NotFound("server not found")
 			}
-			if s, err = a.setSuspended(ctx, u, s, to); err != nil {
+			if srv, err = a.setSuspended(ctx, user, srv, to); err != nil {
 				return nil, err
 			}
-			v := a.viewFor(ctx, u, s)
-			a.label(ctx, &v)
-			return &serverOut{Body: v}, nil
+			view := a.viewFor(ctx, user, srv)
+			a.label(ctx, &view)
+			return &serverOut{Body: view}, nil
 		}
 	}
 	huma.Register(api, huma.Operation{
@@ -157,25 +157,35 @@ func (a *App) registerShop(api huma.API) {
 	},
 		suspend(false))
 
-	huma.Register(api, huma.Operation{OperationID: "setServerExternalID", Method: "PUT", Path: "/servers/{uuid}/external-id", Summary: "Set or clear a server's external id (admin)"},
-		func(ctx context.Context, in *externalIDIn) (*serverOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			id := strings.TrimSpace(in.Body.ExternalID)
-			switch err := a.Store.SetServerExternalID(ctx, in.UUID, id); {
-			case errors.Is(err, store.ErrNotFound):
-				return nil, huma.Error404NotFound("server not found")
-			case errors.Is(err, store.ErrExternalIDTaken):
-				return nil, userErr(http.StatusConflict, err)
-			case err != nil:
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			a.audit(ctx, u, "server.external_id", in.UUID, id)
-			s, _ := a.Store.GetServer(ctx, in.UUID)
-			v := a.viewFor(ctx, u, s)
-			a.label(ctx, &v)
-			return &serverOut{Body: v}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "setServerExternalID",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/external-id",
+		Summary:     "Set or clear a server's external id (admin)",
+	}, a.setServerExternalID)
+}
+
+// setServerExternalID serves PUT /servers/{uuid}/external-id.
+func (a *App) setServerExternalID(ctx context.Context, in *externalIDIn) (*serverOut, error) {
+	user, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(in.Body.ExternalID)
+	switch err := a.Store.SetServerExternalID(ctx, in.UUID, id); {
+	case errors.Is(err, store.ErrNotFound):
+		return nil, huma.Error404NotFound("server not found")
+	case errors.Is(err, store.ErrExternalIDTaken):
+		return nil, userErr(http.StatusConflict, err)
+	case err != nil:
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	a.audit(ctx, user, "server.external_id", in.UUID, id)
+	srv, err := a.Store.GetServer(ctx, in.UUID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	view := a.viewFor(ctx, user, srv)
+	a.label(ctx, &view)
+	return &serverOut{Body: view}, nil
 }

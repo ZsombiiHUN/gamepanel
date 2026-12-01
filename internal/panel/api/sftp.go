@@ -69,17 +69,17 @@ func (a *App) sftpAuth(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
-	u, err := a.Store.UserByAPIKey(r.Context(), req.Password)
-	if err != nil || !strings.EqualFold(u.Email, email) {
+	user, err := a.Store.UserByAPIKey(r.Context(), req.Password)
+	if err != nil || !strings.EqualFold(user.Email, email) {
 		fail()
 		return
 	}
-	s, err := a.Store.ServerByPrefix(r.Context(), node.ID, prefix)
+	srv, err := a.Store.ServerByPrefix(r.Context(), node.ID, prefix)
 	if err != nil {
 		fail()
 		return
 	}
-	perms, _, ok := a.access(r.Context(), u, s)
+	perms, _, ok := a.access(r.Context(), user, srv)
 	read, write := ok && has(perms, PermFilesRead), ok && has(perms, PermFilesWrite)
 	if !read && !write {
 		fail()
@@ -87,10 +87,10 @@ func (a *App) sftpAuth(w http.ResponseWriter, r *http.Request) {
 	}
 	if !req.Recheck {
 		a.fails.reset(acct)
-		a.auditEntry(r.Context(), storeAudit(email, "sftp.login", s.UUID, req.IP))
+		a.auditEntry(r.Context(), storeAudit(email, "sftp.login", srv.UUID, req.IP))
 	}
 	w.Header().Set("Content-Type", "application/json")
-	writeBody(w, proto.SFTPAuthResp{OK: true, ServerUUID: s.UUID, Read: read, Write: write})
+	writeBody(w, proto.SFTPAuthResp{OK: true, ServerUUID: srv.UUID, Read: read, Write: write})
 }
 
 func storeAudit(email, action, target, ip string) store.AuditEntry {
@@ -121,58 +121,67 @@ type nodeSFTPIn struct {
 
 func (a *App) registerSFTP(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "getServerSFTP", Method: "GET", Path: "/servers/{uuid}/sftp",
-		Summary: "How to connect to this server with an SFTP client",
-	},
-		func(ctx context.Context, in *uuidIn) (*sftpInfoOut, error) {
-			u, s, err := a.authorize(ctx, in.UUID)
-			if err != nil {
-				return nil, err
-			}
-			perms, _, _ := a.access(ctx, u, s)
-			read, write := has(perms, PermFilesRead), has(perms, PermFilesWrite)
-			if !read && !write {
-				return nil, huma.Error403Forbidden("you do not have permission to do that (" + PermFilesRead + ")")
-			}
-			n, err := a.Store.GetNode(ctx, s.NodeID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			out := &sftpInfoOut{}
-			b := &out.Body
-			b.Host, b.Read, b.Write = n.SFTPHost, read, write
-			b.Username = u.Email + "." + s.UUID[:8]
-			reported, online := a.Hub.SFTPPort(n.ID)
-			switch {
-			case !online:
-				b.Status = "offline"
-			case reported == 0:
-				b.Status = "off"
-			default:
-				b.Status = "ready"
-			}
-			if b.Port = n.SFTPPort; b.Port == 0 {
-				b.Port = reported
-			}
-			return out, nil
-		})
+		OperationID: "getServerSFTP",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/sftp",
+		Summary:     "How to connect to this server with an SFTP client",
+	}, a.getServerSFTP)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "setNodeSFTP", Method: "PUT", Path: "/nodes/{id}/sftp",
-		Summary: "Set the address SFTP clients use to reach a node", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *nodeSFTPIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.SetNodeSFTP(ctx, in.ID, in.Body.Host, in.Body.Port); err != nil {
-				if errors.Is(err, store.ErrNotFound) {
-					return nil, huma.Error404NotFound("node not found")
-				}
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "node.sftp", strconv.FormatInt(in.ID, 10), fmt.Sprintf("host=%q port=%d", strings.TrimSpace(in.Body.Host), in.Body.Port))
-			return nil, nil
-		})
+		OperationID:   "setNodeSFTP",
+		Method:        "PUT",
+		Path:          "/nodes/{id}/sftp",
+		Summary:       "Set the address SFTP clients use to reach a node",
+		DefaultStatus: 204,
+	}, a.setNodeSFTP)
+}
+
+// getServerSFTP serves GET /servers/{uuid}/sftp.
+func (a *App) getServerSFTP(ctx context.Context, in *uuidIn) (*sftpInfoOut, error) {
+	user, srv, err := a.authorize(ctx, in.UUID)
+	if err != nil {
+		return nil, err
+	}
+	perms, _, _ := a.access(ctx, user, srv)
+	read, write := has(perms, PermFilesRead), has(perms, PermFilesWrite)
+	if !read && !write {
+		return nil, huma.Error403Forbidden("you do not have permission to do that (" + PermFilesRead + ")")
+	}
+	node, err := a.Store.GetNode(ctx, srv.NodeID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	out := &sftpInfoOut{}
+	body := &out.Body
+	body.Host, body.Read, body.Write = node.SFTPHost, read, write
+	body.Username = user.Email + "." + srv.UUID[:8]
+	reported, online := a.Hub.SFTPPort(node.ID)
+	switch {
+	case !online:
+		body.Status = "offline"
+	case reported == 0:
+		body.Status = "off"
+	default:
+		body.Status = "ready"
+	}
+	if body.Port = node.SFTPPort; body.Port == 0 {
+		body.Port = reported
+	}
+	return out, nil
+}
+
+// setNodeSFTP serves PUT /nodes/{id}/sftp.
+func (a *App) setNodeSFTP(ctx context.Context, in *nodeSFTPIn) (*struct{}, error) {
+	user, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.SetNodeSFTP(ctx, in.ID, in.Body.Host, in.Body.Port); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, huma.Error404NotFound("node not found")
+		}
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, user, "node.sftp", strconv.FormatInt(in.ID, 10), fmt.Sprintf("host=%q port=%d", strings.TrimSpace(in.Body.Host), in.Body.Port))
+	return nil, nil
 }

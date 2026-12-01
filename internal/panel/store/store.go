@@ -199,3 +199,18 @@ func (s *Store) Totals(ctx context.Context) (Totals, error) {
 		Scan(&t.Users, &t.Nodes, &t.Servers, &t.SuspendedServers, &t.PendingDeliveries, &t.FailedDeliveries)
 	return t, err
 }
+
+var (
+	ErrNotFound = errors.New("not found")
+	// ErrBadPassword: the current password given to ChangePassword is wrong.
+	ErrBadPassword = userErr("invalid current password")
+	// ErrNodeInUse: a node cannot be deleted while servers live on it.
+	ErrNodeInUse = userErr("node still has servers")
+)
+
+func nf(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}

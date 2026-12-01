@@ -19,8 +19,8 @@ func ipFrom(ctx context.Context) string {
 }
 
 func mustUser(ctx context.Context) store.User {
-	u, _ := userFrom(ctx)
-	return u
+	user, _ := userFrom(ctx)
+	return user
 }
 
 // audit records a security event with the caller's IP. It never fails the request.

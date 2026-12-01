@@ -33,40 +33,49 @@ type (
 // need a browser session: an API key cannot see or end sessions.
 func (a *App) registerSessions(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "listSessions", Method: "GET", Path: "/auth/sessions",
-		Summary: "Your signed-in sessions",
-	},
-		func(ctx context.Context, _ *struct{}) (*sessionsOut, error) {
-			u, err := requireSession(ctx)
-			if err != nil {
-				return nil, err
-			}
-			l, err := a.Store.ListSessions(ctx, u.ID, sessionToken(ctx))
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &sessionsOut{Body: l}, nil
-		})
+		OperationID: "listSessions",
+		Method:      "GET",
+		Path:        "/auth/sessions",
+		Summary:     "Your signed-in sessions",
+	}, a.listSessions)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "revokeSession", Method: "DELETE", Path: "/auth/sessions/{id}",
-		Summary: "Sign out one of your other sessions", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *sessionIDIn) (*struct{}, error) {
-			u, err := requireSession(ctx)
-			if err != nil {
-				return nil, err
-			}
-			err = a.Store.DeleteSessionByID(ctx, u.ID, in.ID, sessionToken(ctx))
-			switch {
-			case errors.Is(err, store.ErrNotFound):
-				return nil, huma.Error404NotFound("session not found (it may have ended already)")
-			case errors.Is(err, store.ErrCurrentSession):
-				return nil, huma.Error409Conflict(err.Error())
-			case err != nil:
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			a.audit(ctx, u, "sessions.revoke", u.Email, "session "+in.ID[:8])
-			return nil, nil
-		})
+		OperationID:   "revokeSession",
+		Method:        "DELETE",
+		Path:          "/auth/sessions/{id}",
+		Summary:       "Sign out one of your other sessions",
+		DefaultStatus: 204,
+	}, a.revokeSession)
+}
+
+// listSessions serves GET /auth/sessions.
+func (a *App) listSessions(ctx context.Context, _ *struct{}) (*sessionsOut, error) {
+	user, err := requireSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l, err := a.Store.ListSessions(ctx, user.ID, sessionToken(ctx))
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &sessionsOut{Body: l}, nil
+}
+
+// revokeSession serves DELETE /auth/sessions/{id}.
+func (a *App) revokeSession(ctx context.Context, in *sessionIDIn) (*struct{}, error) {
+	user, err := requireSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = a.Store.DeleteSessionByID(ctx, user.ID, in.ID, sessionToken(ctx))
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil, huma.Error404NotFound("session not found (it may have ended already)")
+	case errors.Is(err, store.ErrCurrentSession):
+		return nil, huma.Error409Conflict(err.Error())
+	case err != nil:
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	a.audit(ctx, user, "sessions.revoke", user.Email, "session "+in.ID[:8])
+	return nil, nil
 }

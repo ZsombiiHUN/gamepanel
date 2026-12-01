@@ -63,57 +63,57 @@ func importPTDL(raw []byte) (store.Egg, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return store.Egg{}, &store.UserError{Msg: "not valid egg JSON"}
 	}
-	e := store.Egg{Name: strings.TrimSpace(p.Name), Description: p.Description, Startup: p.Startup, Stop: p.Config.Stop}
-	if e.Name == "" || strings.TrimSpace(e.Startup) == "" {
-		return e, &store.UserError{Msg: "egg needs a name and a startup command"}
+	egg := store.Egg{Name: strings.TrimSpace(p.Name), Description: p.Description, Startup: p.Startup, Stop: p.Config.Stop}
+	if egg.Name == "" || strings.TrimSpace(egg.Startup) == "" {
+		return egg, &store.UserError{Msg: "egg needs a name and a startup command"}
 	}
 	switch {
 	case len(orderedImages(p.DockerImages)) > 0:
-		e.DockerImages = orderedImages(p.DockerImages)
+		egg.DockerImages = orderedImages(p.DockerImages)
 	case len(p.Images) > 0:
 		for _, img := range p.Images {
-			e.DockerImages = append(e.DockerImages, store.EggImage{Label: img, Image: img})
+			egg.DockerImages = append(egg.DockerImages, store.EggImage{Label: img, Image: img})
 		}
 	case p.DockerImage != "":
-		e.DockerImages = []store.EggImage{{Label: p.DockerImage, Image: p.DockerImage}}
+		egg.DockerImages = []store.EggImage{{Label: p.DockerImage, Image: p.DockerImage}}
 	}
-	if len(e.DockerImages) == 0 {
-		return e, &store.UserError{Msg: "egg has no docker image"}
+	if len(egg.DockerImages) == 0 {
+		return egg, &store.UserError{Msg: "egg has no docker image"}
 	}
-	for _, img := range e.DockerImages {
+	for _, img := range egg.DockerImages {
 		if !validImage(img.Image) {
-			return e, &store.UserError{Msg: "egg has an invalid docker image name: " + truncate(img.Image, 80)}
+			return egg, &store.UserError{Msg: "egg has an invalid docker image name: " + truncate(img.Image, 80)}
 		}
 	}
-	e.DockerImage = e.DockerImages[0].Image
-	e.Features = eggFeatures(p.Features)
-	e.Done = doneLines(p.Config.Startup)
+	egg.DockerImage = egg.DockerImages[0].Image
+	egg.Features = eggFeatures(p.Features)
+	egg.Done = doneLines(p.Config.Startup)
 	files, err := configFiles(p.Config.Files)
 	if err != nil {
-		return e, err
+		return egg, err
 	}
-	e.ConfigFiles = files
-	if e.Stop == "" {
-		e.Stop = "^C"
+	egg.ConfigFiles = files
+	if egg.Stop == "" {
+		egg.Stop = "^C"
 	}
 	if in := p.Scripts.Installation; strings.TrimSpace(in.Script) != "" {
-		e.InstallScript = strings.ReplaceAll(in.Script, "\r\n", "\n")
-		e.InstallImage = strings.TrimSpace(in.Container)
-		e.InstallEntrypoint = strings.TrimSpace(in.Entrypoint)
-		if e.InstallEntrypoint == "" {
-			e.InstallEntrypoint = "bash"
+		egg.InstallScript = strings.ReplaceAll(in.Script, "\r\n", "\n")
+		egg.InstallImage = strings.TrimSpace(in.Container)
+		egg.InstallEntrypoint = strings.TrimSpace(in.Entrypoint)
+		if egg.InstallEntrypoint == "" {
+			egg.InstallEntrypoint = "bash"
 		}
-		if e.InstallImage == "" {
-			return e, &store.UserError{Msg: "egg has an install script but no installer image"}
+		if egg.InstallImage == "" {
+			return egg, &store.UserError{Msg: "egg has an install script but no installer image"}
 		}
 		// The daemon places it into a shell command line: a plain name only.
-		if !proto.ValidEntrypoint(e.InstallEntrypoint) {
-			return e, &store.UserError{Msg: "install entrypoint must be a plain program name"}
+		if !proto.ValidEntrypoint(egg.InstallEntrypoint) {
+			return egg, &store.UserError{Msg: "install entrypoint must be a plain program name"}
 		}
 	} else {
-		e.InstallEntrypoint = "bash"
+		egg.InstallEntrypoint = "bash"
 	}
-	e.Variables = []store.EggVar{}
+	egg.Variables = []store.EggVar{}
 	for _, v := range p.Variables {
 		if !envNameRe.MatchString(v.Env) {
 			continue // ignore malformed names rather than trusting them
@@ -131,12 +131,12 @@ func importPTDL(raw []byte) (store.Egg, error) {
 				def = "false"
 			}
 		}
-		e.Variables = append(e.Variables, store.EggVar{
+		egg.Variables = append(egg.Variables, store.EggVar{
 			Env: v.Env, Name: v.Name, Default: def, Description: v.Description,
 			UserViewable: v.UserViewable.or(true), UserEditable: v.UserEditable.or(true), Rules: strings.TrimSpace(v.Rules),
 		})
 	}
-	return e, nil
+	return egg, nil
 }
 
 var featureRe = regexp.MustCompile(`^[a-z0-9_.-]{1,40}$`)
@@ -356,21 +356,21 @@ func configValue(v string, vals, env map[string]string) string {
 // specConfigFiles turns an egg's config.files into what the node applies
 // for one server. Values come only from the server's own settings and
 // variables.
-func specConfigFiles(files []store.EggConfigFile, s store.Server, image string, env map[string]string) []proto.ConfigFile {
+func specConfigFiles(files []store.EggConfigFile, srv store.Server, image string, env map[string]string) []proto.ConfigFile {
 	if len(files) == 0 {
 		return nil
 	}
 	i64 := func(n int64) string { return strconv.FormatInt(n, 10) }
 	vals := map[string]string{
-		"uuid":               s.UUID,
+		"uuid":               srv.UUID,
 		"build.default.ip":   "0.0.0.0",
-		"build.default.port": strconv.Itoa(s.Port),
-		"build.memory":       i64(s.MemoryMB),
-		"build.swap":         i64(s.SwapMB),
-		"build.io":           i64(s.IOWeight),
-		"build.cpu":          i64(s.CPUPct),
-		"build.disk":         i64(s.DiskMB),
-		"build.threads":      s.CPUSet,
+		"build.default.port": strconv.Itoa(srv.Port),
+		"build.memory":       i64(srv.MemoryMB),
+		"build.swap":         i64(srv.SwapMB),
+		"build.io":           i64(srv.IOWeight),
+		"build.cpu":          i64(srv.CPUPct),
+		"build.disk":         i64(srv.DiskMB),
+		"build.threads":      srv.CPUSet,
 		"build.image":        image,
 		"container.image":    image,
 	}
@@ -395,9 +395,9 @@ func specConfigFiles(files []store.EggConfigFile, s store.Server, image string, 
 func buildEnv(egg store.Egg, overrides map[string]string, memMB int64, port int, uuid string) map[string]string {
 	env := map[string]string{}
 	allowed := map[string]bool{}
-	for _, v := range egg.Variables {
-		env[v.Env] = v.Default
-		allowed[v.Env] = true
+	for _, eggVar := range egg.Variables {
+		env[eggVar.Env] = eggVar.Default
+		allowed[eggVar.Env] = true
 	}
 	for k, v := range overrides {
 		if allowed[k] {

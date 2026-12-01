@@ -68,68 +68,80 @@ func (a *App) userByExternalID(ctx context.Context, ext string) (store.Account, 
 func (a *App) registerAppUsers(mux *http.ServeMux) {
 	h := a.appRoute(mux)
 
-	h("GET /api/application/users", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		q := r.URL.Query()
-		f := store.AccountFilter{Email: q.Get("filter[email]"), ExternalID: q.Get("filter[external_id]")}
-		p := pageOf(r)
-		total, err := a.Store.CountAccounts(r.Context(), f)
-		if err != nil {
-			return err
-		}
-		f.Limit, f.Offset = p.per, p.offset()
-		l, err := a.Store.ListAccounts(r.Context(), f)
-		if err != nil {
-			return err
-		}
-		items := make([]any, 0, len(l))
-		for _, acct := range l {
-			items = append(items, appUser(acct))
-		}
-		pteroList(w, "user", items, total, p)
-		return nil
-	})
+	h("GET /api/application/users", a.appListUsers)
 
-	h("GET /api/application/users/{id}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		id, err := pathID(r, "id")
-		if err != nil {
-			return err
-		}
-		acct, err := a.Store.GetAccount(r.Context(), id)
-		if err != nil {
-			return notFound()
-		}
-		pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
-		return nil
-	})
+	h("GET /api/application/users/{id}", a.appGetUser)
 
-	h("GET /api/application/users/external/{external}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		acct, err := a.userByExternalID(r.Context(), r.PathValue("external"))
-		if err != nil {
-			return err
-		}
-		pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
-		return nil
-	})
+	h("GET /api/application/users/external/{external}", a.appGetUserByExternalID)
 
 	h("POST /api/application/users", a.appCreateUser)
 	h("PATCH /api/application/users/{id}", a.appUpdateUser)
 
-	h("DELETE /api/application/users/{id}", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		id, err := pathID(r, "id")
-		if err != nil {
-			return err
-		}
-		if err := a.deleteAccount(r.Context(), u, id); err != nil {
-			return err
-		}
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	})
+	h("DELETE /api/application/users/{id}", a.appDeleteUser)
+}
+
+// appListUsers serves GET /api/application/users.
+func (a *App) appListUsers(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	q := r.URL.Query()
+	f := store.AccountFilter{Email: q.Get("filter[email]"), ExternalID: q.Get("filter[external_id]")}
+	p := pageOf(r)
+	total, err := a.Store.CountAccounts(r.Context(), f)
+	if err != nil {
+		return err
+	}
+	f.Limit, f.Offset = p.per, p.offset()
+	l, err := a.Store.ListAccounts(r.Context(), f)
+	if err != nil {
+		return err
+	}
+	items := make([]any, 0, len(l))
+	for _, acct := range l {
+		items = append(items, appUser(acct))
+	}
+	pteroList(w, "user", items, total, p)
+	return nil
+}
+
+// appGetUser serves GET /api/application/users/{id}.
+func (a *App) appGetUser(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	acct, err := a.Store.GetAccount(r.Context(), id)
+	if err != nil {
+		return notFound()
+	}
+	pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
+	return nil
+}
+
+// appGetUserByExternalID serves GET /api/application/users/external/{external}.
+func (a *App) appGetUserByExternalID(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	acct, err := a.userByExternalID(r.Context(), r.PathValue("external"))
+	if err != nil {
+		return err
+	}
+	pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
+	return nil
+}
+
+// appDeleteUser serves DELETE /api/application/users/{id}.
+func (a *App) appDeleteUser(w http.ResponseWriter, r *http.Request, user store.User) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.deleteAccount(r.Context(), user, id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // appCreateUser makes an account. Without a password, or with one the
 // password policy refuses, the person gets a link to choose one.
-func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, user store.User) error {
 	var in appUserIn
 	if err := readJSON(r, &in); err != nil {
 		return err
@@ -155,7 +167,7 @@ func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, u store.User
 			weak = true
 		}
 	}
-	out, err := a.createAccount(r.Context(), u, n, true)
+	out, err := a.createAccount(r.Context(), user, n, true)
 	if err != nil {
 		return accountErr(err)
 	}
@@ -167,7 +179,7 @@ func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, u store.User
 }
 
 // appUpdateUser changes an account's email, external id or password.
-func (a *App) appUpdateUser(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appUpdateUser(w http.ResponseWriter, r *http.Request, user store.User) error {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return err
@@ -180,34 +192,34 @@ func (a *App) appUpdateUser(w http.ResponseWriter, r *http.Request, u store.User
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	var c store.AccountChange
+	var change store.AccountChange
 	// Modules send every field back, changed or not: only real changes
 	// count, so an unchanged email on an admin account is not refused.
 	if in.Email != nil && !strings.EqualFold(strings.TrimSpace(*in.Email), acct.Email) {
 		if err := checkEmail(*in.Email); err != nil {
 			return err
 		}
-		c.Email = in.Email
+		change.Email = in.Email
 	}
 	if in.ExternalID != nil && strings.TrimSpace(*in.ExternalID) != acct.ExternalID {
-		c.ExternalID = in.ExternalID
+		change.ExternalID = in.ExternalID
 	}
 	if in.Password != nil && *in.Password != "" {
 		email := acct.Email
-		if c.Email != nil {
-			email = *c.Email
+		if change.Email != nil {
+			email = *change.Email
 		}
 		if err := store.ValidatePassword(*in.Password, email); err != nil {
 			msg, _ := safeMessage(err)
 			return invalid("password", "min", "The password does not meet the panel's password policy: "+msg+".")
 		}
-		c.Password = in.Password
+		change.Password = in.Password
 	}
 	if in.RootAdmin.Set && in.RootAdmin.V != acct.IsAdmin {
 		return invalid("root_admin", "prohibited", "Administrator rights cannot be changed through the API; change them in the panel.")
 	}
-	if c != (store.AccountChange{}) {
-		if acct, err = a.updateAccount(r.Context(), u, acct, c); err != nil {
+	if change != (store.AccountChange{}) {
+		if acct, err = a.updateAccount(r.Context(), user, acct, change); err != nil {
 			return accountErr(err)
 		}
 	}

@@ -198,16 +198,16 @@ func (p *SSOProvider) exchange(ctx context.Context, code, verifier, redirect str
 
 // ssoName is a provider's display name ("GitHub"), or its id if it has gone.
 func (a *App) ssoName(id string) string {
-	if p := a.ssoProvider(id); p != nil && p.Name != "" {
-		return p.Name
+	if provider := a.ssoProvider(id); provider != nil && provider.Name != "" {
+		return provider.Name
 	}
 	return id
 }
 
 func (a *App) ssoProvider(id string) *SSOProvider {
-	for _, p := range a.SSO {
-		if p.ID == id {
-			return p
+	for _, provider := range a.SSO {
+		if provider.ID == id {
+			return provider
 		}
 	}
 	return nil
@@ -226,8 +226,8 @@ func (a *App) ssoList() []ssoProvider {
 	if a.publicURL() == "" {
 		return out
 	}
-	for _, p := range a.SSO {
-		out = append(out, ssoProvider{ID: p.ID, Name: p.Name})
+	for _, provider := range a.SSO {
+		out = append(out, ssoProvider{ID: provider.ID, Name: provider.Name})
 	}
 	return out
 }
@@ -274,24 +274,24 @@ func shortCookie(r *http.Request, name, value, path string, ttl time.Duration) *
 
 // ssoStart sends the browser to the provider.
 func (a *App) ssoStart(w http.ResponseWriter, r *http.Request) {
-	p := a.ssoProvider(r.PathValue("provider"))
-	if p == nil || a.publicURL() == "" {
+	provider := a.ssoProvider(r.PathValue("provider"))
+	if provider == nil || a.publicURL() == "" {
 		writeProblem(w, http.StatusNotFound, "this sign-in method is not set up")
 		return
 	}
-	st := ssoState{provider: p.ID, verifier: randomToken(), mode: "login", expires: time.Now().Add(ssoStateTTL)}
+	st := ssoState{provider: provider.ID, verifier: randomToken(), mode: "login", expires: time.Now().Add(ssoStateTTL)}
 	if r.URL.Query().Get("mode") == "link" {
-		u, err := requireSession(r.Context())
+		user, err := requireSession(r.Context())
 		if err != nil {
 			writeErr(w, err)
 			return
 		}
-		st.mode, st.userID = "link", u.ID
+		st.mode, st.userID = "link", user.ID
 	} else if inv := r.URL.Query().Get("invite"); inv != "" && len(inv) <= 100 {
 		st.invite = inv
 	}
-	if err := p.discover(r.Context()); err != nil {
-		a.Log.Warn("sso: provider unavailable", "provider", p.ID, "err", err)
+	if err := provider.discover(r.Context()); err != nil {
+		a.Log.Warn("sso: provider unavailable", "provider", provider.ID, "err", err)
 		http.Redirect(w, r, "/login?sso_error=unavailable", http.StatusFound)
 		return
 	}
@@ -301,11 +301,11 @@ func (a *App) ssoStart(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, shortCookie(r, ssoCookie, state, "/api/auth/sso/", ssoStateTTL))
 	sum := sha256.Sum256([]byte(st.verifier))
 	q := url.Values{
-		"response_type": {"code"}, "client_id": {p.ClientID}, "redirect_uri": {a.ssoRedirect(p.ID)},
-		"scope": {strings.Join(p.Scopes, " ")}, "state": {state},
+		"response_type": {"code"}, "client_id": {provider.ClientID}, "redirect_uri": {a.ssoRedirect(provider.ID)},
+		"scope": {strings.Join(provider.Scopes, " ")}, "state": {state},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"},
 	}
-	target := p.AuthURL
+	target := provider.AuthURL
 	if strings.Contains(target, "?") {
 		target += "&" + q.Encode()
 	} else {
@@ -334,8 +334,8 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 	if st.mode == "link" {
 		back = "/account"
 	}
-	p := a.ssoProvider(r.PathValue("provider"))
-	if p == nil || p.ID != st.provider || time.Now().After(st.expires) {
+	provider := a.ssoProvider(r.PathValue("provider"))
+	if provider == nil || provider.ID != st.provider || time.Now().After(st.expires) {
 		fail(back, "expired")
 		return
 	}
@@ -344,9 +344,9 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	who, err := p.exchange(ctx, q.Get("code"), st.verifier, a.ssoRedirect(p.ID))
+	who, err := provider.exchange(ctx, q.Get("code"), st.verifier, a.ssoRedirect(provider.ID))
 	if err != nil {
-		a.Log.Warn("sso: exchange failed", "provider", p.ID, "err", err)
+		a.Log.Warn("sso: exchange failed", "provider", provider.ID, "err", err)
 		fail(back, "failed")
 		return
 	}
@@ -358,16 +358,16 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 			fail(back, "expired")
 			return
 		}
-		if err := a.Store.LinkIdentity(ctx, cur.ID, p.ID, who.Subject, who.Email); err != nil {
+		if err := a.Store.LinkIdentity(ctx, cur.ID, provider.ID, who.Subject, who.Email); err != nil {
 			fail(back, "taken")
 			return
 		}
-		a.audit(ctx, cur, "sso.link", cur.Email, p.ID+" "+who.Email)
-		http.Redirect(w, r, "/account?sso_linked="+p.ID, http.StatusFound)
+		a.audit(ctx, cur, "sso.link", cur.Email, provider.ID+" "+who.Email)
+		http.Redirect(w, r, "/account?sso_linked="+provider.ID, http.StatusFound)
 		return
 	}
 
-	u, err := a.Store.UserByIdentity(ctx, p.ID, who.Subject)
+	user, err := a.Store.UserByIdentity(ctx, provider.ID, who.Subject)
 	if errors.Is(err, store.ErrNotFound) {
 		// No account has this identity. Make one only for an invitation or
 		// when sign-up is open, and only for a verified address that has no
@@ -384,28 +384,28 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 			fail(back, "email_taken")
 			return
 		}
-		u, err = a.Store.CreateSSOUser(ctx, who.Email, p.ID, who.Subject, st.invite)
+		user, err = a.Store.CreateSSOUser(ctx, who.Email, provider.ID, who.Subject, st.invite)
 		if err != nil {
-			a.Log.Info("sso: could not create an account", "provider", p.ID, "err", err)
+			a.Log.Info("sso: could not create an account", "provider", provider.ID, "err", err)
 			fail(back, "invite")
 			return
 		}
-		a.audit(ctx, u, "account.register", u.Email, "single sign-on with "+p.ID)
+		a.audit(ctx, user, "account.register", user.Email, "single sign-on with "+provider.ID)
 	} else if err != nil {
 		fail(back, "failed")
 		return
 	}
-	if u.TOTPEnabled {
+	if user.TOTPEnabled {
 		// The provider proved who they are; the account still wants its own
 		// second factor. Hold the sign-in until the code is given.
 		tok := randomToken()
-		a.ssoMFA.Store(tok, ssoPending{userID: u.ID, provider: p.ID, expires: time.Now().Add(ssoMFATTL)})
+		a.ssoMFA.Store(tok, ssoPending{userID: user.ID, provider: provider.ID, expires: time.Now().Add(ssoMFATTL)})
 		time.AfterFunc(ssoMFATTL, func() { a.ssoMFA.Delete(tok) })
 		http.SetCookie(w, shortCookie(r, ssoMFACookie, tok, "/api/auth/", ssoMFATTL))
 		http.Redirect(w, r, "/login?sso=totp", http.StatusFound)
 		return
 	}
-	a.ssoSignIn(w, r, u, p.ID)
+	a.ssoSignIn(w, r, user, provider.ID)
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
@@ -415,8 +415,8 @@ type ssoPending struct {
 	expires  time.Time
 }
 
-func (a *App) ssoSignIn(w http.ResponseWriter, r *http.Request, u store.User, provider string) {
-	tok, err := a.newSession(r.Context(), u.ID, store.MethodSSO+":"+a.ssoName(provider))
+func (a *App) ssoSignIn(w http.ResponseWriter, r *http.Request, user store.User, provider string) {
+	tok, err := a.newSession(r.Context(), user.ID, store.MethodSSO+":"+a.ssoName(provider))
 	if err != nil {
 		writeProblem(w, http.StatusInternalServerError, "could not create a session")
 		return
@@ -424,7 +424,7 @@ func (a *App) ssoSignIn(w http.ResponseWriter, r *http.Request, u store.User, pr
 	for _, c := range sessionCookies(r.Context(), tok, a.Store.SessionMax) {
 		http.SetCookie(w, &c)
 	}
-	a.audit(r.Context(), u, "login.ok", u.Email, "single sign-on with "+provider)
+	a.audit(r.Context(), user, "login.ok", user.Email, "single sign-on with "+provider)
 }
 
 type ssoVerifyIn struct {
@@ -455,82 +455,106 @@ type ssoVerifyOut struct {
 
 func (a *App) registerSSO(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "ssoVerify", Method: "POST", Path: "/auth/sso/verify",
-		Summary: "Finish a single sign-on with the account's two-factor code",
-	},
-		func(ctx context.Context, in *ssoVerifyIn) (*ssoVerifyOut, error) {
-			v, ok := a.ssoMFA.Load(in.Pending)
-			p, _ := v.(ssoPending)
-			if in.Pending == "" || !ok || time.Now().After(p.expires) {
-				return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
-			}
-			u, err := a.Store.GetUser(ctx, p.userID)
-			if err != nil {
-				return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
-			}
-			if err := a.confirmCode(ctx, u, in.Body.Code); err != nil {
-				return nil, err
-			}
-			a.ssoMFA.Delete(in.Pending)
-			tok, err := a.newSession(ctx, u.ID, store.MethodSSOTOTP+":"+a.ssoName(p.provider))
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not create session", err)
-			}
-			a.audit(ctx, u, "login.ok", u.Email, "single sign-on with "+p.provider+" and a second factor")
-			pending := http.Cookie{ //nolint:gosec // G124: Secure follows the request's scheme, as for the session cookie
-				Name: ssoMFACookie, Value: "", Path: "/api/auth/", MaxAge: -1, HttpOnly: true, Secure: secureFrom(ctx), SameSite: http.SameSiteLaxMode,
-			}
-			return &ssoVerifyOut{Body: a.loginUser(u, store.MethodSSOTOTP), SetCookie: append(sessionCookies(ctx, tok, a.Store.SessionMax), pending)}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "listIdentities", Method: "GET", Path: "/auth/identities", Summary: "Your single sign-on links"},
-		func(ctx context.Context, _ *struct{}) (*identitiesOut, error) {
-			u, err := requireUser(ctx)
-			if err != nil {
-				return nil, err
-			}
-			ids, err := a.Store.ListIdentities(ctx, u.ID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			hasPw, err := a.Store.HasPassword(ctx, u.ID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			out := &identitiesOut{}
-			out.Body.Identities, out.Body.Providers, out.Body.HasPassword = ids, a.ssoList(), hasPw
-			return out, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "unlinkIdentity", Method: "DELETE", Path: "/auth/identities/{provider}", Summary: "Unlink a single sign-on provider", DefaultStatus: 204},
-		func(ctx context.Context, in *providerIn) (*struct{}, error) {
-			u, err := requireSession(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.UnlinkIdentity(ctx, u.ID, in.Provider); err != nil {
-				if errors.Is(err, store.ErrNotFound) {
-					return nil, huma.Error404NotFound("that provider is not linked")
-				}
-				return nil, userErr(http.StatusConflict, err)
-			}
-			a.audit(ctx, u, "sso.unlink", u.Email, in.Provider)
-			return nil, nil
-		})
+		OperationID: "ssoVerify",
+		Method:      "POST",
+		Path:        "/auth/sso/verify",
+		Summary:     "Finish a single sign-on with the account's two-factor code",
+	}, a.ssoVerify)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "setFirstPassword", Method: "POST", Path: "/auth/password/first",
-		Summary: "Give a single sign-on account a password", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *firstPasswordIn) (*struct{}, error) {
-			u, err := requireSession(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.SetFirstPassword(ctx, u.ID, in.Body.Password); err != nil {
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "password.set", u.Email, "first password for a single sign-on account")
-			return nil, nil
-		})
+		OperationID: "listIdentities",
+		Method:      "GET",
+		Path:        "/auth/identities",
+		Summary:     "Your single sign-on links",
+	}, a.listIdentities)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "unlinkIdentity",
+		Method:        "DELETE",
+		Path:          "/auth/identities/{provider}",
+		Summary:       "Unlink a single sign-on provider",
+		DefaultStatus: 204,
+	}, a.unlinkIdentity)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "setFirstPassword",
+		Method:        "POST",
+		Path:          "/auth/password/first",
+		Summary:       "Give a single sign-on account a password",
+		DefaultStatus: 204,
+	}, a.setFirstPassword)
+}
+
+// ssoVerify serves POST /auth/sso/verify.
+func (a *App) ssoVerify(ctx context.Context, in *ssoVerifyIn) (*ssoVerifyOut, error) {
+	v, ok := a.ssoMFA.Load(in.Pending)
+	p, _ := v.(ssoPending)
+	if in.Pending == "" || !ok || time.Now().After(p.expires) {
+		return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
+	}
+	user, err := a.Store.GetUser(ctx, p.userID)
+	if err != nil {
+		return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
+	}
+	if err := a.confirmCode(ctx, user, in.Body.Code); err != nil {
+		return nil, err
+	}
+	a.ssoMFA.Delete(in.Pending)
+	tok, err := a.newSession(ctx, user.ID, store.MethodSSOTOTP+":"+a.ssoName(p.provider))
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not create session", err)
+	}
+	a.audit(ctx, user, "login.ok", user.Email, "single sign-on with "+p.provider+" and a second factor")
+	pending := http.Cookie{ //nolint:gosec // G124: Secure follows the request's scheme, as for the session cookie
+		Name: ssoMFACookie, Value: "", Path: "/api/auth/", MaxAge: -1, HttpOnly: true, Secure: secureFrom(ctx), SameSite: http.SameSiteLaxMode,
+	}
+	return &ssoVerifyOut{Body: a.loginUser(user, store.MethodSSOTOTP), SetCookie: append(sessionCookies(ctx, tok, a.Store.SessionMax), pending)}, nil
+}
+
+// listIdentities serves GET /auth/identities.
+func (a *App) listIdentities(ctx context.Context, _ *struct{}) (*identitiesOut, error) {
+	user, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := a.Store.ListIdentities(ctx, user.ID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	hasPw, err := a.Store.HasPassword(ctx, user.ID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	out := &identitiesOut{}
+	out.Body.Identities, out.Body.Providers, out.Body.HasPassword = ids, a.ssoList(), hasPw
+	return out, nil
+}
+
+// unlinkIdentity serves DELETE /auth/identities/{provider}.
+func (a *App) unlinkIdentity(ctx context.Context, in *providerIn) (*struct{}, error) {
+	user, err := requireSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.UnlinkIdentity(ctx, user.ID, in.Provider); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, huma.Error404NotFound("that provider is not linked")
+		}
+		return nil, userErr(http.StatusConflict, err)
+	}
+	a.audit(ctx, user, "sso.unlink", user.Email, in.Provider)
+	return nil, nil
+}
+
+// setFirstPassword serves POST /auth/password/first.
+func (a *App) setFirstPassword(ctx context.Context, in *firstPasswordIn) (*struct{}, error) {
+	user, err := requireSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.SetFirstPassword(ctx, user.ID, in.Body.Password); err != nil {
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, user, "password.set", user.Email, "first password for a single sign-on account")
+	return nil, nil
 }

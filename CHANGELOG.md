@@ -40,6 +40,13 @@ Upgrade the panel and every node to the same version together. See
 
 ### Fixed
 
+- Renaming a server, changing its owner, external id or ports, a new database,
+  and the Pterodactyl application API's update routes no longer answer with an
+  empty object when reading the result back from the database fails; they
+  return the error. The database list, port list and the client API's server
+  details report a failed lookup instead of answering with partial data.
+- The Pterodactyl import plan notes an egg whose `docker_images` cannot be
+  read, instead of importing it without images silently.
 - Server cards no longer cut off memory and disk use at common window widths
   ("1.8 / 2.0 GiB" names the unit once; a value that still does not fit moves
   under its label).

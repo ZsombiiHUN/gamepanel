@@ -151,19 +151,25 @@ func (a *App) checkSetupCode(ctx context.Context, code string) error {
 }
 
 func (a *App) registerSetup(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "setupState", Method: "GET", Path: "/setup", Summary: "Whether first-run setup is open, and its defaults (public)"},
-		a.setupState)
+	huma.Register(api, huma.Operation{OperationID: "setupState", Method: "GET", Path: "/setup", Summary: "Whether first-run setup is open, and its defaults (public)"}, a.setupState)
 
-	huma.Register(api, huma.Operation{OperationID: "checkSetupCode", Method: "POST", Path: "/setup/check", Summary: "Check a first-run setup code (public)", DefaultStatus: 204},
-		func(ctx context.Context, in *setupCodeIn) (*struct{}, error) {
-			return nil, a.checkSetupCode(ctx, in.Body.Code)
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "checkSetupCode",
+		Method:        "POST",
+		Path:          "/setup/check",
+		Summary:       "Check a first-run setup code (public)",
+		DefaultStatus: 204,
+	}, a.handleCheckSetupCode)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "completeSetup", Method: "POST", Path: "/setup", DefaultStatus: 201,
 		Summary: "Finish first-run setup: make the first administrator and sign in (public, needs the setup code)",
-	},
-		a.completeSetup)
+	}, a.completeSetup)
+}
+
+// handleCheckSetupCode serves POST /setup/check.
+func (a *App) handleCheckSetupCode(ctx context.Context, in *setupCodeIn) (*struct{}, error) {
+	return nil, a.checkSetupCode(ctx, in.Body.Code)
 }
 
 // setupState answers GET /setup.
@@ -193,12 +199,12 @@ func (a *App) setupState(ctx context.Context, _ *struct{}) (*setupStateOut, erro
 		return nil, huma.Error500InternalServerError("could not read the bundled templates", err)
 	}
 	for _, b := range bundled {
-		e, err := importPTDL(b.Raw)
+		egg, err := importPTDL(b.Raw)
 		if err != nil {
 			a.Log.Warn("bundled template does not import", "id", b.ID, "err", err)
 			continue
 		}
-		out.Body.Templates = append(out.Body.Templates, setupTemplate{ID: b.ID, Game: b.Game, Name: e.Name, Description: e.Description})
+		out.Body.Templates = append(out.Body.Templates, setupTemplate{ID: b.ID, Game: b.Game, Name: egg.Name, Description: egg.Description})
 	}
 	return out, nil
 }
@@ -208,8 +214,8 @@ func (a *App) completeSetup(ctx context.Context, in *setupIn) (*setupOut, error)
 	if err := a.checkSetupCode(ctx, in.Body.Code); err != nil {
 		return nil, err
 	}
-	b := in.Body
-	f := store.FirstRun{Email: strings.ToLower(strings.TrimSpace(b.Email)), Password: b.Password, Settings: map[string]string{}}
+	body := in.Body
+	f := store.FirstRun{Email: strings.ToLower(strings.TrimSpace(body.Email)), Password: body.Password, Settings: map[string]string{}}
 	if !strings.Contains(f.Email, "@") {
 		return nil, huma.Error422UnprocessableEntity("enter your email address")
 	}
@@ -220,43 +226,43 @@ func (a *App) completeSetup(ctx context.Context, in *setupIn) (*setupOut, error)
 		}
 		f.Settings[key], *dst = v, v
 	}
-	name := strings.TrimSpace(b.PanelName)
+	name := strings.TrimSpace(body.PanelName)
 	if utf8.RuneCountInString(name) > 64 {
 		return nil, huma.Error422UnprocessableEntity("the panel name is at most 64 characters")
 	}
 	set(store.SettingPanelName, name, &next.PanelName)
-	pub := strings.TrimRight(strings.TrimSpace(b.PublicURL), "/")
+	pub := strings.TrimRight(strings.TrimSpace(body.PublicURL), "/")
 	if pub != "" && !a.locked(store.SettingPublicURL) && !ValidPublicURL(pub) {
 		return nil, huma.Error422UnprocessableEntity("the panel address must start with https:// (or http://) and have no ? or #, such as https://panel.example.com")
 	}
 	set(store.SettingPublicURL, pub, &next.PublicURL)
-	if b.Signup != "" && b.Signup != SignupInvite && b.Signup != SignupOpen {
+	if body.Signup != "" && body.Signup != SignupInvite && body.Signup != SignupOpen {
 		return nil, huma.Error422UnprocessableEntity("signup must be invite or open")
 	}
-	if !ValidMFAPolicy(b.RequireMFA) {
+	if !ValidMFAPolicy(body.RequireMFA) {
 		return nil, huma.Error422UnprocessableEntity("require_mfa must be off, admins or all")
 	}
-	set(store.SettingSignup, b.Signup, &next.Signup)
-	set(store.SettingRequireMFA, b.RequireMFA, &next.RequireMFA)
+	set(store.SettingSignup, body.Signup, &next.Signup)
+	set(store.SettingRequireMFA, body.RequireMFA, &next.RequireMFA)
 
-	if len(b.Templates) > 0 {
+	if len(body.Templates) > 0 {
 		bundled, err := eggs.List()
 		if err != nil {
 			return nil, huma.Error500InternalServerError("could not read the bundled templates", err)
 		}
-		for _, id := range b.Templates {
+		for _, id := range body.Templates {
 			i := slices.IndexFunc(bundled, func(x eggs.Bundled) bool { return x.ID == id })
 			if i < 0 {
 				return nil, huma.Error422UnprocessableEntity("no bundled template " + truncate(id, 60))
 			}
-			e, err := importPTDL(bundled[i].Raw)
+			egg, err := importPTDL(bundled[i].Raw)
 			if err != nil {
 				return nil, userErr(http.StatusUnprocessableEntity, err)
 			}
-			f.Eggs = append(f.Eggs, e)
+			f.Eggs = append(f.Eggs, egg)
 		}
 	}
-	if n := b.Node; n != nil {
+	if n := body.Node; n != nil {
 		f.Node = &store.FirstNode{
 			Name: strings.TrimSpace(n.Name), PortStart: n.PortStart, PortEnd: n.PortEnd,
 			MemoryMB: n.MemoryMB, DiskMB: n.DiskMB, OverPct: n.OverallocatePct,
@@ -271,24 +277,24 @@ func (a *App) completeSetup(ctx context.Context, in *setupIn) (*setupOut, error)
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
 	a.live.Store(&next)
-	u := res.Admin
-	a.audit(ctx, u, "setup.complete", u.Email, "")
-	for _, e := range res.Eggs {
-		a.audit(ctx, u, "egg.import", e.Name, "first-run setup")
+	user := res.Admin
+	a.audit(ctx, user, "setup.complete", user.Email, "")
+	for _, egg := range res.Eggs {
+		a.audit(ctx, user, "egg.import", egg.Name, "first-run setup")
 	}
 	if res.Node != nil {
-		a.audit(ctx, u, "node.create", res.Node.Name, "first-run setup")
+		a.audit(ctx, user, "node.create", res.Node.Name, "first-run setup")
 	}
-	tok, err := a.newSession(ctx, u.ID, store.MethodPassword)
+	tok, err := a.newSession(ctx, user.ID, store.MethodPassword)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("could not create session", err)
 	}
 	out := &setupOut{SetCookie: sessionCookies(ctx, tok, a.Store.SessionMax)}
-	out.Body.User = a.loginUser(u, store.MethodPassword)
+	out.Body.User = a.loginUser(user, store.MethodPassword)
 	out.Body.Node, out.Body.NodeToken = res.Node, res.NodeToken
 	out.Body.Templates = []string{}
-	for _, e := range res.Eggs {
-		out.Body.Templates = append(out.Body.Templates, e.Name)
+	for _, egg := range res.Eggs {
+		out.Body.Templates = append(out.Body.Templates, egg.Name)
 	}
 	return out, nil
 }

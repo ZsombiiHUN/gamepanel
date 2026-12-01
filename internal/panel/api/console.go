@@ -24,7 +24,7 @@ const (
 // consoleAccess checks again that the request's credential is valid and still
 // grants console access to the server; 0 means it does.
 func (a *App) consoleAccess(ctx context.Context, uuid string) (websocket.StatusCode, string) {
-	u, err := recheckUser(ctx)
+	user, err := recheckUser(ctx)
 	if err != nil {
 		return CloseUnauthorized, "sign in required"
 	}
@@ -32,7 +32,7 @@ func (a *App) consoleAccess(ctx context.Context, uuid string) (websocket.StatusC
 	if err != nil {
 		return CloseNotFound, "server not found"
 	}
-	perms, _, member := a.access(ctx, u, srv)
+	perms, _, member := a.access(ctx, user, srv)
 	if !member {
 		return CloseNotFound, "server not found"
 	}

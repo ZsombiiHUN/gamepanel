@@ -20,17 +20,17 @@ const diskS3 = "s3"
 const uploadURLTimeout = 6 * time.Hour
 
 // removeBackupFile deletes a backup's archive wherever it is.
-func (a *App) removeBackupFile(ctx context.Context, s store.Server, b store.Backup) error {
-	if b.Disk == diskS3 {
+func (a *App) removeBackupFile(ctx context.Context, srv store.Server, backup store.Backup) error {
+	if backup.Disk == diskS3 {
 		if a.S3 == nil {
 			return huma.Error503ServiceUnavailable("this backup is in S3 storage, which the panel is no longer set up for")
 		}
-		if err := a.S3.Delete(ctx, a.S3.Key(s.UUID, b.UUID)); err != nil {
+		if err := a.S3.Delete(ctx, a.S3.Key(srv.UUID, backup.UUID)); err != nil {
 			return hidden(http.StatusBadGateway, "The backup storage did not answer.", "s3 delete failed", err)
 		}
 		return nil
 	}
-	if _, err := a.Hub.Request(ctx, s.NodeID, proto.ReqBackupDelete, proto.BackupReq{UUID: s.UUID, BackupID: b.UUID}); err != nil {
+	if _, err := a.Hub.Request(ctx, srv.NodeID, proto.ReqBackupDelete, proto.BackupReq{UUID: srv.UUID, BackupID: backup.UUID}); err != nil {
 		return nodeErr(err)
 	}
 	return nil
@@ -61,8 +61,8 @@ func (a *App) nodeBackup(r *http.Request, server, backup string) bool {
 	if tok == "" || err != nil {
 		return false
 	}
-	s, err := a.Store.GetServer(r.Context(), server)
-	if err != nil || s.NodeID != node.ID {
+	srv, err := a.Store.GetServer(r.Context(), server)
+	if err != nil || srv.NodeID != node.ID {
 		return false
 	}
 	b, err := a.Store.GetBackup(r.Context(), server, backup)

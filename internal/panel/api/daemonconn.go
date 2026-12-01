@@ -52,16 +52,16 @@ func (a *App) onHello(ctx context.Context, nodeID int64, h proto.Hello) {
 		return
 	}
 	known := map[string]bool{}
-	for _, s := range servers {
-		known[s.UUID] = true
-		if !have[s.UUID] {
-			if err := a.pushServer(ctx, s, false); err != nil {
-				a.Log.Warn("resync create failed", "server", s.UUID, "err", err)
+	for _, srv := range servers {
+		known[srv.UUID] = true
+		if !have[srv.UUID] {
+			if err := a.pushServer(ctx, srv, false); err != nil {
+				a.Log.Warn("resync create failed", "server", srv.UUID, "err", err)
 			}
 			continue
 		}
-		if _, err := a.applySpec(ctx, s); err != nil {
-			a.Log.Warn("resync update failed", "server", s.UUID, "err", err)
+		if _, err := a.applySpec(ctx, srv); err != nil {
+			a.Log.Warn("resync update failed", "server", srv.UUID, "err", err)
 		}
 	}
 
@@ -69,7 +69,7 @@ func (a *App) onHello(ctx context.Context, nodeID int64, h proto.Hello) {
 	if pending, err := a.Store.NodeCleanup(ctx, nodeID); err == nil {
 		for _, id := range pending {
 			if known[id] { // never remove a server the panel still has
-				_ = a.Store.NodeCleanupDone(ctx, nodeID, id)
+				a.cleanupDone(ctx, nodeID, id)
 				continue
 			}
 			if _, err := a.Hub.Request(ctx, nodeID, proto.ReqServerDelete, proto.UUIDOnly{UUID: id}); err != nil {
@@ -77,7 +77,7 @@ func (a *App) onHello(ctx context.Context, nodeID int64, h proto.Hello) {
 				continue
 			}
 			removed[id] = true
-			_ = a.Store.NodeCleanupDone(ctx, nodeID, id)
+			a.cleanupDone(ctx, nodeID, id)
 			a.Log.Info("removed a server deleted while its node was offline", "node", nodeID, "server", id)
 		}
 	}
@@ -122,8 +122,8 @@ func (a *App) onCrash(c proto.Crash) {
 	a.auditEntry(context.Background(), store.AuditEntry{Action: "server.crash", Target: c.UUID, Detail: detail})
 }
 
-func (a *App) specFor(ctx context.Context, s store.Server) (proto.ServerSpec, error) {
-	egg, err := a.Store.GetEgg(ctx, s.EggID)
+func (a *App) specFor(ctx context.Context, srv store.Server) (proto.ServerSpec, error) {
+	egg, err := a.Store.GetEgg(ctx, srv.EggID)
 	if err != nil {
 		return proto.ServerSpec{}, err
 	}
@@ -131,50 +131,50 @@ func (a *App) specFor(ctx context.Context, s store.Server) (proto.ServerSpec, er
 	if egg.InstallScript != "" {
 		inst = &proto.InstallSpec{Image: egg.InstallImage, Entrypoint: egg.InstallEntrypoint, Script: egg.InstallScript}
 	}
-	ports, err := a.Store.ListPorts(ctx, s.UUID)
+	ports, err := a.Store.ListPorts(ctx, srv.UUID)
 	if err != nil {
 		return proto.ServerSpec{}, err
 	}
 	if len(ports) == 0 { // never expected: every server has its primary port listed
-		ports = []store.ServerPort{{Port: s.Port, Primary: true}}
+		ports = []store.ServerPort{{Port: srv.Port, Primary: true}}
 	}
 	var maps []proto.PortMap
-	for _, p := range ports {
+	for _, port := range ports {
 		// Each port is open for both protocols: games differ, and many use both.
-		maps = append(maps, proto.PortMap{Host: p.Port, Container: p.Port, Proto: "tcp"}, proto.PortMap{Host: p.Port, Container: p.Port, Proto: "udp"})
+		maps = append(maps, proto.PortMap{Host: port.Port, Container: port.Port, Proto: "tcp"}, proto.PortMap{Host: port.Port, Container: port.Port, Proto: "udp"})
 	}
 	image, startup := egg.DockerImage, egg.Startup
-	if s.Image != "" {
-		image = s.Image
+	if srv.Image != "" {
+		image = srv.Image
 	}
-	if s.Startup != "" {
-		startup = s.Startup
+	if srv.Startup != "" {
+		startup = srv.Startup
 	}
-	env := buildEnv(egg, s.Env, s.MemoryMB, s.Port, s.UUID)
+	env := buildEnv(egg, srv.Env, srv.MemoryMB, srv.Port, srv.UUID)
 	return proto.ServerSpec{
 		Install: inst,
-		UUID:    s.UUID, Image: image, Startup: shellStartup(startup), Stop: egg.Stop, Done: egg.Done,
-		ConfigFiles: specConfigFiles(egg.ConfigFiles, s, image, env),
-		Env:         env, MemoryMB: s.MemoryMB, CPUPct: s.CPUPct,
-		SwapMB: s.SwapMB, CPUSet: s.CPUSet, Pids: s.PidsLimit, IOWeight: s.IOWeight, DiskMB: s.DiskMB, BandwidthMbit: s.BandwidthMbit,
-		Ports: maps, NoCrashRestart: !s.CrashRestart, Suspended: s.Suspended,
+		UUID:    srv.UUID, Image: image, Startup: shellStartup(startup), Stop: egg.Stop, Done: egg.Done,
+		ConfigFiles: specConfigFiles(egg.ConfigFiles, srv, image, env),
+		Env:         env, MemoryMB: srv.MemoryMB, CPUPct: srv.CPUPct,
+		SwapMB: srv.SwapMB, CPUSet: srv.CPUSet, Pids: srv.PidsLimit, IOWeight: srv.IOWeight, DiskMB: srv.DiskMB, BandwidthMbit: srv.BandwidthMbit,
+		Ports: maps, NoCrashRestart: !srv.CrashRestart, Suspended: srv.Suspended,
 	}, nil
 }
 
 // pushServer creates the server on its node; start makes the node start it
 // once it is installed.
-func (a *App) pushServer(ctx context.Context, s store.Server, start bool) error {
-	spec, err := a.specFor(ctx, s)
+func (a *App) pushServer(ctx context.Context, srv store.Server, start bool) error {
+	spec, err := a.specFor(ctx, srv)
 	if err != nil {
 		return err
 	}
 	spec.StartOnCompletion = start
 	// A server imported from Pterodactyl has backups before it exists on the
 	// node; the node finds their archives by these ids.
-	if spec.Backups, err = a.Store.BackupsOnDisk(ctx, s.UUID, "local"); err != nil {
+	if spec.Backups, err = a.Store.BackupsOnDisk(ctx, srv.UUID, "local"); err != nil {
 		return err
 	}
-	_, err = a.Hub.Request(ctx, s.NodeID, proto.ReqServerCreate, spec)
+	_, err = a.Hub.Request(ctx, srv.NodeID, proto.ReqServerCreate, spec)
 	return err
 }
 
@@ -218,4 +218,12 @@ func nodeErr(err error) error {
 // forgetUnknown drops one server from a node's unknown list once removed.
 func (a *App) forgetUnknown(nodeID int64, uuid string) {
 	a.unknown.Store(nodeID, slices.DeleteFunc(slices.Clone(a.unknownOn(nodeID)), func(id string) bool { return id == uuid }))
+}
+
+// cleanupDone forgets a pending node cleanup. If that fails the cleanup is
+// only retried on the next connect, so a log line is enough.
+func (a *App) cleanupDone(ctx context.Context, nodeID int64, uuid string) {
+	if err := a.Store.NodeCleanupDone(ctx, nodeID, uuid); err != nil {
+		a.Log.WarnContext(ctx, "could not clear a node cleanup", "node", nodeID, "server", uuid, "err", err)
+	}
 }
