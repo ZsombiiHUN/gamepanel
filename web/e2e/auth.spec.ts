@@ -21,7 +21,10 @@ test.describe("signed out", () => {
     await expect(page.getByRole("heading", { name: "Servers" })).toHaveCount(0);
   });
 
-  test("signing in lands on the servers page, survives a reload, and sign-out locks it again", async ({ page, panel }) => {
+  test("signing in lands on the servers page, survives a reload, and sign-out locks it again", async ({
+    page,
+    panel,
+  }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(panel.ready.user.email);
     await page.getByLabel("Password").fill(panel.ready.user.password);
@@ -38,7 +41,11 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("the account page lists your sessions and signs out one you pick", async ({ page, browser, panel }) => {
+  test("the account page lists your sessions and signs out one you pick", async ({
+    page,
+    browser,
+    panel,
+  }) => {
     const signIn = async (p: typeof page) => {
       await p.goto("/login");
       await p.getByLabel("Email").fill(panel.ready.user.email);
@@ -91,7 +98,9 @@ test.describe("signed in", () => {
 
   test("a server that does not exist shows a not-found page with a way back", async ({ page }) => {
     await page.goto("/servers/00000000-0000-4000-8000-000000000000");
-    await expect(page.getByText("It may have been deleted, or you no longer have access to it.")).toBeVisible();
+    await expect(
+      page.getByText("It may have been deleted, or you no longer have access to it."),
+    ).toBeVisible();
     await page.getByRole("link", { name: "Back to your servers" }).click();
     await expect(page.getByRole("heading", { name: "Servers" })).toBeVisible();
   });

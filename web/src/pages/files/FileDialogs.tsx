@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, call } from "../../api/client";
 import { invalidatesAlways, keys } from "../../api/queries";
-import { Field, FormDialog } from "../../components/ui";
+import { Field } from "../../components/ui";
+import { FormDialog } from "../../components/dialogs";
 import { joinPath, parentPath } from "../../lib/format";
 import { modeString, moveTarget, nameProblem, octal } from "../../lib/files";
 import { useTranslation } from "react-i18next";
@@ -22,11 +23,17 @@ export type FileAction =
 
 /** Runs one file request and refreshes the listing afterwards, whatever happened. */
 function useFileMutation<T>(uuid: string, fn: (v: T) => Promise<unknown>, onDone: () => void) {
-  return useMutation({ mutationFn: fn, onSuccess: onDone, meta: invalidatesAlways(keys.files(uuid)) });
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: onDone,
+    meta: invalidatesAlways(keys.files(uuid)),
+  });
 }
 
 const names = (items: FileItem[]) =>
-  items.length === 1 ? `“${items[0]?.name ?? ""}”` : i18n.t("fileDialogs.items", { count: items.length });
+  items.length === 1
+    ? `“${items[0]?.name ?? ""}”`
+    : i18n.t("fileDialogs.items", { count: items.length });
 
 export function FileDialogs({
   uuid,
@@ -53,13 +60,29 @@ export function FileDialogs({
       return <DeleteDialog uuid={uuid} items={action.items} onClose={onClose} />;
     case "newFolder":
     case "newFile":
-      return <NewDialog uuid={uuid} dir={action.dir} folder={action.kind === "newFolder"} onClose={onClose} onOpenFile={onOpenFile} />;
+      return (
+        <NewDialog
+          uuid={uuid}
+          dir={action.dir}
+          folder={action.kind === "newFolder"}
+          onClose={onClose}
+          onOpenFile={onOpenFile}
+        />
+      );
     case "pull":
       return <PullDialog uuid={uuid} dir={action.dir} onClose={onClose} />;
   }
 }
 
-function RenameDialog({ uuid, item, onClose }: { uuid: string; item: FileItem; onClose: () => void }) {
+function RenameDialog({
+  uuid,
+  item,
+  onClose,
+}: {
+  uuid: string;
+  item: FileItem;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const [name, setName] = useState(item.name);
   const problem = nameProblem(name);
@@ -94,7 +117,12 @@ function RenameDialog({ uuid, item, onClose }: { uuid: string; item: FileItem; o
             onChange={(e) => setName(e.target.value)}
             autoFocus
             onFocus={(e) =>
-              e.target.setSelectionRange(0, item.dir ? item.name.length : Math.max(item.name.lastIndexOf("."), 1) || item.name.length)
+              e.target.setSelectionRange(
+                0,
+                item.dir
+                  ? item.name.length
+                  : Math.max(item.name.lastIndexOf("."), 1) || item.name.length,
+              )
             }
             spellCheck={false}
           />
@@ -104,13 +132,24 @@ function RenameDialog({ uuid, item, onClose }: { uuid: string; item: FileItem; o
   );
 }
 
-function MoveDialog({ uuid, items, onClose }: { uuid: string; items: FileItem[]; onClose: () => void }) {
+function MoveDialog({
+  uuid,
+  items,
+  onClose,
+}: {
+  uuid: string;
+  items: FileItem[];
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const [folder, setFolder] = useState(parentPath(items[0]?.path ?? "/"));
-  const moves = items.map((i) => ({ from: i.path, to: moveTarget(i.path, folder) })).filter((m) => m.from !== m.to);
+  const moves = items
+    .map((i) => ({ from: i.path, to: moveTarget(i.path, folder) }))
+    .filter((m) => m.from !== m.to);
   const m = useFileMutation(
     uuid,
-    () => call(api.POST("/servers/{uuid}/files/move", { params: { path: { uuid } }, body: { moves } })),
+    () =>
+      call(api.POST("/servers/{uuid}/files/move", { params: { path: { uuid } }, body: { moves } })),
     onClose,
   );
   return (
@@ -124,7 +163,10 @@ function MoveDialog({ uuid, items, onClose }: { uuid: string; items: FileItem[];
       onSubmit={() => m.mutate(undefined)}
       onClose={onClose}
     >
-      <Field label={t("fileDialogs.intoFolder")} hint={t("fileDialogs.missingFoldersAreCreatedNothing")}>
+      <Field
+        label={t("fileDialogs.intoFolder")}
+        hint={t("fileDialogs.missingFoldersAreCreatedNothing")}
+      >
         {(id) => (
           <input
             id={id}
@@ -148,12 +190,26 @@ const WHAT = [
   ["run", 1],
 ] as const;
 
-function ChmodDialog({ uuid, item, onClose }: { uuid: string; item: FileItem; onClose: () => void }) {
+function ChmodDialog({
+  uuid,
+  item,
+  onClose,
+}: {
+  uuid: string;
+  item: FileItem;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const [mode, setMode] = useState(item.mode ?? 0o644);
   const m = useFileMutation(
     uuid,
-    () => call(api.POST("/servers/{uuid}/files/chmod", { params: { path: { uuid } }, body: { paths: [item.path], mode: octal(mode) } })),
+    () =>
+      call(
+        api.POST("/servers/{uuid}/files/chmod", {
+          params: { path: { uuid } },
+          body: { paths: [item.path], mode: octal(mode) },
+        }),
+      ),
     onClose,
   );
   return (
@@ -210,7 +266,15 @@ function ChmodDialog({ uuid, item, onClose }: { uuid: string; item: FileItem; on
   );
 }
 
-function CompressDialog({ uuid, items, onClose }: { uuid: string; items: FileItem[]; onClose: () => void }) {
+function CompressDialog({
+  uuid,
+  items,
+  onClose,
+}: {
+  uuid: string;
+  items: FileItem[];
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const [format, setFormat] = useState<"tar.gz" | "zip">("zip");
   const root = parentPath(items[0]?.path ?? "/");
@@ -218,7 +282,10 @@ function CompressDialog({ uuid, items, onClose }: { uuid: string; items: FileIte
     uuid,
     () =>
       call(
-        api.POST("/servers/{uuid}/files/compress", { params: { path: { uuid } }, body: { root, paths: items.map((i) => i.path), format } }),
+        api.POST("/servers/{uuid}/files/compress", {
+          params: { path: { uuid } },
+          body: { root, paths: items.map((i) => i.path), format },
+        }),
       ),
     onClose,
   );
@@ -237,23 +304,45 @@ function CompressDialog({ uuid, items, onClose }: { uuid: string; items: FileIte
         <div className="flex gap-4">
           {(["zip", "tar.gz"] as const).map((f) => (
             <label key={f} className="inline-flex items-center gap-2">
-              <input type="radio" name="format" className="accent-indigo-500" checked={format === f} onChange={() => setFormat(f)} /> .{f}
+              <input
+                type="radio"
+                name="format"
+                className="accent-indigo-500"
+                checked={format === f}
+                onChange={() => setFormat(f)}
+              />{" "}
+              .{f}
             </label>
           ))}
         </div>
       </fieldset>
       <p className="text-xs text-zinc-500">
-        {t("fileDialogs.archiveSavedIn", { folder: root })} {m.isPending && t("fileDialogs.largeFolders")}
+        {t("fileDialogs.archiveSavedIn", { folder: root })}{" "}
+        {m.isPending && t("fileDialogs.largeFolders")}
       </p>
     </FormDialog>
   );
 }
 
-function DeleteDialog({ uuid, items, onClose }: { uuid: string; items: FileItem[]; onClose: () => void }) {
+function DeleteDialog({
+  uuid,
+  items,
+  onClose,
+}: {
+  uuid: string;
+  items: FileItem[];
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const m = useFileMutation(
     uuid,
-    () => call(api.POST("/servers/{uuid}/files/delete", { params: { path: { uuid } }, body: { paths: items.map((i) => i.path) } })),
+    () =>
+      call(
+        api.POST("/servers/{uuid}/files/delete", {
+          params: { path: { uuid } },
+          body: { paths: items.map((i) => i.path) },
+        }),
+      ),
     onClose,
   );
   const folders = items.filter((i) => i.dir).length;
@@ -304,8 +393,18 @@ function NewDialog({
     uuid,
     () =>
       folder
-        ? call(api.POST("/servers/{uuid}/files/folder", { params: { path: { uuid } }, body: { path } }))
-        : call(api.PUT("/servers/{uuid}/files/content", { params: { path: { uuid } }, body: { path, content: "" } })),
+        ? call(
+            api.POST("/servers/{uuid}/files/folder", {
+              params: { path: { uuid } },
+              body: { path },
+            }),
+          )
+        : call(
+            api.PUT("/servers/{uuid}/files/content", {
+              params: { path: { uuid } },
+              body: { path, content: "" },
+            }),
+          ),
     () => {
       onClose();
       if (!folder) onOpenFile(path);
@@ -322,7 +421,10 @@ function NewDialog({
       onSubmit={() => m.mutate(undefined)}
       onClose={onClose}
     >
-      <Field label={t("common.name")} hint={name && problem ? problem : t("fileDialogs.createdInDir", { dir })}>
+      <Field
+        label={t("common.name")}
+        hint={name && problem ? problem : t("fileDialogs.createdInDir", { dir })}
+      >
         {(id) => (
           <input
             id={id}
@@ -347,7 +449,13 @@ function PullDialog({ uuid, dir, onClose }: { uuid: string; dir: string; onClose
   const target = name.trim() ? joinPath(dir, name.trim()) : dir.endsWith("/") ? dir : `${dir}/`;
   const m = useFileMutation(
     uuid,
-    () => call(api.POST("/servers/{uuid}/files/pull", { params: { path: { uuid } }, body: { url: url.trim(), path: target } })),
+    () =>
+      call(
+        api.POST("/servers/{uuid}/files/pull", {
+          params: { path: { uuid } },
+          body: { url: url.trim(), path: target },
+        }),
+      ),
     onClose,
   );
   return (
@@ -375,7 +483,10 @@ function PullDialog({ uuid, dir, onClose }: { uuid: string; dir: string; onClose
           />
         )}
       </Field>
-      <Field label={t("fileDialogs.saveAsOptional")} hint={t("fileDialogs.savedInDirLeaveEmpty", { dir })}>
+      <Field
+        label={t("fileDialogs.saveAsOptional")}
+        hint={t("fileDialogs.savedInDirLeaveEmpty", { dir })}
+      >
         {(id) => (
           <input
             id={id}

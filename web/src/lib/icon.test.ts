@@ -6,13 +6,21 @@ describe("blockIcon", () => {
     expect(blockIcon("Survival SMP")).toEqual(blockIcon("Survival SMP"));
   });
   it("gives different icons to different names", () => {
-    const names = ["Survival SMP", "Creative Plots", "Skyblock", "Rust Wipe Friday", "Server 2", "Server 10"];
+    const names = [
+      "Survival SMP",
+      "Creative Plots",
+      "Skyblock",
+      "Rust Wipe Friday",
+      "Server 2",
+      "Server 10",
+    ];
     expect(new Set(names.map((n) => JSON.stringify(blockIcon(n)))).size).toBe(names.length);
   });
   it("is mirrored left to right, so it reads as a badge", () => {
     for (const name of ["a", "Lobby 1", "Valheim Friends"]) {
       const xs = new Set(blockIcon(name).blocks.map((b) => `${b.y}:${b.x}`));
-      for (const b of blockIcon(name).blocks) expect(xs.has(`${b.y}:${3 + (4 - (b.x - 3) / 7) * 7}`)).toBe(true);
+      for (const b of blockIcon(name).blocks)
+        expect(xs.has(`${b.y}:${3 + (4 - (b.x - 3) / 7) * 7}`)).toBe(true);
     }
   });
   it("stays inside the 38-unit grid and uses a valid hue", () => {

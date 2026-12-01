@@ -12,7 +12,9 @@ export function describeAction(action: string, detail?: string) {
   const w = i18n.t(`activity.actions.${id as ActionId}`);
   // Power actions read better with the action itself: "sent a power action: restart" -> "restarted".
   if (action === "server.power" && detail)
-    return (POWER as readonly string[]).includes(detail) ? i18n.t(`activity.power.${detail as (typeof POWER)[number]}`) : w;
+    return (POWER as readonly string[]).includes(detail)
+      ? i18n.t(`activity.power.${detail as (typeof POWER)[number]}`)
+      : w;
   return w;
 }
 
@@ -30,7 +32,8 @@ export function relativeTime(unix: number, now = Date.now()) {
   return new Date(unix * 1000).toLocaleDateString(i18n.language);
 }
 
-export type ActivityKind = "power" | "console" | "files" | "backups" | "schedules" | "access" | "databases" | "server";
+export type ActivityKind =
+  "power" | "console" | "files" | "backups" | "schedules" | "access" | "databases" | "server";
 
 /** Which kind of thing an action touched, for its icon and the filter chips. */
 export function activityKind(action: string): ActivityKind {
@@ -128,7 +131,10 @@ export function dayLabel(unix: number, now = Date.now()) {
 }
 
 /** Split newest-first entries into runs that share a day label. */
-export function groupByDay<T extends { at: number }>(rows: T[], now = Date.now()): { label: string; rows: T[] }[] {
+export function groupByDay<T extends { at: number }>(
+  rows: T[],
+  now = Date.now(),
+): { label: string; rows: T[] }[] {
   const out: { label: string; rows: T[] }[] = [];
   for (const r of rows) {
     const label = dayLabel(r.at, now);

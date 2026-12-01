@@ -2,12 +2,21 @@ import type { ReactNode } from "react";
 import { Check, Lock, Terminal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CopyButton, Field, ServerIcon } from "../../components/ui";
-import { ENV_NAMES, type Draft, type Mfa, type SetDraft, type SettingMap, type Signup, type Template } from "./model";
+import {
+  ENV_NAMES,
+  type Draft,
+  type Mfa,
+  type SetDraft,
+  type SettingMap,
+  type Signup,
+  type Template,
+} from "./model";
 
 export function UnlockStep({ code, onChange }: { code: string; onChange: (v: string) => void }) {
   const { t } = useTranslation();
   const journal = "sudo journalctl -u gamepanel | grep setup_code";
-  const cli = "sudo runuser -u gamepanel -- sh -c 'set -a; . /etc/gamepanel/panel.env; exec panel setup-code'";
+  const cli =
+    "sudo runuser -u gamepanel -- sh -c 'set -a; . /etc/gamepanel/panel.env; exec panel setup-code'";
   return (
     <div className="space-y-6">
       <Field label={t("setupPage.setupCode")}>
@@ -63,7 +72,8 @@ function LockedNote({ setting }: { setting: string }) {
   const { t } = useTranslation();
   return (
     <p className="mt-1.5 flex items-center gap-1.5 text-xs text-zinc-500">
-      <Lock className="h-3 w-3" aria-hidden /> {t("setupPage.lockedBy", { name: ENV_NAMES[setting] })}
+      <Lock className="h-3 w-3" aria-hidden />{" "}
+      {t("setupPage.lockedBy", { name: ENV_NAMES[setting] })}
     </p>
   );
 }
@@ -79,7 +89,10 @@ export function PanelStep({
 }) {
   const { t } = useTranslation();
   const lockedValue = (k: string) => (settings[k]?.locked ? settings[k].value : null);
-  const httpOnly = !lockedValue("public_url") && d.publicUrl.startsWith("http://") && !/\/\/(localhost|127\.|\[::1\])/.test(d.publicUrl);
+  const httpOnly =
+    !lockedValue("public_url") &&
+    d.publicUrl.startsWith("http://") &&
+    !/\/\/(localhost|127\.|\[::1\])/.test(d.publicUrl);
   return (
     <div className="space-y-7">
       <div className="space-y-4">
@@ -115,7 +128,9 @@ export function PanelStep({
             )}
           </Field>
           {settings.public_url?.locked && <LockedNote setting="public_url" />}
-          {httpOnly && <p className="mt-1.5 text-xs text-warn-text">{t("setupPage.httpWarning")}</p>}
+          {httpOnly && (
+            <p className="mt-1.5 text-xs text-warn-text">{t("setupPage.httpWarning")}</p>
+          )}
         </div>
       </div>
 
@@ -126,7 +141,11 @@ export function PanelStep({
         locked={settings.signup?.locked ? "signup" : undefined}
         onChange={(v) => set("signup", v)}
         options={[
-          { value: "invite", title: t("setupPage.signupInvite"), text: t("setupPage.signupInviteText") },
+          {
+            value: "invite",
+            title: t("setupPage.signupInvite"),
+            text: t("setupPage.signupInviteText"),
+          },
           { value: "open", title: t("setupPage.signupOpen"), text: t("setupPage.signupOpenText") },
         ]}
       />
@@ -137,7 +156,12 @@ export function PanelStep({
         locked={settings.require_mfa?.locked ? "require_mfa" : undefined}
         onChange={(v) => set("mfa", v)}
         options={[
-          { value: "admins", title: t("setupPage.mfaAdmins"), text: t("setupPage.mfaAdminsText"), badge: t("setupPage.recommended") },
+          {
+            value: "admins",
+            title: t("setupPage.mfaAdmins"),
+            text: t("setupPage.mfaAdminsText"),
+            badge: t("setupPage.recommended"),
+          },
           { value: "all", title: t("setupPage.mfaAll"), text: t("setupPage.mfaAllText") },
           { value: "off", title: t("setupPage.mfaOff"), text: t("setupPage.mfaOffText") },
         ]}
@@ -170,10 +194,18 @@ export function Choice<T extends string>({
           <label
             key={o.value}
             className={`relative flex cursor-pointer flex-col gap-1 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-400 ${
-              value === o.value ? "border-zinc-300 bg-row-active" : "border-line hover:border-line-strong"
+              value === o.value
+                ? "border-zinc-300 bg-row-active"
+                : "border-line hover:border-line-strong"
             } ${locked ? "cursor-not-allowed opacity-70" : ""}`}
           >
-            <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
+            <input
+              type="radio"
+              name={name}
+              className="sr-only"
+              checked={value === o.value}
+              onChange={() => onChange(o.value)}
+            />
             <span className="flex items-center justify-between gap-2 text-sm font-medium text-zinc-100">
               {o.title}
               {value === o.value ? (
@@ -185,7 +217,11 @@ export function Choice<T extends string>({
               )}
             </span>
             <span className="text-xs leading-relaxed text-zinc-400">{o.text}</span>
-            {o.badge && <span className="mt-1 w-fit rounded-md bg-good-bg px-1.5 py-0.5 text-[11px] text-good-text">{o.badge}</span>}
+            {o.badge && (
+              <span className="mt-1 w-fit rounded-md bg-good-bg px-1.5 py-0.5 text-[11px] text-good-text">
+                {o.badge}
+              </span>
+            )}
           </label>
         ))}
       </div>
@@ -194,9 +230,18 @@ export function Choice<T extends string>({
   );
 }
 
-export function GamesStep({ templates, chosen, onChange }: { templates: Template[]; chosen: string[]; onChange: (v: string[]) => void }) {
+export function GamesStep({
+  templates,
+  chosen,
+  onChange,
+}: {
+  templates: Template[];
+  chosen: string[];
+  onChange: (v: string[]) => void;
+}) {
   const { t } = useTranslation();
-  const toggle = (tid: string) => onChange(chosen.includes(tid) ? chosen.filter((x) => x !== tid) : [...chosen, tid]);
+  const toggle = (tid: string) =>
+    onChange(chosen.includes(tid) ? chosen.filter((x) => x !== tid) : [...chosen, tid]);
   const games = [...new Set(templates.map((x) => x.game))];
   return (
     <div className="space-y-6">
@@ -211,7 +256,11 @@ export function GamesStep({ templates, chosen, onChange }: { templates: Template
                 type="button"
                 className="link text-xs"
                 onClick={() =>
-                  onChange(all ? chosen.filter((c) => !list.some((x) => x.id === c)) : [...new Set([...chosen, ...list.map((x) => x.id)])])
+                  onChange(
+                    all
+                      ? chosen.filter((c) => !list.some((x) => x.id === c))
+                      : [...new Set([...chosen, ...list.map((x) => x.id)])],
+                  )
                 }
               >
                 {all ? t("setupPage.selectNone") : t("setupPage.selectAll")}
@@ -227,7 +276,12 @@ export function GamesStep({ templates, chosen, onChange }: { templates: Template
                       on ? "border-zinc-300 bg-row-active" : "border-line hover:border-line-strong"
                     }`}
                   >
-                    <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(x.id)} />
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={on}
+                      onChange={() => toggle(x.id)}
+                    />
                     <ServerIcon name={x.name} size={40} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2 text-sm font-medium text-zinc-100">
@@ -239,7 +293,9 @@ export function GamesStep({ templates, chosen, onChange }: { templates: Template
                           {on && <Check className="h-3 w-3" />}
                         </span>
                       </span>
-                      <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-zinc-400">{x.description}</span>
+                      <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                        {x.description}
+                      </span>
                     </span>
                   </label>
                 );
@@ -359,16 +415,32 @@ export function ReviewStep({
   const { t } = useTranslation();
   const val = (k: string, own: string) => (settings[k]?.locked ? settings[k].value : own);
   const signupText = { invite: t("setupPage.signupInvite"), open: t("setupPage.signupOpen") };
-  const mfaText = { off: t("setupPage.mfaOff"), admins: t("setupPage.mfaAdmins"), all: t("setupPage.mfaAll") };
+  const mfaText = {
+    off: t("setupPage.mfaOff"),
+    admins: t("setupPage.mfaAdmins"),
+    all: t("setupPage.mfaAll"),
+  };
   const names = templates.filter((x) => d.templates.includes(x.id)).map((x) => x.name);
   const groups: { step: number; title: string; rows: [string, ReactNode][] }[] = [
-    { step: 1, title: t("setupPage.steps.account.nav"), rows: [[t("common.email"), d.email.trim()]] },
+    {
+      step: 1,
+      title: t("setupPage.steps.account.nav"),
+      rows: [[t("common.email"), d.email.trim()]],
+    },
     {
       step: 2,
       title: t("setupPage.steps.panel.nav"),
       rows: [
-        [t("setupPage.panelName"), val("panel_name", d.panelName.trim()) || t("authLayout.gamepanel")],
-        [t("setupPage.publicAddress"), <span className="font-mono text-[12.5px]">{val("public_url", d.publicUrl.trim()) || "—"}</span>],
+        [
+          t("setupPage.panelName"),
+          val("panel_name", d.panelName.trim()) || t("authLayout.gamepanel"),
+        ],
+        [
+          t("setupPage.publicAddress"),
+          <span className="font-mono text-[12.5px]">
+            {val("public_url", d.publicUrl.trim()) || "—"}
+          </span>,
+        ],
         [t("setupPage.whoCanSignUp"), signupText[val("signup", d.signup) as Signup]],
         [t("setupPage.twoFactor"), mfaText[val("require_mfa", d.mfa) as Mfa]],
       ],
@@ -384,7 +456,10 @@ export function ReviewStep({
       rows: d.addNode
         ? [
             [t("setupPage.nodeName"), d.nodeName.trim()],
-            [t("setupPage.ports"), <span className="font-mono text-[12.5px]">{`${d.portStart}–${d.portEnd}`}</span>],
+            [
+              t("setupPage.ports"),
+              <span className="font-mono text-[12.5px]">{`${d.portStart}–${d.portEnd}`}</span>,
+            ],
           ]
         : [[t("setupPage.steps.node.nav"), t("setupPage.nodeLater")]],
     },
@@ -392,7 +467,11 @@ export function ReviewStep({
   return (
     <div className="space-y-3">
       {groups.map((g) => (
-        <section key={g.step} className="rounded-xl border border-line bg-zinc-900" aria-label={g.title}>
+        <section
+          key={g.step}
+          className="rounded-xl border border-line bg-zinc-900"
+          aria-label={g.title}
+        >
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <h2 className="text-sm font-medium text-zinc-200">{g.title}</h2>
             <button type="button" className="link text-xs" onClick={() => onEdit(g.step)}>

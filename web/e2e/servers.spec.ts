@@ -5,9 +5,14 @@ const names = async (page: import("@playwright/test").Page) =>
   cards(page)
     .getByRole("link")
     .evaluateAll((els) =>
-      els.filter((e) => e.closest("h1,article")?.tagName === "ARTICLE" && !e.classList.contains("btn")).map((e) => e.textContent.trim()),
+      els
+        .filter(
+          (e) => e.closest("h1,article")?.tagName === "ARTICLE" && !e.classList.contains("btn"),
+        )
+        .map((e) => e.textContent.trim()),
     );
-const filter = (page: import("@playwright/test").Page) => page.getByRole("searchbox", { name: "Filter servers" });
+const filter = (page: import("@playwright/test").Page) =>
+  page.getByRole("searchbox", { name: "Filter servers" });
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -18,7 +23,9 @@ test("lists every server with its game and port, alphabetically", async ({ page,
   const errors = watchErrors(page);
   await expect(cards(page)).toHaveCount(panel.ready.servers.length);
   const shown = await names(page);
-  const sorted = [...shown].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  const sorted = [...shown].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }),
+  );
   expect(shown).toEqual(sorted);
   const s = panel.seeded("Rust Wipe Friday");
   await expect(cards(page).filter({ hasText: s.name })).toContainText(`Rust · Port ${s.port}`);
@@ -36,7 +43,10 @@ test.describe("filter", () => {
     await filter(page).fill("sky");
     expect((await names(page)).sort()).toEqual(["SkyWars", "Skyblock"]);
   });
-  test("by game, including servers whose name does not say which game they run", async ({ page, panel }) => {
+  test("by game, including servers whose name does not say which game they run", async ({
+    page,
+    panel,
+  }) => {
     await filter(page).fill("valheim");
     const want = panel.ready.servers
       .filter((s) => s.egg === "Valheim" || /valheim/i.test(s.name))
@@ -62,7 +72,10 @@ test.describe("filter", () => {
     await filter(page).fill("rust modded");
     expect(await names(page)).toEqual(["Rust Modded"]);
   });
-  test("shows what happened when nothing matches, and Clear brings everything back", async ({ page, panel }) => {
+  test("shows what happened when nothing matches, and Clear brings everything back", async ({
+    page,
+    panel,
+  }) => {
     await filter(page).fill("zzzzz");
     await expect(page.getByText("No servers match")).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
@@ -76,7 +89,9 @@ test.describe("filter", () => {
     await expect(filter(page)).toHaveValue("");
     await expect(cards(page)).toHaveCount(panel.ready.servers.length);
   });
-  test("the / key jumps to it from anywhere on the page, but types normally inside other fields", async ({ page }) => {
+  test("the / key jumps to it from anywhere on the page, but types normally inside other fields", async ({
+    page,
+  }) => {
     await expect(filter(page)).not.toBeFocused();
     await page.keyboard.press("/");
     await expect(filter(page)).toBeFocused();
@@ -92,7 +107,10 @@ test.describe("filter", () => {
 });
 
 test.describe("status", () => {
-  test("chips filter by state, and a started server keeps its place in the list", async ({ page, panel }) => {
+  test("chips filter by state, and a started server keeps its place in the list", async ({
+    page,
+    panel,
+  }) => {
     const s = await panel.createServer(unique("Status test"));
     await page.reload();
     const before = await names(page);
@@ -102,11 +120,17 @@ test.describe("status", () => {
     await panel.power(s.uuid, "start");
     await panel.waitFor(s.uuid, "running");
     await expect(group.getByRole("button", { name: /^Running/ })).toBeVisible({ timeout: 10_000 });
-    await expect(group.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("button", { name: /^All/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(await names(page)).toEqual(before); // same order after the state change
 
     await group.getByRole("button", { name: /^Running/ }).click();
-    await expect(group.getByRole("button", { name: /^Running/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("button", { name: /^Running/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expect(cards(page)).toHaveCount(1);
     await expect(cards(page).filter({ hasText: s.name })).toBeVisible();
     await group.getByRole("button", { name: /^Stopped/ }).click();

@@ -5,10 +5,16 @@ import userEvent from "@testing-library/user-event";
 import { bob, server } from "../test/fixtures";
 import { FakeApi, renderApp } from "../test/harness";
 
-vi.mock("../api/ws", () => ({ useServerSocket: () => ({ status: "open", state: null, stats: null }) }));
+vi.mock("../api/ws", () => ({
+  useServerSocket: () => ({ status: "open", state: null, stats: null }),
+}));
 
 const UUID = "11111111-2222-4333-8444-555555555555";
-const srv = { ...server({ name: "Paper" }), uuid: UUID, permissions: ["network.read", "network.manage"] };
+const srv = {
+  ...server({ name: "Paper" }),
+  uuid: UUID,
+  permissions: ["network.read", "network.manage"],
+};
 const view = (over = {}) => ({
   ports: [
     { port: 25565, notes: "", primary: true },
@@ -46,8 +52,12 @@ describe("Network tab", () => {
   it("adds the next free port without asking which", async () => {
     const api = open(view(), { [`POST /api/servers/${UUID}/network`]: view({ pending: true }) });
     await userEvent.click(await screen.findByRole("button", { name: "Add port" }));
-    await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/network`)[0]?.body).toEqual({}));
-    expect(await screen.findByText(/picks up port changes the next time it starts/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.callsTo(`POST /api/servers/${UUID}/network`)[0]?.body).toEqual({}),
+    );
+    expect(
+      await screen.findByText(/picks up port changes the next time it starts/),
+    ).toBeInTheDocument();
   });
   it("cannot add past the limit", async () => {
     open(
@@ -67,16 +77,26 @@ describe("Network tab", () => {
     await userEvent.clear(notes);
     await userEvent.type(notes, "BlueMap");
     await userEvent.tab();
-    await waitFor(() => expect(api.callsTo(`PUT /api/servers/${UUID}/network/25566`)[0]?.body).toEqual({ notes: "BlueMap" }));
+    await waitFor(() =>
+      expect(api.callsTo(`PUT /api/servers/${UUID}/network/25566`)[0]?.body).toEqual({
+        notes: "BlueMap",
+      }),
+    );
   });
   it("makes a port primary", async () => {
     const api = open(view(), { [`PUT /api/servers/${UUID}/network/25566`]: view() });
     await userEvent.click(await screen.findByRole("button", { name: "Make primary" }));
-    await waitFor(() => expect(api.callsTo(`PUT /api/servers/${UUID}/network/25566`)[0]?.body).toEqual({ primary: true }));
+    await waitFor(() =>
+      expect(api.callsTo(`PUT /api/servers/${UUID}/network/25566`)[0]?.body).toEqual({
+        primary: true,
+      }),
+    );
   });
   it("is read-only without network.manage", async () => {
     open(view({ can_manage: false }));
-    expect(await screen.findByText("You can see these ports but not change them.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("You can see these ports but not change them."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add port" })).toBeNull();
     expect(screen.queryByLabelText("Notes for port 25566")).toBeNull();
   });

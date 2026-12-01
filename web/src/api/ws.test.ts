@@ -75,7 +75,8 @@ describe("useServerSocket", () => {
     const seen: string[] = [];
     renderHook(() => useServerSocket(uuid, { ...handlers, onConsole: (l) => seen.push(l) }));
     act(() => sock(0).onopen?.());
-    const send = (data: unknown) => act(() => sock(0).onmessage?.({ data: JSON.stringify({ type: "console", data }) }));
+    const send = (data: unknown) =>
+      act(() => sock(0).onmessage?.({ data: JSON.stringify({ type: "console", data }) }));
     send({ uuid, line: "one" });
     send({ uuid, line: "", lines: ["two", "three"] });
     send({ uuid, line: "" });

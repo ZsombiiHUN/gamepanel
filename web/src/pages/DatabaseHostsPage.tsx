@@ -3,7 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Database, Plus, Trash2 } from "lucide-react";
 import { api, call } from "../api/client";
 import { databaseHostsQuery, invalidates, keys, nodesQuery } from "../api/queries";
-import { Empty, ErrorBox, Field, FormDialog, PageHeader, Pill, Spinner } from "../components/ui";
+import { Empty, ErrorBox, Field, PageHeader, Pill, Spinner } from "../components/ui";
+import { FormDialog } from "../components/dialogs";
 import { useTranslation } from "react-i18next";
 
 export function DatabaseHostsPage() {
@@ -12,7 +13,8 @@ export function DatabaseHostsPage() {
   const nodes = useQuery(nodesQuery);
   const [adding, setAdding] = useState(false);
   const remove = useMutation({
-    mutationFn: (id: number) => call(api.DELETE("/database-hosts/{id}", { params: { path: { id } } })),
+    mutationFn: (id: number) =>
+      call(api.DELETE("/database-hosts/{id}", { params: { path: { id } } })),
     meta: invalidates(keys.databaseHosts),
   });
   return (
@@ -29,7 +31,10 @@ export function DatabaseHostsPage() {
       {hosts.isPending && <Spinner />}
       <ErrorBox error={hosts.error ?? remove.error} />
       {hosts.data?.length === 0 && (
-        <Empty icon={<Database className="h-5 w-5" aria-hidden />} title={t("databaseHostsPage.noDatabaseHosts")}>
+        <Empty
+          icon={<Database className="h-5 w-5" aria-hidden />}
+          title={t("databaseHostsPage.noDatabaseHosts")}
+        >
           {t("databaseHostsPage.addOneSoServerOwners")}
         </Empty>
       )}
@@ -42,7 +47,9 @@ export function DatabaseHostsPage() {
                   <span className="font-medium">{h.name}</span>
                   {h.node_id ? (
                     <Pill>
-                      {t("databaseHostsPage.forNode", { node: nodes.data?.find((n) => n.id === h.node_id)?.name ?? `#${h.node_id}` })}
+                      {t("databaseHostsPage.forNode", {
+                        node: nodes.data?.find((n) => n.id === h.node_id)?.name ?? `#${h.node_id}`,
+                      })}
                     </Pill>
                   ) : null}
                 </div>
@@ -51,17 +58,25 @@ export function DatabaseHostsPage() {
                 </div>
               </div>
               <span className="text-sm text-zinc-400">
-                {h.databases} {h.databases === 1 ? t("databaseHostsPage.database") : t("databaseHostsPage.databases")}
-                {h.max_databases ? t("databaseHostsPage.ofMaxDatabases", { max_databases: h.max_databases }) : ""}
+                {h.databases}{" "}
+                {h.databases === 1
+                  ? t("databaseHostsPage.database")
+                  : t("databaseHostsPage.databases")}
+                {h.max_databases
+                  ? t("databaseHostsPage.ofMaxDatabases", { max_databases: h.max_databases })
+                  : ""}
               </span>
               <button
                 type="button"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-md text-zinc-500 hover:bg-row-hover hover:text-bad-text disabled:opacity-40"
                 aria-label={t("databaseHostsPage.removeName", { name: h.name })}
-                title={h.databases ? t("databaseHostsPage.deleteItsDatabasesFirst") : t("common.remove")}
+                title={
+                  h.databases ? t("databaseHostsPage.deleteItsDatabasesFirst") : t("common.remove")
+                }
                 disabled={h.databases > 0 || remove.isPending}
                 onClick={() => {
-                  if (window.confirm(t("databaseHostsPage.confirmRemove", { name: h.name }))) remove.mutate(h.id);
+                  if (window.confirm(t("databaseHostsPage.confirmRemove", { name: h.name })))
+                    remove.mutate(h.id);
                 }}
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
@@ -75,10 +90,25 @@ export function DatabaseHostsPage() {
   );
 }
 
-function AddHost({ nodes, onClose }: { nodes: { id: number; name: string }[]; onClose: () => void }) {
+function AddHost({
+  nodes,
+  onClose,
+}: {
+  nodes: { id: number; name: string }[];
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const [f, setF] = useState({ name: "", host: "", port: "3306", username: "", password: "", max: "0", node: "0" });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const [f, setF] = useState({
+    name: "",
+    host: "",
+    port: "3306",
+    username: "",
+    password: "",
+    max: "0",
+    node: "0",
+  });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setF({ ...f, [k]: e.target.value });
   const create = useMutation({
     mutationFn: () =>
       call(
@@ -110,30 +140,76 @@ function AddHost({ nodes, onClose }: { nodes: { id: number; name: string }[]; on
     >
       <Field label={t("common.name")}>
         {(id) => (
-          <input id={id} className="input" value={f.name} onChange={set("name")} autoFocus placeholder={t("databaseHostsPage.euDb1")} />
+          <input
+            id={id}
+            className="input"
+            value={f.name}
+            onChange={set("name")}
+            autoFocus
+            placeholder={t("databaseHostsPage.euDb1")}
+          />
         )}
       </Field>
       <div className="grid grid-cols-[1fr_7rem] gap-3">
         <Field label={t("common.address")} hint={t("databaseHostsPage.asGameServersReachIt")}>
-          {(id) => <input id={id} className="input font-mono" value={f.host} onChange={set("host")} placeholder="10.0.0.5" />}
+          {(id) => (
+            <input
+              id={id}
+              className="input font-mono"
+              value={f.host}
+              onChange={set("host")}
+              placeholder="10.0.0.5"
+            />
+          )}
         </Field>
         <Field label={t("common.port")}>
-          {(id) => <input id={id} className="input font-mono" inputMode="numeric" value={f.port} onChange={set("port")} />}
+          {(id) => (
+            <input
+              id={id}
+              className="input font-mono"
+              inputMode="numeric"
+              value={f.port}
+              onChange={set("port")}
+            />
+          )}
         </Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("common.username")} hint={t("databaseHostsPage.needsCreateDropCreateUser")}>
-          {(id) => <input id={id} className="input font-mono" value={f.username} onChange={set("username")} autoComplete="off" />}
+          {(id) => (
+            <input
+              id={id}
+              className="input font-mono"
+              value={f.username}
+              onChange={set("username")}
+              autoComplete="off"
+            />
+          )}
         </Field>
         <Field label={t("common.password")} hint={t("databaseHostsPage.storedEncrypted")}>
           {(id) => (
-            <input id={id} type="password" className="input" value={f.password} onChange={set("password")} autoComplete="new-password" />
+            <input
+              id={id}
+              type="password"
+              className="input"
+              value={f.password}
+              onChange={set("password")}
+              autoComplete="new-password"
+            />
           )}
         </Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("databaseHostsPage.mostDatabases")} hint={t("databaseHostsPage.0NoLimit")}>
-          {(id) => <input id={id} className="input" inputMode="numeric" value={f.max} onChange={set("max")} />}
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              inputMode="numeric"
+              value={f.max}
+              onChange={set("max")}
+            />
+          )}
         </Field>
         <Field label={t("databaseHostsPage.preferForNode")}>
           {(id) => (

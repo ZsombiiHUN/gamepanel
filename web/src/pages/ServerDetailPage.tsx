@@ -73,7 +73,8 @@ export function ServerDetailPage() {
   const state = ws.state ?? s.state;
   const stats = ws.stats ?? s.stats ?? null;
 
-  const can = (need?: string) => !need || (need === "owner" ? s.owner : s.permissions.includes(need));
+  const can = (need?: string) =>
+    !need || (need === "owner" ? s.owner : s.permissions.includes(need));
   // A link to a tab this viewer may not open (shared by the owner, say) lands on one they may.
   const info = TAB_INFO.find((i) => i.id === tab);
   if (info && !tabShown(info, s)) {
@@ -89,7 +90,13 @@ export function ServerDetailPage() {
 
       {/* The console comes first on small screens (it is what people came for), below the charts on
           medium ones, and beside a narrow column of charts on wide ones. */}
-      <div className={tab === "console" ? "flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start" : undefined}>
+      <div
+        className={
+          tab === "console"
+            ? "flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start"
+            : undefined
+        }
+      >
         {tab === "console" && (
           <div className="order-2 lg:order-1 xl:order-2">
             <UsageRow
@@ -105,12 +112,25 @@ export function ServerDetailPage() {
         <div hidden={tab !== "console"} className="order-1 min-w-0 space-y-3 lg:order-2 xl:order-1">
           {/* Only while it is stopped: the backlog of an earlier failed run must not nag a server that now runs. */}
           {problem && (state === "offline" || state === "crashed") && (
-            <MinecraftNotice uuid={uuid} problem={problem} can={can} onDone={() => setProblem(null)} />
+            <MinecraftNotice
+              uuid={uuid}
+              problem={problem}
+              can={can}
+              onDone={() => setProblem(null)}
+            />
           )}
-          <ConsolePanel uuid={uuid} termRef={term} active={tab === "console"} canSend={can("console.send")} status={ws.status} />
+          <ConsolePanel
+            uuid={uuid}
+            termRef={term}
+            active={tab === "console"}
+            canSend={can("console.send")}
+            status={ws.status}
+          />
         </div>
       </div>
-      {tab === "minecraft" && mc && can("files.read") && <MinecraftTab server={s} state={state} can={can} kind={mc} />}
+      {tab === "minecraft" && mc && can("files.read") && (
+        <MinecraftTab server={s} state={state} can={can} kind={mc} />
+      )}
       {tab === "files" && (
         <Suspense fallback={<Spinner />}>
           <FilesTab uuid={uuid} />
@@ -134,7 +154,10 @@ function ServerNotFound() {
   const { t } = useTranslation();
   return (
     <div className="mx-auto max-w-md pt-16">
-      <Empty icon={<ServerOff className="h-5 w-5" aria-hidden />} title={t("serverDetailPage.notFound")}>
+      <Empty
+        icon={<ServerOff className="h-5 w-5" aria-hidden />}
+        title={t("serverDetailPage.notFound")}
+      >
         {t("serverDetailPage.notFoundHint")}{" "}
         <Link to="/" className="link">
           {t("router.backToYourServers")}

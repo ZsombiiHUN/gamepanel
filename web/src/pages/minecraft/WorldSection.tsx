@@ -4,13 +4,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Box, ImageUp, Loader2 } from "lucide-react";
 import { api, call } from "../../api/client";
 import { dirQuery, invalidates, keys, minecraftStatusQuery } from "../../api/queries";
-import { ErrorBox, FormDialog, InfoList, Section, Spinner } from "../../components/ui";
-import { parseProperties, setProperties, worldFolders } from "../../lib/minecraft";
+import { ErrorBox, InfoList, Section, Spinner } from "../../components/ui";
+import { FormDialog } from "../../components/dialogs";
+import { worldFolders } from "../../lib/minecraft";
+import { parseProperties, setProperties } from "../../lib/serverProperties";
 import { sendCommand, useServerFile, useWriteFile, type Can } from "./shared";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 
-export function WorldSection({ uuid, running, stopped, can }: { uuid: string; running: boolean; stopped: boolean; can: Can }) {
+export function WorldSection({
+  uuid,
+  running,
+  stopped,
+  can,
+}: {
+  uuid: string;
+  running: boolean;
+  stopped: boolean;
+  can: Can;
+}) {
   const { t } = useTranslation();
   const file = useServerFile(uuid, "/server.properties");
   const root = useQuery(dirQuery(uuid, "/"));
@@ -26,9 +38,17 @@ export function WorldSection({ uuid, running, stopped, can }: { uuid: string; ru
   const doReset = useMutation({
     mutationFn: async () => {
       if (folders.length)
-        await call(api.POST("/servers/{uuid}/files/delete", { params: { path: { uuid } }, body: { paths: folders.map((f) => "/" + f) } }));
+        await call(
+          api.POST("/servers/{uuid}/files/delete", {
+            params: { path: { uuid } },
+            body: { paths: folders.map((f) => "/" + f) },
+          }),
+        );
       if (file.data != null && seed.trim() !== (props.get("level-seed") ?? ""))
-        await write.mutateAsync({ path: "/server.properties", content: setProperties(file.data, { "level-seed": seed.trim() }) });
+        await write.mutateAsync({
+          path: "/server.properties",
+          content: setProperties(file.data, { "level-seed": seed.trim() }),
+        });
     },
     meta: invalidates(keys.files(uuid)),
     onSuccess: () => setReset(false),
@@ -57,10 +77,20 @@ export function WorldSection({ uuid, running, stopped, can }: { uuid: string; ru
       desc={t("worldSection.theWorldTheServerLoads")}
       footer={
         <>
-          <span>{stopped ? t("worldSection.resettingDeletesTheWorldFor") : t("worldSection.stopTheServerToReset")}</span>
+          <span>
+            {stopped
+              ? t("worldSection.resettingDeletesTheWorldFor")
+              : t("worldSection.stopTheServerToReset")}
+          </span>
           <div className="flex gap-2">
-            <button type="button" className="btn" disabled={folders.length === 0 || archive.isPending} onClick={() => archive.mutate()}>
-              {archive.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("worldSection.archiveAsZip")}
+            <button
+              type="button"
+              className="btn"
+              disabled={folders.length === 0 || archive.isPending}
+              onClick={() => archive.mutate()}
+            >
+              {archive.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+              {t("worldSection.archiveAsZip")}
             </button>
             <button
               type="button"
@@ -83,9 +113,15 @@ export function WorldSection({ uuid, running, stopped, can }: { uuid: string; ru
         <InfoList
           rows={[
             { label: t("common.name"), value: level },
-            { label: t("worldSection.seed"), value: props.get("level-seed") || t("worldSection.random") },
+            {
+              label: t("worldSection.seed"),
+              value: props.get("level-seed") || t("worldSection.random"),
+            },
             { label: t("common.type"), value: props.get("level-type") || "minecraft:normal" },
-            { label: t("worldSection.folders"), value: folders.length ? folders.join(", ") : t("worldSection.notCreated") },
+            {
+              label: t("worldSection.folders"),
+              value: folders.length ? folders.join(", ") : t("worldSection.notCreated"),
+            },
           ]}
         />
       )}
@@ -146,7 +182,12 @@ async function toIcon(file: File): Promise<Blob> {
   if (!g) throw new Error(i18n.t("worldSection.cannotResize"));
   g.imageSmoothingQuality = "high";
   g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 64, 64);
-  return new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error(i18n.t("worldSection.cannotConvert")))), "image/png"));
+  return new Promise((ok, bad) =>
+    c.toBlob(
+      (b) => (b ? ok(b) : bad(new Error(i18n.t("worldSection.cannotConvert")))),
+      "image/png",
+    ),
+  );
 }
 
 export function IconSection({ uuid, running }: { uuid: string; running: boolean }) {
@@ -159,11 +200,14 @@ export function IconSection({ uuid, running }: { uuid: string; running: boolean 
     mutationFn: async (f: File) => {
       if (f.size > 20 << 20) throw new Error(t("worldSection.tooBig"));
       const png = await toIcon(f);
-      const res = await fetch(`/api/servers/${uuid}/files/upload?path=${encodeURIComponent("/server-icon.png")}`, {
-        method: "PUT",
-        body: png,
-        credentials: "same-origin",
-      });
+      const res = await fetch(
+        `/api/servers/${uuid}/files/upload?path=${encodeURIComponent("/server-icon.png")}`,
+        {
+          method: "PUT",
+          body: png,
+          credentials: "same-origin",
+        },
+      );
       if (!res.ok) throw new Error(t("worldSection.uploadFailed", { status: res.status }));
       return URL.createObjectURL(png);
     },
@@ -184,8 +228,17 @@ export function IconSection({ uuid, running }: { uuid: string; running: boolean 
                 : t("worldSection.savedItShowsFromThe")
               : t("worldSection.pngJpegWebpOrGif")}
           </span>
-          <button type="button" className="btn" disabled={upload.isPending} onClick={() => input.current?.click()}>
-            {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ImageUp className="h-4 w-4" aria-hidden />}
+          <button
+            type="button"
+            className="btn"
+            disabled={upload.isPending}
+            onClick={() => input.current?.click()}
+          >
+            {upload.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <ImageUp className="h-4 w-4" aria-hidden />
+            )}
             {t("worldSection.uploadAnImage")}
           </button>
         </>
@@ -208,7 +261,9 @@ export function IconSection({ uuid, running }: { uuid: string; running: boolean 
             <Box className="h-7 w-7" />
           </span>
         )}
-        <p className="text-[13px] text-zinc-500">{shown ? t("worldSection.currentIcon") : t("worldSection.theIconShowsHereOnce")}</p>
+        <p className="text-[13px] text-zinc-500">
+          {shown ? t("worldSection.currentIcon") : t("worldSection.theIconShowsHereOnce")}
+        </p>
       </div>
       <input
         ref={input}

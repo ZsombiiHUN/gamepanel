@@ -4,7 +4,9 @@ import { ApiError } from "../api/client";
 
 describe("formatProblem", () => {
   it("shows the panel's detail as a sentence", () => {
-    expect(formatProblem({ title: "Conflict", detail: "stop the server first" }, 409)).toBe("Stop the server first");
+    expect(formatProblem({ title: "Conflict", detail: "stop the server first" }, 409)).toBe(
+      "Stop the server first",
+    );
   });
   it("names fields in plain words instead of request paths", () => {
     const msg = formatProblem(
@@ -25,7 +27,9 @@ describe("formatProblem", () => {
     // What a reverse proxy or a dev server sends when the panel is down.
     const html = "<html><body><h1>502 Bad Gateway</h1><hr>nginx/1.27.0</body></html>";
     expect(formatProblem(html, 502)).toBe(statusMessage(502));
-    expect(formatProblem("Error: connect ECONNREFUSED 127.0.0.1:8080", 500)).toBe(statusMessage(500));
+    expect(formatProblem("Error: connect ECONNREFUSED 127.0.0.1:8080", 500)).toBe(
+      statusMessage(500),
+    );
     expect(formatProblem("404 page not found", 404)).toBe(statusMessage(404));
     expect(formatProblem(undefined, 429)).toBe(statusMessage(429));
     expect(formatProblem({}, 403)).toBe(statusMessage(403));

@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useNavigate, useParams, useRouteContext, useRouterState, useSearch } from "@tanstack/react-router";
+import {
+  Link,
+  Outlet,
+  useNavigate,
+  useParams,
+  useRouteContext,
+  useRouterState,
+  useSearch,
+} from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ClipboardList,
@@ -27,8 +35,10 @@ import { usePanelName } from "../hooks/usePanelName";
 
 const item =
   "group flex min-h-8 items-center gap-2.5 rounded-[7px] px-2 text-[13.5px] text-zinc-400 hover:bg-row-hover hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500";
-const itemOn = "bg-row-active font-medium !text-zinc-100 shadow-[inset_0_0_0_1px_var(--color-line)]";
-const iconCls = "h-4 w-4 shrink-0 text-zinc-500 group-hover:text-zinc-300 group-aria-[current=page]:text-zinc-100";
+const itemOn =
+  "bg-row-active font-medium !text-zinc-100 shadow-[inset_0_0_0_1px_var(--color-line)]";
+const iconCls =
+  "h-4 w-4 shrink-0 text-zinc-500 group-hover:text-zinc-300 group-aria-[current=page]:text-zinc-100";
 
 const ADMIN = [
   ["/nodes", "nav.nodes", HardDrive],
@@ -76,8 +86,12 @@ function Sidebar({
       >
         <Mark />
         <span className="min-w-0 leading-tight">
-          <span className="block text-sm font-semibold tracking-tight text-zinc-100">{panelName}</span>
-          <span className="block text-xs text-zinc-500">{n === undefined ? "\u00a0" : t("appShell.servers", { count: n })}</span>
+          <span className="block text-sm font-semibold tracking-tight text-zinc-100">
+            {panelName}
+          </span>
+          <span className="block text-xs text-zinc-500">
+            {n === undefined ? "\u00a0" : t("appShell.servers", { count: n })}
+          </span>
         </span>
       </Link>
       <button
@@ -95,14 +109,18 @@ function Sidebar({
         </kbd>
       </button>
       {/* Only the server list scrolls; the admin links and account stay in view however many servers there are. */}
-      <nav aria-label={t("common.servers")} className="-mx-1 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-1">
+      <nav
+        aria-label={t("common.servers")}
+        className="-mx-1 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-1"
+      >
         <Link
           to="/"
           activeOptions={{ exact: true }}
           className={item}
           activeProps={{ className: `${item} ${itemOn}`, "aria-current": "page" }}
         >
-          <LayoutGrid className={iconCls} aria-hidden /> <span className="flex-1">{t("appShell.allServers")}</span>
+          <LayoutGrid className={iconCls} aria-hidden />{" "}
+          <span className="flex-1">{t("appShell.allServers")}</span>
           {n !== undefined && <span className="font-mono text-xs text-zinc-500">{n}</span>}
         </Link>
         <div className="flex items-center justify-between px-2 pb-1 pt-3 text-[11.5px] font-medium text-zinc-500">
@@ -134,9 +152,16 @@ function Sidebar({
       </nav>
       {isAdmin && (
         <nav aria-label={t("common.admin")} className="flex shrink-0 flex-col gap-px">
-          <div className="px-2 pb-1 pt-2 text-[11.5px] font-medium text-zinc-500">{t("common.admin")}</div>
+          <div className="px-2 pb-1 pt-2 text-[11.5px] font-medium text-zinc-500">
+            {t("common.admin")}
+          </div>
           {ADMIN.map(([to, label, Icon]) => (
-            <Link key={to} to={to} className={item} activeProps={{ className: `${item} ${itemOn}`, "aria-current": "page" }}>
+            <Link
+              key={to}
+              to={to}
+              className={item}
+              activeProps={{ className: `${item} ${itemOn}`, "aria-current": "page" }}
+            >
               <Icon className={iconCls} aria-hidden /> {t(label)}
             </Link>
           ))}
@@ -184,9 +209,13 @@ function Crumbs() {
       { label: t("nav.servers"), to: "/" },
       ...(server.error instanceof ApiError && server.error.status === 404
         ? [{ label: t("serverDetailPage.notFound") }]
-        : [{ label: server.data?.name ?? "…" }, { label: TAB_INFO.find((info) => info.id === tab)?.label ?? "" }]),
+        : [
+            { label: server.data?.name ?? "…" },
+            { label: TAB_INFO.find((info) => info.id === tab)?.label ?? "" },
+          ]),
     ];
-  else if (path === "/servers/new") trail = [{ label: t("nav.servers"), to: "/" }, { label: t("createServerPage.newServer") }];
+  else if (path === "/servers/new")
+    trail = [{ label: t("nav.servers"), to: "/" }, { label: t("createServerPage.newServer") }];
   else if (admin) trail = [{ label: t("common.admin") }, { label: t(admin[1]) }];
   else if (path === "/account") trail = [{ label: t("nav.account") }];
   else trail = [{ label: t("nav.servers") }];
@@ -203,11 +232,17 @@ function Crumbs() {
                 </span>
               )}
               {c.to && !last ? (
-                <Link to={c.to} className="rounded hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500">
+                <Link
+                  to={c.to}
+                  className="rounded hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500"
+                >
                   {c.label}
                 </Link>
               ) : (
-                <span className={`truncate ${last ? "font-medium text-zinc-100" : ""}`} aria-current={last ? "page" : undefined}>
+                <span
+                  className={`truncate ${last ? "font-medium text-zinc-100" : ""}`}
+                  aria-current={last ? "page" : undefined}
+                >
                   {c.label}
                 </span>
               )}
@@ -223,7 +258,15 @@ function Crumbs() {
  * The sidebar while the panel holds this session to setting up two-factor:
  * no server list or search (they would be refused), just a way out.
  */
-function RestrictedSidebar({ email, onSignOut, signingOut }: { email: string; onSignOut: () => void; signingOut: boolean }) {
+function RestrictedSidebar({
+  email,
+  onSignOut,
+  signingOut,
+}: {
+  email: string;
+  onSignOut: () => void;
+  signingOut: boolean;
+}) {
   const { t } = useTranslation();
   const panelName = usePanelName();
   return (
@@ -231,7 +274,9 @@ function RestrictedSidebar({ email, onSignOut, signingOut }: { email: string; on
       <span className="flex shrink-0 items-center gap-2.5 px-1.5 py-1.5 text-sm font-semibold tracking-tight">
         <Mark /> {panelName}
       </span>
-      <p className="flex-1 px-2 text-[13px] text-zinc-500">{t("appShell.setUpTwoFactorAuthentication")}</p>
+      <p className="flex-1 px-2 text-[13px] text-zinc-500">
+        {t("appShell.setUpTwoFactorAuthentication")}
+      </p>
       <div className="truncate px-2 text-[13px] text-zinc-400">{email}</div>
       <button type="button" className={item} onClick={onSignOut} disabled={signingOut}>
         <LogOut className="h-4 w-4" aria-hidden /> {t("common.signOut")}
@@ -245,7 +290,10 @@ function SignInAgain() {
   const { t } = useTranslation();
   return (
     <div className="mx-auto max-w-lg">
-      <Empty icon={<ShieldCheck className="h-5 w-5" aria-hidden />} title={t("appShell.signInWithYourSecond")}>
+      <Empty
+        icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+        title={t("appShell.signInWithYourSecond")}
+      >
         {t("appShell.thisPanelRequiresTwoFactor")}
       </Empty>
     </div>
@@ -272,7 +320,13 @@ export function AppShell() {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPalette((v) => !v);
-      } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) {
+      } else if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTypingTarget(e.target)
+      ) {
         const box = document.querySelector<HTMLInputElement>("[data-page-search]");
         if (box) {
           e.preventDefault();
@@ -311,7 +365,13 @@ export function AppShell() {
         </button>
         <span className="text-[15px] font-semibold tracking-tight">{panelName}</span>
       </header>
-      {open && <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+          onClick={() => setOpen(false)}
+          aria-hidden
+        />
+      )}
       <aside
         aria-label={t("appShell.navigation")}
         className={`fixed left-0 top-0 z-40 h-dvh w-64 overflow-hidden border-r border-line bg-side transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-[244px] lg:border-r-0 lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
@@ -325,7 +385,11 @@ export function AppShell() {
           <X className="h-5 w-5" aria-hidden />
         </button>
         {restricted ? (
-          <RestrictedSidebar email={user.email} onSignOut={() => logout.mutate()} signingOut={logout.isPending} />
+          <RestrictedSidebar
+            email={user.email}
+            onSignOut={() => logout.mutate()}
+            signingOut={logout.isPending}
+          />
         ) : (
           <Sidebar
             isAdmin={user.is_admin}
@@ -351,7 +415,13 @@ export function AppShell() {
           {user.mfa_sign_in_again ? <SignInAgain /> : <Outlet />}
         </main>
       </div>
-      {!restricted && <CommandPalette open={palette} onClose={() => setPalette(false)} currentServer={currentServer} />}
+      {!restricted && (
+        <CommandPalette
+          open={palette}
+          onClose={() => setPalette(false)}
+          currentServer={currentServer}
+        />
+      )}
     </div>
   );
 }

@@ -15,19 +15,25 @@ export function SignInMethods() {
   const q = useQuery(identitiesQuery);
   const search = useSearch({ from: "/app/account" });
   const unlink = useMutation({
-    mutationFn: (provider: string) => call(api.DELETE("/auth/identities/{provider}", { params: { path: { provider } } })),
+    mutationFn: (provider: string) =>
+      call(api.DELETE("/auth/identities/{provider}", { params: { path: { provider } } })),
     meta: invalidates(keys.identities),
   });
   const providers = q.data?.providers ?? [];
   if (!q.data || (providers.length === 0 && q.data.identities.length === 0)) return null;
   const linked = new Map(q.data.identities.map((i) => [i.provider, i]));
   const msg = ssoError(search.sso_error);
-  const justLinked = search.sso_linked ? providers.find((p) => p.id === search.sso_linked)?.name : undefined;
+  const justLinked = search.sso_linked
+    ? providers.find((p) => p.id === search.sso_linked)?.name
+    : undefined;
 
   return (
     <Section title={t("signInMethods.signInMethods")} desc={t("signInMethods.signInWithAnAccount")}>
       {msg && (
-        <p role="alert" className="mb-3 rounded-lg border border-warn/30 bg-warn-bg px-3 py-2.5 text-sm text-warn-text">
+        <p
+          role="alert"
+          className="mb-3 rounded-lg border border-warn/30 bg-warn-bg px-3 py-2.5 text-sm text-warn-text"
+        >
           {msg}
         </p>
       )}
@@ -52,7 +58,12 @@ export function SignInMethods() {
                 </div>
               </div>
               {id ? (
-                <button type="button" className="btn btn-ghost" disabled={unlink.isPending} onClick={() => unlink.mutate(p.id)}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={unlink.isPending}
+                  onClick={() => unlink.mutate(p.id)}
+                >
                   {t("signInMethods.unlink")}
                 </button>
               ) : (
@@ -99,14 +110,24 @@ export function FirstPassword() {
         footer={
           <>
             <span />
-            <button type="submit" className="btn btn-primary" disabled={set.isPending || pw !== again}>
-              {set.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("signInMethods.setPassword")}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={set.isPending || pw !== again}
+            >
+              {set.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+              {t("signInMethods.setPassword")}
             </button>
           </>
         }
       >
         <div className="grid max-w-md gap-4">
-          <PasswordField label={t("signInMethods.newPassword")} kind="new" value={pw} onChange={setPw} />
+          <PasswordField
+            label={t("signInMethods.newPassword")}
+            kind="new"
+            value={pw}
+            onChange={setPw}
+          />
           <PasswordField
             label={t("signInMethods.repeatNewPassword")}
             kind="new"

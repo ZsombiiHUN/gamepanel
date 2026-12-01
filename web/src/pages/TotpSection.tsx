@@ -26,7 +26,13 @@ function Qr({ uri }: { uri: string }) {
   }, [uri]);
   // White background on purpose: scanners need contrast regardless of theme.
   return src ? (
-    <img src={src} width={192} height={192} alt={t("totpSection.qrCodeForYourAuthenticator")} className="rounded bg-white" />
+    <img
+      src={src}
+      width={192}
+      height={192}
+      alt={t("totpSection.qrCodeForYourAuthenticator")}
+      className="rounded bg-white"
+    />
   ) : null;
 }
 
@@ -35,7 +41,9 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
   const text = codes.join("\n") + "\n";
   const download = () => {
     const url = URL.createObjectURL(
-      new Blob([`${t("totpSection.fileHeader", { host: location.host })}\n\n${text}`], { type: "text/plain" }),
+      new Blob([`${t("totpSection.fileHeader", { host: location.host })}\n\n${text}`], {
+        type: "text/plain",
+      }),
     );
     const a = document.createElement("a");
     a.href = url;
@@ -79,12 +87,16 @@ function RecoveryStatus() {
   if (st.remaining <= 3) {
     return (
       <p className="text-sm text-warn-text" role="note">
-        {st.remaining === 0 ? t("totpSection.youHaveNoRecoveryCodes") : t("totpSection.onlyLeft", { count: st.remaining })}{" "}
+        {st.remaining === 0
+          ? t("totpSection.youHaveNoRecoveryCodes")
+          : t("totpSection.onlyLeft", { count: st.remaining })}{" "}
         {t("totpSection.makeNewOnes")}
       </p>
     );
   }
-  return <p className="text-sm text-zinc-500">{t("totpSection.unused", { count: st.remaining })}</p>;
+  return (
+    <p className="text-sm text-zinc-500">{t("totpSection.unused", { count: st.remaining })}</p>
+  );
 }
 
 export function TotpSection() {
@@ -133,16 +145,31 @@ export function TotpSection() {
   };
 
   return (
-    <Section title={t("totpSection.twoFactorAuthentication")} desc={t("totpSection.requireACodeFromAn")} id="totp-h">
+    <Section
+      title={t("totpSection.twoFactorAuthentication")}
+      desc={t("totpSection.requireACodeFromAn")}
+      id="totp-h"
+    >
       <div className="space-y-4">
-        <div>{enabled ? <Pill tone="good">{t("totpSection.on")}</Pill> : <Pill>{t("totpSection.off")}</Pill>}</div>
+        <div>
+          {enabled ? (
+            <Pill tone="good">{t("totpSection.on")}</Pill>
+          ) : (
+            <Pill>{t("totpSection.off")}</Pill>
+          )}
+        </div>
 
         {!enabled && !setup.data && (
           <form onSubmit={stop(() => setup.mutate())} className="max-w-md space-y-3">
-            <PasswordField label={t("totpSection.yourPassword")} value={password} onChange={setPassword} />
+            <PasswordField
+              label={t("totpSection.yourPassword")}
+              value={password}
+              onChange={setPassword}
+            />
             <ErrorBox error={setup.error} />
             <button type="submit" className="btn btn-primary" disabled={setup.isPending}>
-              {setup.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("totpSection.setUp")}
+              {setup.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+              {t("totpSection.setUp")}
             </button>
           </form>
         )}
@@ -154,8 +181,13 @@ export function TotpSection() {
               <Qr uri={setup.data.uri} />
               <div className="min-w-0 space-y-3">
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t("totpSection.setupKey")}</div>
-                  <p className="mt-1 break-all font-mono text-sm text-zinc-200" aria-label={t("totpSection.setupKey")}>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {t("totpSection.setupKey")}
+                  </div>
+                  <p
+                    className="mt-1 break-all font-mono text-sm text-zinc-200"
+                    aria-label={t("totpSection.setupKey")}
+                  >
                     {setup.data.secret}
                   </p>
                 </div>
@@ -176,7 +208,8 @@ export function TotpSection() {
                 </Field>
                 <ErrorBox error={enable.error} />
                 <button type="submit" className="btn btn-primary" disabled={enable.isPending}>
-                  {enable.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("totpSection.turnOn")}
+                  {enable.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+                  {t("totpSection.turnOn")}
                 </button>
               </div>
             </div>
@@ -191,16 +224,27 @@ export function TotpSection() {
           <form onSubmit={stop(() => disable.mutate())} className="space-y-4">
             <p className="text-sm text-zinc-400">{t("totpSection.toTurnItOffOr")}</p>
             <div className="grid max-w-xl gap-4 sm:grid-cols-2">
-              <PasswordField label={t("totpSection.yourPassword")} value={password} onChange={setPassword} />
+              <PasswordField
+                label={t("totpSection.yourPassword")}
+                value={password}
+                onChange={setPassword}
+              />
               <MfaCodeField value={code} onChange={setCode} fullWidth />
             </div>
             <ErrorBox error={disable.error ?? regen.error} />
             <div className="flex gap-2">
-              <button type="button" className="btn" disabled={regen.isPending} onClick={() => regen.mutate()}>
-                {regen.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("totpSection.newRecoveryCodes")}
+              <button
+                type="button"
+                className="btn"
+                disabled={regen.isPending}
+                onClick={() => regen.mutate()}
+              >
+                {regen.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+                {t("totpSection.newRecoveryCodes")}
               </button>
               <button type="submit" className="btn btn-danger" disabled={disable.isPending}>
-                {disable.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("totpSection.turnOff")}
+                {disable.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+                {t("totpSection.turnOff")}
               </button>
             </div>
           </form>

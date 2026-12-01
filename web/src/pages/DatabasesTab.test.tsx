@@ -5,10 +5,16 @@ import userEvent from "@testing-library/user-event";
 import { bob, server } from "../test/fixtures";
 import { FakeApi, renderApp } from "../test/harness";
 
-vi.mock("../api/ws", () => ({ useServerSocket: () => ({ status: "open", state: null, stats: null }) }));
+vi.mock("../api/ws", () => ({
+  useServerSocket: () => ({ status: "open", state: null, stats: null }),
+}));
 
 const UUID = "11111111-2222-4333-8444-555555555555";
-const srv = { ...server({ name: "Paper" }), uuid: UUID, permissions: ["databases.read", "databases.manage"] };
+const srv = {
+  ...server({ name: "Paper" }),
+  uuid: UUID,
+  permissions: ["databases.read", "databases.manage"],
+};
 const db = {
   id: 7,
   host_id: 1,
@@ -19,7 +25,13 @@ const db = {
   port: 3306,
   created_at: 1_700_000_000,
 };
-const view = (over = {}) => ({ databases: [db], limit: 2, can_manage: true, available: true, ...over });
+const view = (over = {}) => ({
+  databases: [db],
+  limit: 2,
+  can_manage: true,
+  available: true,
+  ...over,
+});
 
 function open(v: ReturnType<typeof view>, extra: Record<string, unknown> = {}) {
   const api = new FakeApi({
@@ -35,13 +47,19 @@ function open(v: ReturnType<typeof view>, extra: Record<string, unknown> = {}) {
 
 describe("Databases tab", () => {
   it("shows connection details but hides the password until asked", async () => {
-    const api = open(view(), { [`GET /api/servers/${UUID}/databases/7/password`]: { ...db, password: "s3cretPassw0rd" } });
+    const api = open(view(), {
+      [`GET /api/servers/${UUID}/databases/7/password`]: { ...db, password: "s3cretPassw0rd" },
+    });
     expect(await screen.findByText("10.0.0.5:3306")).toBeInTheDocument();
     expect(screen.queryByText("s3cretPassw0rd")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Show the password of s11111111_luckperms" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show the password of s11111111_luckperms" }),
+    );
     expect(await screen.findByText("s3cretPassw0rd")).toBeInTheDocument();
     expect(api.callsTo(`GET /api/servers/${UUID}/databases/7/password`)).toHaveLength(1);
-    await userEvent.click(screen.getByRole("button", { name: "Hide the password of s11111111_luckperms" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Hide the password of s11111111_luckperms" }),
+    );
     expect(screen.queryByText("s3cretPassw0rd")).toBeNull();
   });
   it("creates a database and shows its password straight away", async () => {
@@ -51,7 +69,12 @@ describe("Databases tab", () => {
     const dlg = within(screen.getByRole("dialog", { name: "New database", hidden: true }));
     await userEvent.type(dlg.getByRole("textbox", { name: "Name", hidden: true }), "coreprotect");
     await userEvent.click(dlg.getByRole("button", { name: "Create database", hidden: true }));
-    await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/databases`)[0]?.body).toEqual({ name: "coreprotect", remote: "%" }));
+    await waitFor(() =>
+      expect(api.callsTo(`POST /api/servers/${UUID}/databases`)[0]?.body).toEqual({
+        name: "coreprotect",
+        remote: "%",
+      }),
+    );
   });
   it("rejects names the server would refuse", async () => {
     open(view());
@@ -66,7 +89,9 @@ describe("Databases tab", () => {
   });
   it("is read-only without databases.manage", async () => {
     open(view({ can_manage: false }));
-    expect(await screen.findByText("You can see these databases but not their passwords.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("You can see these databases but not their passwords."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Show the password/ })).toBeNull();
   });
 });

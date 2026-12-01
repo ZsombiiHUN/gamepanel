@@ -30,7 +30,9 @@ test("tapping outside the drawer, or the close button, dismisses it", async ({ p
 
 test("the server cards stack in one column and fit the screen", async ({ page }) => {
   await expect(page.getByRole("article").first()).toBeVisible();
-  const boxes = await page.getByRole("article").evaluateAll((els) => els.slice(0, 4).map((e) => e.getBoundingClientRect()));
+  const boxes = await page
+    .getByRole("article")
+    .evaluateAll((els) => els.slice(0, 4).map((e) => e.getBoundingClientRect()));
   const vw = page.viewportSize()!.width;
   for (const b of boxes) {
     expect(b.left).toBeGreaterThanOrEqual(0);

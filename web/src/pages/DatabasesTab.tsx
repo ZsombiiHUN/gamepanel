@@ -3,7 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Database, Eye, EyeOff, KeyRound, Plus, Trash2 } from "lucide-react";
 import { api, call, type components } from "../api/client";
 import { databasesQuery, invalidates, keys } from "../api/queries";
-import { ConfirmDialog, CopyButton, Empty, ErrorBox, Field, FormDialog, Section, Spinner } from "../components/ui";
+import { CopyButton, Empty, ErrorBox, Field, Section, Spinner } from "../components/ui";
+import { ConfirmDialog, FormDialog } from "../components/dialogs";
 import { useTranslation } from "react-i18next";
 
 type DatabasesView = components["schemas"]["DatabasesView"];
@@ -24,15 +25,18 @@ function Databases({ uuid, v }: { uuid: string; v: DatabasesView }) {
   const [toDelete, setToDelete] = useState<ServerDatabase | null>(null);
   const meta = invalidates(keys.databases(uuid));
   const reveal = useMutation({
-    mutationFn: (id: number) => call(api.GET("/servers/{uuid}/databases/{id}/password", { params: { path: { uuid, id } } })),
+    mutationFn: (id: number) =>
+      call(api.GET("/servers/{uuid}/databases/{id}/password", { params: { path: { uuid, id } } })),
     onSuccess: (d) => setShown((s) => ({ ...s, [d.id]: d.password })),
   });
   const rotate = useMutation({
-    mutationFn: (id: number) => call(api.POST("/servers/{uuid}/databases/{id}/rotate", { params: { path: { uuid, id } } })),
+    mutationFn: (id: number) =>
+      call(api.POST("/servers/{uuid}/databases/{id}/rotate", { params: { path: { uuid, id } } })),
     onSuccess: (d) => setShown((s) => ({ ...s, [d.id]: d.password })),
   });
   const remove = useMutation({
-    mutationFn: (id: number) => call(api.DELETE("/servers/{uuid}/databases/{id}", { params: { path: { uuid, id } } })),
+    mutationFn: (id: number) =>
+      call(api.DELETE("/servers/{uuid}/databases/{id}", { params: { path: { uuid, id } } })),
     meta,
     onSuccess: () => setToDelete(null),
   });
@@ -51,7 +55,12 @@ function Databases({ uuid, v }: { uuid: string; v: DatabasesView }) {
                   ? t("databasesTab.noDatabaseHostIsSet")
                   : t("databasesTab.used", { used: v.databases.length, count: v.limit })}
               </span>
-              <button type="button" className="btn btn-primary" disabled={!v.available || full} onClick={() => setCreating(true)}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!v.available || full}
+                onClick={() => setCreating(true)}
+              >
                 <Plus className="h-4 w-4" aria-hidden /> {t("databasesTab.newDatabase")}
               </button>
             </>
@@ -61,8 +70,13 @@ function Databases({ uuid, v }: { uuid: string; v: DatabasesView }) {
         }
       >
         {v.databases.length === 0 ? (
-          <Empty icon={<Database className="h-5 w-5" aria-hidden />} title={t("databasesTab.noDatabasesYet")}>
-            {v.limit === 0 ? t("databasesTab.thisServerMayNotHave") : t("databasesTab.createOneWhenAPlugin")}
+          <Empty
+            icon={<Database className="h-5 w-5" aria-hidden />}
+            title={t("databasesTab.noDatabasesYet")}
+          >
+            {v.limit === 0
+              ? t("databasesTab.thisServerMayNotHave")
+              : t("databasesTab.createOneWhenAPlugin")}
           </Empty>
         ) : (
           <ul className="space-y-3">
@@ -77,7 +91,8 @@ function Databases({ uuid, v }: { uuid: string; v: DatabasesView }) {
                         className="btn btn-ghost !min-h-8 !px-2.5 text-xs"
                         disabled={rotate.isPending}
                         onClick={() => {
-                          if (window.confirm(t("databasesTab.confirmRotate", { name: d.name }))) rotate.mutate(d.id);
+                          if (window.confirm(t("databasesTab.confirmRotate", { name: d.name })))
+                            rotate.mutate(d.id);
                         }}
                       >
                         <KeyRound className="h-4 w-4" aria-hidden /> {t("databasesTab.newPassword")}
@@ -117,19 +132,33 @@ function Databases({ uuid, v }: { uuid: string; v: DatabasesView }) {
                               ? t("databasesTab.hideThePasswordOfName", { name: d.name })
                               : t("databasesTab.showThePasswordOfName", { name: d.name })
                           }
-                          onClick={() => (shown[d.id] ? setShown(({ [d.id]: _, ...rest }) => rest) : reveal.mutate(d.id))}
+                          onClick={() =>
+                            shown[d.id]
+                              ? setShown(({ [d.id]: _, ...rest }) => rest)
+                              : reveal.mutate(d.id)
+                          }
                         >
-                          {shown[d.id] ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+                          {shown[d.id] ? (
+                            <EyeOff className="h-4 w-4" aria-hidden />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden />
+                          )}
                         </button>
                       )}
                     </dd>
                   </div>
-                  <Detail label={t("databasesTab.connectionsFrom")} value={d.remote === "%" ? "anywhere" : d.remote} />
+                  <Detail
+                    label={t("databasesTab.connectionsFrom")}
+                    value={d.remote === "%" ? "anywhere" : d.remote}
+                  />
                   <div className="sm:col-span-2">
                     <dt className="sr-only">{t("databasesTab.jdbcAddress")}</dt>
                     <dd className="flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-500">
                       <span className="break-all">{`jdbc:mysql://${d.host}:${d.port}/${d.name}`}</span>
-                      <CopyButton text={`jdbc:mysql://${d.host}:${d.port}/${d.name}`} label={t("databasesTab.copyJdbc")} />
+                      <CopyButton
+                        text={`jdbc:mysql://${d.host}:${d.port}/${d.name}`}
+                        label={t("databasesTab.copyJdbc")}
+                      />
                     </dd>
                   </div>
                 </dl>
@@ -142,7 +171,11 @@ function Databases({ uuid, v }: { uuid: string; v: DatabasesView }) {
         </div>
       </Section>
       {creating && (
-        <CreateDialog uuid={uuid} onClose={() => setCreating(false)} onCreated={(d) => setShown((s) => ({ ...s, [d.id]: d.password }))} />
+        <CreateDialog
+          uuid={uuid}
+          onClose={() => setCreating(false)}
+          onCreated={(d) => setShown((s) => ({ ...s, [d.id]: d.password }))}
+        />
       )}
       <ConfirmDialog
         open={!!toDelete}
@@ -185,7 +218,12 @@ function CreateDialog({
   const valid = /^[A-Za-z0-9_]{1,48}$/.test(name);
   const create = useMutation({
     mutationFn: () =>
-      call(api.POST("/servers/{uuid}/databases", { params: { path: { uuid } }, body: { name, remote: remote.trim() || "%" } })),
+      call(
+        api.POST("/servers/{uuid}/databases", {
+          params: { path: { uuid } },
+          body: { name, remote: remote.trim() || "%" },
+        }),
+      ),
     meta: invalidates(keys.databases(uuid)),
     onSuccess: (d) => {
       onCreated(d);
@@ -205,7 +243,11 @@ function CreateDialog({
     >
       <Field
         label={t("common.name")}
-        hint={name && !valid ? t("databasesTab.lettersDigitsAndOnlyUp") : t("databasesTab.theServerSPrefixIs")}
+        hint={
+          name && !valid
+            ? t("databasesTab.lettersDigitsAndOnlyUp")
+            : t("databasesTab.theServerSPrefixIs")
+        }
       >
         {(id) => (
           <input
@@ -219,9 +261,18 @@ function CreateDialog({
           />
         )}
       </Field>
-      <Field label={t("databasesTab.connectionsFrom")} hint={t("databasesTab.allowsAnyAddressUseThe")}>
+      <Field
+        label={t("databasesTab.connectionsFrom")}
+        hint={t("databasesTab.allowsAnyAddressUseThe")}
+      >
         {(id) => (
-          <input id={id} className="input font-mono" value={remote} onChange={(e) => setRemote(e.target.value)} spellCheck={false} />
+          <input
+            id={id}
+            className="input font-mono"
+            value={remote}
+            onChange={(e) => setRemote(e.target.value)}
+            spellCheck={false}
+          />
         )}
       </Field>
     </FormDialog>

@@ -5,8 +5,12 @@ import { ANONYMOUS, expect, openMenuIfDrawer, settled, shellReady, test } from "
 const accepted: Record<string, string> = {};
 
 async function scan(page: import("@playwright/test").Page, label: string) {
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  const bad = result.violations.filter((v) => (v.impact === "serious" || v.impact === "critical") && !accepted[v.id]);
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const bad = result.violations.filter(
+    (v) => (v.impact === "serious" || v.impact === "critical") && !accepted[v.id],
+  );
   const summary = bad.map(
     (v) =>
       `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes

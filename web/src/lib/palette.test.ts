@@ -2,7 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { isTypingTarget, rankItems, type PaletteItem } from "./palette";
 
-const item = (label: string, keywords = "", group = "Servers"): PaletteItem => ({ id: label, label, keywords, group });
+const item = (label: string, keywords = "", group = "Servers"): PaletteItem => ({
+  id: label,
+  label,
+  keywords,
+  group,
+});
 const labels = (xs: PaletteItem[]) => xs.map((x) => x.label);
 
 describe("rankItems", () => {
@@ -27,7 +32,11 @@ describe("rankItems", () => {
   });
   it("puts a label that starts with the word before one that merely contains it", () => {
     const list = [item("Backups of Rust"), item("Rust Wipe Friday"), item("Trusted")];
-    expect(labels(rankItems(list, "rust"))).toEqual(["Rust Wipe Friday", "Backups of Rust", "Trusted"]);
+    expect(labels(rankItems(list, "rust"))).toEqual([
+      "Rust Wipe Friday",
+      "Backups of Rust",
+      "Trusted",
+    ]);
   });
   it("puts label matches before keyword-only matches", () => {
     const list = [item("Alpha", "files"), item("Files")];
@@ -54,9 +63,11 @@ describe("isTypingTarget", () => {
       '<div class="cm-editor"><div class="cm-content" id="inner"></div></div>',
     ]) {
       document.body.innerHTML = html;
-      const el = (document.getElementById("inner") ?? document.body.firstElementChild) as HTMLElement;
+      const el = (document.getElementById("inner") ??
+        document.body.firstElementChild) as HTMLElement;
       // jsdom does not implement isContentEditable; emulate it.
-      if (el.getAttribute("contenteditable")) Object.defineProperty(el, "isContentEditable", { value: true });
+      if (el.getAttribute("contenteditable"))
+        Object.defineProperty(el, "isContentEditable", { value: true });
       expect(isTypingTarget(el), html).toBe(true);
     }
   });

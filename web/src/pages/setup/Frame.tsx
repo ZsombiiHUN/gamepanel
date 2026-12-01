@@ -28,7 +28,10 @@ export function Frame({
           </div>
           <div className="lg:hidden" aria-hidden>
             <div className="h-1 overflow-hidden rounded-full bg-zinc-800">
-              <div className="h-full rounded-full bg-zinc-100 transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+              <div
+                className="h-full rounded-full bg-zinc-100 transition-all"
+                style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+              />
             </div>
           </div>
           <nav aria-label={t("setupPage.setupSteps")} className="hidden lg:block">
@@ -48,13 +51,21 @@ export function Frame({
                             : "border-line-strong text-zinc-500"
                       }`}
                     >
-                      {state === "done" && i < step ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
+                      {state === "done" && i < step ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      ) : (
+                        i + 1
+                      )}
                     </span>
                     <span className="min-w-0">
-                      <span className={`block text-sm ${state === "current" ? "font-medium text-zinc-100" : "text-zinc-400"}`}>
+                      <span
+                        className={`block text-sm ${state === "current" ? "font-medium text-zinc-100" : "text-zinc-400"}`}
+                      >
                         {t(`setupPage.steps.${s}.nav`)}
                       </span>
-                      <span className="block truncate text-xs text-zinc-500">{t(`setupPage.steps.${s}.caption`)}</span>
+                      <span className="block truncate text-xs text-zinc-500">
+                        {t(`setupPage.steps.${s}.caption`)}
+                      </span>
                     </span>
                   </>
                 );
@@ -69,7 +80,10 @@ export function Frame({
                         {body}
                       </button>
                     ) : (
-                      <div className="flex items-start gap-3 px-2 py-2" aria-current={state === "current" ? "step" : undefined}>
+                      <div
+                        className="flex items-start gap-3 px-2 py-2"
+                        aria-current={state === "current" ? "step" : undefined}
+                      >
                         {body}
                       </div>
                     )}
@@ -78,7 +92,9 @@ export function Frame({
               })}
             </ol>
           </nav>
-          <p className="mt-auto hidden text-xs leading-relaxed text-zinc-500 lg:block">{t("setupPage.railFooter")}</p>
+          <p className="mt-auto hidden text-xs leading-relaxed text-zinc-500 lg:block">
+            {t("setupPage.railFooter")}
+          </p>
         </div>
       </aside>
       <main className="px-5 py-10 sm:px-10 lg:px-16 lg:py-16">

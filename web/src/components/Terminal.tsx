@@ -10,7 +10,13 @@ export interface TerminalHandle {
   text: () => string;
 }
 
-export function ConsoleTerminal({ ref, expanded = false }: { ref: Ref<TerminalHandle>; expanded?: boolean }) {
+export function ConsoleTerminal({
+  ref,
+  expanded = false,
+}: {
+  ref: Ref<TerminalHandle>;
+  expanded?: boolean;
+}) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<XTerm | null>(null);

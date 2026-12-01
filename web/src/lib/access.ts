@@ -158,7 +158,9 @@ export function setArea(value: string[], area: string, on: boolean, known: strin
     if (on) has.add(p);
     else has.delete(p);
   }
-  if (!on) for (const [p, reqs] of Object.entries(REQUIRES)) if (reqs.some((r) => areaOf(r) === area)) has.delete(p);
+  if (!on)
+    for (const [p, reqs] of Object.entries(REQUIRES))
+      if (reqs.some((r) => areaOf(r) === area)) has.delete(p);
   return known.filter((p) => has.has(p));
 }
 
@@ -191,7 +193,14 @@ export const ROLES: Role[] = [
     get desc() {
       return i18n.t("access.roles.moderator.desc");
     },
-    perms: pick(["console.read", "console.send", "power", "activity.read", "backups.read", "backups.create"]),
+    perms: pick([
+      "console.read",
+      "console.send",
+      "power",
+      "activity.read",
+      "backups.read",
+      "backups.create",
+    ]),
   },
   {
     id: "manager",

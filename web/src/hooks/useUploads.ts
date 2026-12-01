@@ -51,7 +51,13 @@ class UploadQueue {
     // Finished rows from an earlier batch make way for the new one.
     this.items = [
       ...this.items.filter((u) => u.status === "uploading" || u.status === "queued"),
-      ...jobs.map((j) => ({ id: j.id, path: j.path, size: j.file.size, sent: 0, status: "queued" as const })),
+      ...jobs.map((j) => ({
+        id: j.id,
+        path: j.path,
+        size: j.file.size,
+        sent: 0,
+        status: "queued" as const,
+      })),
     ];
     this.waiting.push(...jobs);
     for (const fn of this.listeners) fn();
@@ -108,7 +114,10 @@ class UploadQueue {
       };
       xhr.onerror = () => finish({ status: "failed", error: i18n.t("uploads.interrupted") });
       xhr.onabort = () => finish({ status: "cancelled" });
-      xhr.open("PUT", `/api/servers/${this.uuid}/files/upload?path=${encodeURIComponent(job.path)}`);
+      xhr.open(
+        "PUT",
+        `/api/servers/${this.uuid}/files/upload?path=${encodeURIComponent(job.path)}`,
+      );
       xhr.withCredentials = true;
       this.patch(job.id, { status: "uploading" });
       xhr.send(job.file);

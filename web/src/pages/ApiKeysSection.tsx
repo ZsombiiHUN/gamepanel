@@ -22,7 +22,12 @@ export function ApiKeysSection() {
   const mfa = useQuery(meQuery).data?.totp_enabled ?? false;
 
   const create = useMutation({
-    mutationFn: () => call(api.POST("/auth/keys", { body: { name, expires_in_days: Number(days), password, ...(mfa ? { code } : {}) } })),
+    mutationFn: () =>
+      call(
+        api.POST("/auth/keys", {
+          body: { name, expires_in_days: Number(days), password, ...(mfa ? { code } : {}) },
+        }),
+      ),
     meta: invalidates(keys.apiKeys),
     onSuccess: (r) => {
       setSecret(r.token);
@@ -59,7 +64,9 @@ export function ApiKeysSection() {
         {secret && (
           <div role="status" className="space-y-2 rounded-xl border border-warn/30 bg-warn-bg p-4">
             <p className="text-sm text-warn-text">{t("apiKeysSection.copyThisKeyNowIt")}</p>
-            <code className="block break-all rounded-lg bg-well p-3 font-mono text-[13px] text-good-text select-all">{secret}</code>
+            <code className="block break-all rounded-lg bg-well p-3 font-mono text-[13px] text-good-text select-all">
+              {secret}
+            </code>
             <CopyButton text={secret} label={t("apiKeysSection.copyKey")} />
           </div>
         )}
@@ -109,13 +116,30 @@ export function ApiKeysSection() {
         )}
         <ErrorBox error={list.error ?? del.error} />
 
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
+        <form
+          onSubmit={submit}
+          className="flex flex-wrap items-end gap-3 border-t border-line pt-4"
+        >
           <Field label={t("common.name")}>
-            {(id) => <input id={id} className="input" required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />}
+            {(id) => (
+              <input
+                id={id}
+                className="input"
+                required
+                maxLength={64}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            )}
           </Field>
           <Field label={t("common.expires")}>
             {(id) => (
-              <select id={id} className="input" value={days} onChange={(e) => setDays(e.target.value)}>
+              <select
+                id={id}
+                className="input"
+                value={days}
+                onChange={(e) => setDays(e.target.value)}
+              >
                 <option value="0">{t("common.never")}</option>
                 <option value="30">{t("apiKeysSection.30Days")}</option>
                 <option value="90">{t("apiKeysSection.90Days")}</option>
@@ -123,10 +147,15 @@ export function ApiKeysSection() {
               </select>
             )}
           </Field>
-          <PasswordField label={t("apiKeysSection.yourPassword")} value={password} onChange={setPassword} />
+          <PasswordField
+            label={t("apiKeysSection.yourPassword")}
+            value={password}
+            onChange={setPassword}
+          />
           {mfa && <MfaCodeField value={code} onChange={setCode} />}
           <button type="submit" className="btn btn-primary" disabled={create.isPending}>
-            {create.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("apiKeysSection.createKey")}
+            {create.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+            {t("apiKeysSection.createKey")}
           </button>
         </form>
         <ErrorBox error={create.error} />

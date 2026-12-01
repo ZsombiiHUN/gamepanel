@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Star, Trash2 } from "lucide-react";
 import { api, call, type components } from "../api/client";
 import { invalidates, keys, networkQuery } from "../api/queries";
-import { ErrorBox, FormDialog, Field, Pill, Section, Spinner } from "../components/ui";
+import { ErrorBox, Field, Pill, Section, Spinner } from "../components/ui";
+import { FormDialog } from "../components/dialogs";
 import { useTranslation } from "react-i18next";
 
 type NetworkView = components["schemas"]["NetworkView"];
@@ -33,7 +34,8 @@ function Ports({ uuid, n }: { uuid: string; n: NetworkView }) {
     meta: invalidates(keys.server(uuid), keys.servers),
   });
   const remove = useMutation({
-    mutationFn: (port: number) => call(api.DELETE("/servers/{uuid}/network/{port}", { params: { path: { uuid, port } } })),
+    mutationFn: (port: number) =>
+      call(api.DELETE("/servers/{uuid}/network/{port}", { params: { path: { uuid, port } } })),
     onSuccess: done,
   });
   const [adding, setAdding] = useState(false);
@@ -44,7 +46,10 @@ function Ports({ uuid, n }: { uuid: string; n: NetworkView }) {
   return (
     <div className="space-y-5">
       {n.pending && (
-        <p role="status" className="rounded-xl border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn-text">
+        <p
+          role="status"
+          className="rounded-xl border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn-text"
+        >
           {t("networkTab.savedTheServerPicksUp")}
         </p>
       )}
@@ -56,7 +61,10 @@ function Ports({ uuid, n }: { uuid: string; n: NetworkView }) {
             <>
               <span>
                 {n.can_pick
-                  ? t("networkTab.asAnAdministratorYouCan", { range_from: n.range_from, range_to: n.range_to })
+                  ? t("networkTab.asAnAdministratorYouCan", {
+                      range_from: n.range_from,
+                      range_to: n.range_to,
+                    })
                   : t("networkTab.used", { used: extra, count: n.limit })}
                 {full && n.limit === 0 ? ` ${t("networkTab.askAnAdministratorIfYou")}` : ""}
               </span>
@@ -84,7 +92,8 @@ function Ports({ uuid, n }: { uuid: string; n: NetworkView }) {
               onNotes={(notes) => update.mutate({ port: p.port, notes })}
               onPrimary={() => update.mutate({ port: p.port, primary: true })}
               onRemove={() => {
-                if (window.confirm(t("networkTab.confirmRemove", { port: p.port }))) remove.mutate(p.port);
+                if (window.confirm(t("networkTab.confirmRemove", { port: p.port })))
+                  remove.mutate(p.port);
               }}
             />
           ))}
@@ -133,7 +142,11 @@ function PortRow({
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
       <span className="w-20 shrink-0 font-mono text-[15px] text-zinc-100">{p.port}</span>
       <span className="w-20 shrink-0">
-        {p.primary ? <Pill tone="good">{t("networkTab.primary")}</Pill> : <Pill>{t("networkTab.extra")}</Pill>}
+        {p.primary ? (
+          <Pill tone="good">{t("networkTab.primary")}</Pill>
+        ) : (
+          <Pill>{t("networkTab.extra")}</Pill>
+        )}
       </span>
       {canManage ? (
         <form
@@ -165,7 +178,12 @@ function PortRow({
       )}
       {canManage && !p.primary && (
         <span className="flex gap-1">
-          <button type="button" className="btn btn-ghost !min-h-9 !px-3" disabled={pending} onClick={onPrimary}>
+          <button
+            type="button"
+            className="btn btn-ghost !min-h-9 !px-3"
+            disabled={pending}
+            onClick={onPrimary}
+          >
             <Star className="h-4 w-4" aria-hidden /> {t("networkTab.makePrimary")}
           </button>
           <button
@@ -216,7 +234,10 @@ function AddPortDialog({
         label={t("common.port")}
         hint={
           bad
-            ? t("networkTab.chooseAPortFromRange", { range_from: n.range_from, range_to: n.range_to })
+            ? t("networkTab.chooseAPortFromRange", {
+                range_from: n.range_from,
+                range_to: n.range_to,
+              })
             : t("networkTab.leaveEmptyForTheNext")
         }
       >
@@ -228,7 +249,10 @@ function AddPortDialog({
             value={port}
             onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))}
             autoFocus
-            placeholder={t("networkTab.rangeFromRangeTo", { range_from: n.range_from, range_to: n.range_to })}
+            placeholder={t("networkTab.rangeFromRangeTo", {
+              range_from: n.range_from,
+              range_to: n.range_to,
+            })}
           />
         )}
       </Field>

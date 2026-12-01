@@ -3,10 +3,25 @@ import { expect, isDrawer, openMenuIfDrawer, settled, test } from "./support";
 // These run at 1440x900, 1366x768 and 390x844. Layout bugs only show up in a real browser.
 
 const pages = ["/", "/servers/new", "/nodes", "/eggs", "/audit", "/account"];
-const tabs = ["console", "files", "mods", "backups", "schedules", "startup", "network", "databases", "activity", "users", "settings"];
+const tabs = [
+  "console",
+  "files",
+  "mods",
+  "backups",
+  "schedules",
+  "startup",
+  "network",
+  "databases",
+  "activity",
+  "users",
+  "settings",
+];
 
 test.describe("sidebar", () => {
-  test("keeps the admin links and account in view however many servers there are", async ({ page, panel }) => {
+  test("keeps the admin links and account in view however many servers there are", async ({
+    page,
+    panel,
+  }) => {
     expect(panel.ready.servers.length).toBeGreaterThanOrEqual(26);
     await page.goto("/");
     await openMenuIfDrawer(page);
@@ -23,18 +38,26 @@ test.describe("sidebar", () => {
     await page.goto("/");
     await openMenuIfDrawer(page);
     const list = page.getByRole("navigation", { name: "Servers" });
-    const m = await list.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight, overflow: getComputedStyle(el).overflowY }));
+    const m = await list.evaluate((el) => ({
+      scroll: el.scrollHeight,
+      client: el.clientHeight,
+      overflow: getComputedStyle(el).overflowY,
+    }));
     expect(m.overflow).toBe("auto");
     expect(m.scroll).toBeGreaterThan(m.client); // 26 servers do not fit
     // The sidebar as a whole does not scroll.
-    const aside = await page.getByRole("complementary", { name: "Navigation" }).evaluate((el) => el.scrollHeight - el.clientHeight);
+    const aside = await page
+      .getByRole("complementary", { name: "Navigation" })
+      .evaluate((el) => el.scrollHeight - el.clientHeight);
     expect(aside).toBe(0);
   });
 
   test("can reach the last server in the list by scrolling it", async ({ page }) => {
     await page.goto("/");
     await openMenuIfDrawer(page);
-    const last = page.getByRole("navigation", { name: "Servers" }).getByRole("link", { name: "Valheim Hardcore" });
+    const last = page
+      .getByRole("navigation", { name: "Servers" })
+      .getByRole("link", { name: "Valheim Hardcore" });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
   });
@@ -45,7 +68,9 @@ test.describe("page width", () => {
     test(`${path} does not scroll sideways`, async ({ page }) => {
       await page.goto(path);
       await settled(page);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
       expect(over, "horizontal overflow in px").toBeLessThanOrEqual(0);
     });
   }
@@ -53,14 +78,19 @@ test.describe("page width", () => {
     test(`server tab "${tab}" does not scroll sideways`, async ({ page, panel }) => {
       await page.goto(`/servers/${panel.seeded("Survival SMP").uuid}?tab=${tab}`);
       await settled(page);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
       expect(over, "horizontal overflow in px").toBeLessThanOrEqual(0);
     });
   }
 });
 
 test.describe("console", () => {
-  test("the command box is on screen without scrolling, and stays there", async ({ page, panel }) => {
+  test("the command box is on screen without scrolling, and stays there", async ({
+    page,
+    panel,
+  }) => {
     const s = await panel.createServer();
     await panel.power(s.uuid, "start");
     await panel.waitFor(s.uuid, "running");
@@ -69,7 +99,10 @@ test.describe("console", () => {
     await expect(input).toBeVisible();
     const vh = page.viewportSize()!.height;
     const at = async () => (await input.boundingBox())!;
-    expect((await at()).y + (await at()).height, "command box starts below the fold").toBeLessThanOrEqual(vh);
+    expect(
+      (await at()).y + (await at()).height,
+      "command box starts below the fold",
+    ).toBeLessThanOrEqual(vh);
     // Still reachable at the other end of the page.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     expect((await at()).y + (await at()).height).toBeLessThanOrEqual(vh);
@@ -86,7 +119,10 @@ test.describe("console", () => {
     expect(consoleTop).toBeLessThan(chartsTop);
   });
 
-  test("on a wide screen the charts sit in a column beside the console", async ({ page, panel }) => {
+  test("on a wide screen the charts sit in a column beside the console", async ({
+    page,
+    panel,
+  }) => {
     test.skip(isDrawer(page), "wide screens only");
     await page.goto(`/servers/${panel.seeded("Survival SMP").uuid}?tab=console`);
     const term = (await page.getByRole("region", { name: "Console" }).boundingBox())!;
@@ -97,7 +133,10 @@ test.describe("console", () => {
 });
 
 test.describe("keyboard access to scrolling areas", () => {
-  test("a table that scrolls sideways can be focused, so keyboard users can scroll it", async ({ page, panel }) => {
+  test("a table that scrolls sideways can be focused, so keyboard users can scroll it", async ({
+    page,
+    panel,
+  }) => {
     await page.goto(`/servers/${panel.seeded("Survival SMP").uuid}?tab=files`);
     const region = page.getByRole("region", { name: "Files" });
     await expect(region).toHaveAttribute("tabindex", "0");

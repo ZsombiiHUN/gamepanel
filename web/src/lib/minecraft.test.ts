@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkField,
   detectProblem,
   javaOf,
   listCommand,
@@ -8,13 +7,11 @@ import {
   minecraftKind,
   motdLines,
   parseList,
-  parseProperties,
   pickJavaImage,
-  PROPERTY_GROUPS,
-  setProperties,
   startsRun,
   worldFolders,
 } from "./minecraft";
+import { checkField, parseProperties, PROPERTY_GROUPS, setProperties } from "./serverProperties";
 
 describe("minecraftKind", () => {
   it("reads the egg's features", () => {
@@ -28,13 +25,25 @@ describe("minecraftKind", () => {
 
 describe("detectProblem", () => {
   it("finds an unaccepted EULA", () => {
-    expect(detectProblem("[gamepanel] accept the Minecraft EULA (https://aka.ms/MinecraftEULA) first: set ...")).toEqual({ kind: "eula" });
-    expect(detectProblem("\x1b[33m[10:00:00 WARN]: You need to agree to the EULA in order to run the server.\x1b[0m")).toEqual({
+    expect(
+      detectProblem(
+        "[gamepanel] accept the Minecraft EULA (https://aka.ms/MinecraftEULA) first: set ...",
+      ),
+    ).toEqual({ kind: "eula" });
+    expect(
+      detectProblem(
+        "\x1b[33m[10:00:00 WARN]: You need to agree to the EULA in order to run the server.\x1b[0m",
+      ),
+    ).toEqual({
       kind: "eula",
     });
   });
   it("finds a Java that is too old", () => {
-    expect(detectProblem("[gamepanel] this server needs Java 21 or newer but the image has Java 17. Pick ...")).toEqual({
+    expect(
+      detectProblem(
+        "[gamepanel] this server needs Java 21 or newer but the image has Java 17. Pick ...",
+      ),
+    ).toEqual({
       kind: "java",
       need: 21,
       have: 17,
@@ -44,7 +53,9 @@ describe("detectProblem", () => {
         "Error: LinkageError occurred while loading main class io.papermc.paperclip.Main\tjava.lang.UnsupportedClassVersionError: io/papermc/paperclip/Main has been compiled by a more recent version of the Java Runtime (class file version 65.0), this version of the Java Runtime only recognizes class file versions up to 61.0",
       ),
     ).toEqual({ kind: "java", need: 21, have: 17 });
-    expect(detectProblem("java.lang.UnsupportedClassVersionError: Main (class file version 69.0)")).toEqual({ kind: "java", need: 25 });
+    expect(
+      detectProblem("java.lang.UnsupportedClassVersionError: Main (class file version 69.0)"),
+    ).toEqual({ kind: "java", need: 25 });
   });
   it("knows the lines of a newer run", () => {
     expect(startsRun("[gamepanel] Java 25 | limit 2048 MB | heap 1444 MB | GC g1")).toBe(true);
@@ -66,7 +77,12 @@ describe("java images", () => {
     { label: "Java 8", image: "ghcr.io/zsombiihun/gamepanel-java:8" },
   ];
   it("reads the version from a label or a tag", () => {
-    expect(javaOf({ label: "ghcr.io/pterodactyl/yolks:java_21", image: "ghcr.io/pterodactyl/yolks:java_21" })).toBe(21);
+    expect(
+      javaOf({
+        label: "ghcr.io/pterodactyl/yolks:java_21",
+        image: "ghcr.io/pterodactyl/yolks:java_21",
+      }),
+    ).toBe(21);
     expect(javaOf({ label: "Custom", image: "eclipse-temurin:17-jre" })).toBe(17);
     expect(javaOf({ label: "Custom", image: "debian:bookworm" })).toBeNull();
   });
@@ -126,14 +142,20 @@ describe("checkField", () => {
     const motd = PROPERTY_GROUPS.flatMap((g) => g.fields).find((f) => f.key === "motd");
     expect(motd && checkField(motd, "one\ntwo")).toBeNull();
     expect(motd && checkField(motd, "one\ntwo\nthree")).toBe("At most 2 lines.");
-    expect(checkField({ key: "level-name", label: "", type: "text", def: "" }, "a\nb")).toBe("Keep it on one line.");
+    expect(checkField({ key: "level-name", label: "", type: "text", def: "" }, "a\nb")).toBe(
+      "Keep it on one line.",
+    );
   });
 });
 
 describe("motdLines", () => {
   it("splits colour and style codes", () => {
     const [l1, l2] = motdLines("§aGreen §lbold§r plain\n§cred &cnot");
-    expect(l1).toEqual([{ text: "Green ", color: "#55FF55" }, { text: "bold", color: "#55FF55", bold: true }, { text: " plain" }]);
+    expect(l1).toEqual([
+      { text: "Green ", color: "#55FF55" },
+      { text: "bold", color: "#55FF55", bold: true },
+      { text: " plain" },
+    ]);
     expect(l2).toEqual([{ text: "red &cnot", color: "#FF5555" }]);
   });
   it("leaves unknown codes as text", () => {

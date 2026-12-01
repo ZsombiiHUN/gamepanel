@@ -5,9 +5,14 @@ import type en from "./locales/en/translation.json";
 // English is the source and the fallback for every missing string. Other
 // languages come from Crowdin as locales/<lang>/translation.json and are picked
 // up here without any code change.
-const files = import.meta.glob<{ default: typeof en }>("./locales/*/translation.json", { eager: true });
+const files = import.meta.glob<{ default: typeof en }>("./locales/*/translation.json", {
+  eager: true,
+});
 export const resources = Object.fromEntries(
-  Object.entries(files).map(([path, mod]) => [path.split("/")[2] ?? "en", { translation: mod.default }]),
+  Object.entries(files).map(([path, mod]) => [
+    path.split("/")[2] ?? "en",
+    { translation: mod.default },
+  ]),
 );
 
 export const languages = Object.keys(resources);

@@ -37,14 +37,18 @@ export class ApiError extends Error {
 }
 
 const detailOf = (body: unknown) =>
-  body && typeof body === "object" && typeof (body as { detail?: unknown }).detail === "string" ? (body as { detail: string }).detail : "";
+  body && typeof body === "object" && typeof (body as { detail?: unknown }).detail === "string"
+    ? (body as { detail: string }).detail
+    : "";
 
 /**
  * Unwrap an openapi-fetch result, throwing ApiError with a message meant for
  * people on failure. A request that never got an answer (offline, panel down)
  * is an ApiError with status 0.
  */
-export async function call<T>(p: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+export async function call<T>(
+  p: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<T> {
   let r: { data?: T; error?: unknown; response: Response };
   try {
     r = await p;
@@ -54,7 +58,11 @@ export async function call<T>(p: Promise<{ data?: T; error?: unknown; response: 
     throw new ApiError(statusMessage(0), 0);
   }
   if (r.error !== undefined || !r.response.ok) {
-    throw new ApiError(formatProblem(r.error, r.response.status), r.response.status, detailOf(r.error));
+    throw new ApiError(
+      formatProblem(r.error, r.response.status),
+      r.response.status,
+      detailOf(r.error),
+    );
   }
   return r.data as T;
 }
