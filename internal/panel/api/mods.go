@@ -112,7 +112,7 @@ func (a *App) modVersions(ctx context.Context, in *modVersionsIn) (*modVersionsO
 
 // installMod serves POST /servers/{uuid}/mods.
 func (a *App) installMod(ctx context.Context, in *modInstallIn) (*transferOut, error) {
-	u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
+	user, srv, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -131,10 +131,10 @@ func (a *App) installMod(ctx context.Context, in *modInstallIn) (*transferOut, e
 		folder = modrinth.Folders[in.Body.Type]
 	}
 	name := strings.ReplaceAll(strings.ReplaceAll(f.Filename, "/", "_"), "\\", "_")
-	c, cancel := context.WithTimeout(ctx, pullRequestTimeout)
+	opCtx, cancel := context.WithTimeout(ctx, pullRequestTimeout)
 	defer cancel()
-	raw, err := a.Hub.Request(c, s.NodeID, proto.ReqFilesPull, proto.Transfer{
-		UUID: s.UUID, URL: f.URL, Path: strings.TrimRight(folder, "/") + "/" + name, SHA512: f.Hashes.SHA512,
+	raw, err := a.Hub.Request(opCtx, srv.NodeID, proto.ReqFilesPull, proto.Transfer{
+		UUID: srv.UUID, URL: f.URL, Path: strings.TrimRight(folder, "/") + "/" + name, SHA512: f.Hashes.SHA512,
 	})
 	if err != nil {
 		return nil, nodeErr(err)
@@ -143,6 +143,6 @@ func (a *App) installMod(ctx context.Context, in *modInstallIn) (*transferOut, e
 	if err := decodeReply(raw, &out.Body); err != nil {
 		return nil, err
 	}
-	a.audit(ctx, u, "mod.install", s.UUID, v.ProjectID+" "+v.Number+" -> "+out.Body.Path)
+	a.audit(ctx, user, "mod.install", srv.UUID, v.ProjectID+" "+v.Number+" -> "+out.Body.Path)
 	return out, nil
 }

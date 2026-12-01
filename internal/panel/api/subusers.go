@@ -87,11 +87,11 @@ func (a *App) listPermissions(ctx context.Context, _ *struct{}) (*permListOut, e
 
 // listSubusers serves GET /servers/{uuid}/users.
 func (a *App) listSubusers(ctx context.Context, in *uuidIn) (*subuserListOut, error) {
-	_, s, err := a.authorizeOwner(ctx, in.UUID)
+	_, srv, err := a.authorizeOwner(ctx, in.UUID)
 	if err != nil {
 		return nil, err
 	}
-	l, err := a.Store.ListSubusers(ctx, s.UUID)
+	l, err := a.Store.ListSubusers(ctx, srv.UUID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
@@ -100,43 +100,43 @@ func (a *App) listSubusers(ctx context.Context, in *uuidIn) (*subuserListOut, er
 
 // addSubuser serves POST /servers/{uuid}/users.
 func (a *App) addSubuser(ctx context.Context, in *subuserAddIn) (*subuserOut, error) {
-	u, s, err := a.authorizeOwner(ctx, in.UUID)
+	user, srv, err := a.authorizeOwner(ctx, in.UUID)
 	if err != nil {
 		return nil, err
 	}
-	v, err := a.Store.AddSubuser(ctx, s.UUID, in.Body.Email, in.Body.Permissions)
+	v, err := a.Store.AddSubuser(ctx, srv.UUID, in.Body.Email, in.Body.Permissions)
 	if err != nil {
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	a.audit(ctx, u, "subuser.add", s.UUID, v.Email+": "+strings.Join(v.Permissions, ","))
+	a.audit(ctx, user, "subuser.add", srv.UUID, v.Email+": "+strings.Join(v.Permissions, ","))
 	return &subuserOut{Body: v}, nil
 }
 
 // setSubuserPermissions serves PUT /servers/{uuid}/users/{user_id}.
 func (a *App) setSubuserPermissions(ctx context.Context, in *subuserSetIn) (*struct{}, error) {
-	u, s, err := a.authorizeOwner(ctx, in.UUID)
+	user, srv, err := a.authorizeOwner(ctx, in.UUID)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.Store.SetSubuserPermissions(ctx, s.UUID, in.UserID, in.Body.Permissions); err != nil {
+	if err := a.Store.SetSubuserPermissions(ctx, srv.UUID, in.UserID, in.Body.Permissions); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, huma.Error404NotFound("that user has no access to this server")
 		}
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	a.audit(ctx, u, "subuser.update", s.UUID, strconv.FormatInt(in.UserID, 10)+": "+strings.Join(in.Body.Permissions, ","))
+	a.audit(ctx, user, "subuser.update", srv.UUID, strconv.FormatInt(in.UserID, 10)+": "+strings.Join(in.Body.Permissions, ","))
 	return nil, nil
 }
 
 // removeSubuser serves DELETE /servers/{uuid}/users/{user_id}.
 func (a *App) removeSubuser(ctx context.Context, in *subuserIn) (*struct{}, error) {
-	u, s, err := a.authorizeOwner(ctx, in.UUID)
+	user, srv, err := a.authorizeOwner(ctx, in.UUID)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.Store.RemoveSubuser(ctx, s.UUID, in.UserID); err != nil {
+	if err := a.Store.RemoveSubuser(ctx, srv.UUID, in.UserID); err != nil {
 		return nil, huma.Error404NotFound("that user has no access to this server")
 	}
-	a.audit(ctx, u, "subuser.remove", s.UUID, strconv.FormatInt(in.UserID, 10))
+	a.audit(ctx, user, "subuser.remove", srv.UUID, strconv.FormatInt(in.UserID, 10))
 	return nil, nil
 }

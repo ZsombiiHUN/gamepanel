@@ -89,24 +89,24 @@ func (a *App) registerAccounts(api huma.API) {
 
 // handleCreateAccount serves POST /users.
 func (a *App) handleCreateAccount(ctx context.Context, in *accountCreateIn) (*accountCreateOut, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	b := in.Body
-	b.ExternalID = strings.TrimSpace(b.ExternalID)
-	if b.ExternalID != "" {
-		if l, err := a.Store.ListAccounts(ctx, store.AccountFilter{ExternalID: b.ExternalID}); err == nil && len(l) == 1 {
-			if !strings.EqualFold(l[0].Email, strings.TrimSpace(b.Email)) {
+	body := in.Body
+	body.ExternalID = strings.TrimSpace(body.ExternalID)
+	if body.ExternalID != "" {
+		if l, err := a.Store.ListAccounts(ctx, store.AccountFilter{ExternalID: body.ExternalID}); err == nil && len(l) == 1 {
+			if !strings.EqualFold(l[0].Email, strings.TrimSpace(body.Email)) {
 				return nil, huma.Error409Conflict(fmt.Sprintf("that external_id belongs to account %d, which has another email", l[0].ID))
 			}
 			return &accountCreateOut{Status: http.StatusOK, Body: accountCreated{Account: l[0]}}, nil
 		}
 	}
-	out, err := a.createAccount(ctx, u, store.NewAccount{Email: b.Email, Password: b.Password, Admin: b.Admin, ExternalID: b.ExternalID}, b.SendEmail == nil || *b.SendEmail)
+	out, err := a.createAccount(ctx, user, store.NewAccount{Email: body.Email, Password: body.Password, Admin: body.Admin, ExternalID: body.ExternalID}, body.SendEmail == nil || *body.SendEmail)
 	switch {
 	case errors.Is(err, store.ErrEmailTaken):
-		if l, lerr := a.Store.ListAccounts(ctx, store.AccountFilter{Email: b.Email}); lerr == nil && len(l) == 1 {
+		if l, lerr := a.Store.ListAccounts(ctx, store.AccountFilter{Email: body.Email}); lerr == nil && len(l) == 1 {
 			return nil, huma.Error409Conflict(fmt.Sprintf("account %d already has that email", l[0].ID))
 		}
 		return nil, userErr(http.StatusConflict, err)
@@ -164,7 +164,7 @@ func (a *App) registerAccountChanges(api huma.API) {
 
 // handleUpdateAccount serves PATCH /users/{id}.
 func (a *App) handleUpdateAccount(ctx context.Context, in *accountUpdateIn) (*accountOut, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +172,8 @@ func (a *App) handleUpdateAccount(ctx context.Context, in *accountUpdateIn) (*ac
 	if err != nil {
 		return nil, huma.Error404NotFound("account not found")
 	}
-	b := in.Body
-	acct, err = a.updateAccount(ctx, u, acct, store.AccountChange{Email: b.Email, ExternalID: b.ExternalID, Password: b.Password})
+	body := in.Body
+	acct, err = a.updateAccount(ctx, user, acct, store.AccountChange{Email: body.Email, ExternalID: body.ExternalID, Password: body.Password})
 	switch {
 	case errors.Is(err, store.ErrEmailTaken), errors.Is(err, store.ErrExternalIDTaken):
 		return nil, userErr(http.StatusConflict, err)
@@ -185,18 +185,18 @@ func (a *App) handleUpdateAccount(ctx context.Context, in *accountUpdateIn) (*ac
 
 // handleDeleteAccount serves DELETE /users/{id}.
 func (a *App) handleDeleteAccount(ctx context.Context, in *idIn) (*struct{}, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return nil, a.deleteAccount(ctx, u, in.ID)
+	return nil, a.deleteAccount(ctx, user, in.ID)
 }
 
 // createAccount makes an account for someone else. Without a password it
 // makes a link to choose one, emailed when sendEmail is set and the panel
 // can send email. Taken emails and external ids come back as the store's
 // errors; other refusals (a weak password) as 422.
-func (a *App) createAccount(ctx context.Context, u store.User, n store.NewAccount, sendEmail bool) (accountCreated, error) {
+func (a *App) createAccount(ctx context.Context, user store.User, n store.NewAccount, sendEmail bool) (accountCreated, error) {
 	acct, err := a.Store.CreateAccount(ctx, n)
 	switch {
 	case errors.Is(err, store.ErrEmailTaken), errors.Is(err, store.ErrExternalIDTaken):
@@ -218,7 +218,7 @@ func (a *App) createAccount(ctx context.Context, u store.User, n store.NewAccoun
 			out.Emailed = true
 		}
 	}
-	a.audit(ctx, u, "account.create", acct.Email, map[bool]string{true: "admin", false: ""}[acct.IsAdmin])
+	a.audit(ctx, user, "account.create", acct.Email, map[bool]string{true: "admin", false: ""}[acct.IsAdmin])
 	a.emit(ctx, EvUserCreated, userEventData{ID: acct.ID, Email: acct.Email, ExternalID: acct.ExternalID})
 	return out, nil
 }
@@ -227,15 +227,15 @@ func (a *App) createAccount(ctx context.Context, u store.User, n store.NewAccoun
 // admin account's email and password cannot be changed this way: a stolen
 // shop key must not be a way into the other admins' accounts. Taken emails
 // and external ids come back as the store's errors.
-func (a *App) updateAccount(ctx context.Context, u store.User, acct store.Account, c store.AccountChange) (store.Account, error) {
-	if acct.IsAdmin && (c.Email != nil || c.Password != nil) {
+func (a *App) updateAccount(ctx context.Context, user store.User, acct store.Account, change store.AccountChange) (store.Account, error) {
+	if acct.IsAdmin && (change.Email != nil || change.Password != nil) {
 		return acct, huma.Error403Forbidden("change an admin account's email or password from its own account settings")
 	}
-	if c.ExternalID != nil {
-		t := strings.TrimSpace(*c.ExternalID)
-		c.ExternalID = &t
+	if change.ExternalID != nil {
+		t := strings.TrimSpace(*change.ExternalID)
+		change.ExternalID = &t
 	}
-	next, err := a.Store.UpdateAccount(ctx, acct.ID, c)
+	next, err := a.Store.UpdateAccount(ctx, acct.ID, change)
 	switch {
 	case errors.Is(err, store.ErrEmailTaken), errors.Is(err, store.ErrExternalIDTaken):
 		return acct, err
@@ -243,23 +243,23 @@ func (a *App) updateAccount(ctx context.Context, u store.User, acct store.Accoun
 		return acct, userErr(http.StatusUnprocessableEntity, err)
 	}
 	var what []string
-	if c.Email != nil {
+	if change.Email != nil {
 		what = append(what, "email")
 	}
-	if c.ExternalID != nil {
+	if change.ExternalID != nil {
 		what = append(what, "external id")
 	}
-	if c.Password != nil {
+	if change.Password != nil {
 		what = append(what, "password (signed out everywhere)")
 	}
-	a.audit(ctx, u, "account.update", next.Email, strings.Join(what, ", "))
+	a.audit(ctx, user, "account.update", next.Email, strings.Join(what, ", "))
 	return next, nil
 }
 
 // deleteAccount deletes an account that owns no servers, other than the
 // caller's own.
-func (a *App) deleteAccount(ctx context.Context, u store.User, id int64) error {
-	if id == u.ID {
+func (a *App) deleteAccount(ctx context.Context, user store.User, id int64) error {
+	if id == user.ID {
 		return huma.Error409Conflict("you cannot delete your own account")
 	}
 	acct, err := a.Store.GetAccount(ctx, id)
@@ -275,7 +275,7 @@ func (a *App) deleteAccount(ctx context.Context, u store.User, id int64) error {
 		return huma.Error500InternalServerError("db error", err)
 	}
 	a.fails.reset(acct.Email)
-	a.audit(ctx, u, "account.delete", acct.Email, strconv.FormatInt(acct.ID, 10))
+	a.audit(ctx, user, "account.delete", acct.Email, strconv.FormatInt(acct.ID, 10))
 	a.emit(ctx, EvUserDeleted, userEventData{ID: acct.ID, Email: acct.Email, ExternalID: acct.ExternalID})
 	return nil
 }

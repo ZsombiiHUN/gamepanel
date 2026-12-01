@@ -18,45 +18,45 @@ import (
 // could be tens of thousands of ports.
 const maxListedAllocations = 1000
 
-func (a *App) appNode(n store.Node) map[string]any {
+func (a *App) appNode(node store.Node) map[string]any {
 	var loc any
-	if n.LocationID != 0 {
-		loc = n.LocationID
+	if node.LocationID != 0 {
+		loc = node.LocationID
 	}
 	return map[string]any{
-		"id": n.ID, "uuid": nil, "public": true, "name": n.Name, "description": "",
-		"location_id": loc, "fqdn": a.nodeAddress(n), "scheme": "https", "behind_proxy": false, "maintenance_mode": false,
-		"memory": n.MemoryMB, "memory_overallocate": n.OverallocatePct, "disk": n.DiskMB, "disk_overallocate": n.OverallocatePct,
-		"upload_size": 100, "daemon_listen": nil, "daemon_sftp": n.SFTPPort, "daemon_base": nil,
-		"allocated_resources": map[string]any{"memory": n.AllocatedMemory, "disk": n.AllocatedDisk},
+		"id": node.ID, "uuid": nil, "public": true, "name": node.Name, "description": "",
+		"location_id": loc, "fqdn": a.nodeAddress(node), "scheme": "https", "behind_proxy": false, "maintenance_mode": false,
+		"memory": node.MemoryMB, "memory_overallocate": node.OverallocatePct, "disk": node.DiskMB, "disk_overallocate": node.OverallocatePct,
+		"upload_size": 100, "daemon_listen": nil, "daemon_sftp": node.SFTPPort, "daemon_base": nil,
+		"allocated_resources": map[string]any{"memory": node.AllocatedMemory, "disk": node.AllocatedDisk},
 		"created_at":          nil, "updated_at": nil,
 	}
 }
 
 // nodeAllocations lists a node's ports, those in use marked assigned, from
 // the from-th, at most limit.
-func (a *App) nodeAllocations(r *http.Request, n store.Node, from, limit int) ([]any, int, error) {
-	used, err := a.Store.UsedPorts(r.Context(), n.ID)
+func (a *App) nodeAllocations(r *http.Request, node store.Node, from, limit int) ([]any, int, error) {
+	used, err := a.Store.UsedPorts(r.Context(), node.ID)
 	if err != nil {
 		return nil, 0, err
 	}
 	// Ports a server was given outside the node's range are still listed.
 	var ports []int
 	for p := range used {
-		if p < n.PortStart || p > n.PortEnd {
+		if p < node.PortStart || p > node.PortEnd {
 			ports = append(ports, p)
 		}
 	}
 	slices.Sort(ports)
-	total := max(n.PortEnd-n.PortStart+1, 0) + len(ports)
+	total := max(node.PortEnd-node.PortStart+1, 0) + len(ports)
 	var out []any
 	for i := from; i < total && len(out) < limit; i++ {
-		p := n.PortStart + i
-		if i >= n.PortEnd-n.PortStart+1 {
-			p = ports[i-(n.PortEnd-n.PortStart+1)]
+		p := node.PortStart + i
+		if i >= node.PortEnd-node.PortStart+1 {
+			p = ports[i-(node.PortEnd-node.PortStart+1)]
 		}
 		_, assigned := used[p]
-		out = append(out, a.appAllocation(n, p, "", assigned))
+		out = append(out, a.appAllocation(node, p, "", assigned))
 	}
 	return out, total, nil
 }
@@ -64,11 +64,11 @@ func (a *App) nodeAllocations(r *http.Request, n store.Node, from, limit int) ([
 // hasRoom reports whether a node can take a server of that size, by the
 // rules a create follows: on a node that tracks disk, a server needs a disk
 // limit.
-func hasRoom(n store.Node, memory, disk int64) bool {
-	if n.MemoryMB > 0 && n.AllocatedMemory+memory > n.MemoryMB*(100+n.OverallocatePct)/100 {
+func hasRoom(node store.Node, memory, disk int64) bool {
+	if node.MemoryMB > 0 && node.AllocatedMemory+memory > node.MemoryMB*(100+node.OverallocatePct)/100 {
 		return false
 	}
-	return n.DiskMB == 0 || (disk > 0 && n.AllocatedDisk+disk <= n.DiskMB*(100+n.OverallocatePct)/100)
+	return node.DiskMB == 0 || (disk > 0 && node.AllocatedDisk+disk <= node.DiskMB*(100+node.OverallocatePct)/100)
 }
 
 func (a *App) registerAppNodes(mux *http.ServeMux) {
@@ -93,8 +93,8 @@ func (a *App) appListNodes(w http.ResponseWriter, r *http.Request, _ store.User)
 	}
 	p := pageOf(r)
 	items := []any{}
-	for _, n := range pageSlice(nodes, p) {
-		items = append(items, a.appNode(n))
+	for _, node := range pageSlice(nodes, p) {
+		items = append(items, a.appNode(node))
 	}
 	pteroList(w, "node", items, len(nodes), p)
 	return nil
@@ -115,15 +115,15 @@ func (a *App) appListDeployableNodes(w http.ResponseWriter, r *http.Request, _ s
 	if err != nil {
 		return err
 	}
-	fit := slices.DeleteFunc(nodes, func(n store.Node) bool {
-		return (len(locs) > 0 && !slices.Contains(locs, n.LocationID)) || !a.Hub.Online(n.ID) || !hasRoom(n, mem, disk)
+	fit := slices.DeleteFunc(nodes, func(node store.Node) bool {
+		return (len(locs) > 0 && !slices.Contains(locs, node.LocationID)) || !a.Hub.Online(node.ID) || !hasRoom(node, mem, disk)
 	})
 	p, inc := pageOf(r), includes(r)
 	items := []any{}
-	for _, n := range pageSlice(fit, p) {
-		v := a.appNode(n)
+	for _, node := range pageSlice(fit, p) {
+		v := a.appNode(node)
 		if inc["allocations"] {
-			allocs, _, err := a.nodeAllocations(r, n, 0, maxListedAllocations)
+			allocs, _, err := a.nodeAllocations(r, node, 0, maxListedAllocations)
 			if err != nil {
 				return err
 			}
@@ -141,11 +141,11 @@ func (a *App) appGetNode(w http.ResponseWriter, r *http.Request, _ store.User) e
 	if err != nil {
 		return err
 	}
-	n, err := a.Store.GetNode(r.Context(), id)
+	node, err := a.Store.GetNode(r.Context(), id)
 	if err != nil {
 		return notFound()
 	}
-	pteroJSON(w, http.StatusOK, pteroObj{"node", a.appNode(n)})
+	pteroJSON(w, http.StatusOK, pteroObj{"node", a.appNode(node)})
 	return nil
 }
 
@@ -155,12 +155,12 @@ func (a *App) appListNodeAllocations(w http.ResponseWriter, r *http.Request, _ s
 	if err != nil {
 		return err
 	}
-	n, err := a.Store.GetNode(r.Context(), id)
+	node, err := a.Store.GetNode(r.Context(), id)
 	if err != nil {
 		return notFound()
 	}
 	p := pageOf(r)
-	allocs, total, err := a.nodeAllocations(r, n, p.offset(), p.per)
+	allocs, total, err := a.nodeAllocations(r, node, p.offset(), p.per)
 	if err != nil {
 		return err
 	}
@@ -176,8 +176,8 @@ func wrapObjs(kind string, items []any) []any {
 	return out
 }
 
-func appLocation(l store.Location) map[string]any {
-	return map[string]any{"id": l.ID, "short": l.Short, "long": l.Long, "created_at": pteroTime(l.CreatedAt), "updated_at": pteroTime(l.CreatedAt)}
+func appLocation(loc store.Location) map[string]any {
+	return map[string]any{"id": loc.ID, "short": loc.Short, "long": loc.Long, "created_at": pteroTime(loc.CreatedAt), "updated_at": pteroTime(loc.CreatedAt)}
 }
 
 type appLocationIn struct {
@@ -221,8 +221,8 @@ func (a *App) appListLocations(w http.ResponseWriter, r *http.Request, _ store.U
 	}
 	p := pageOf(r)
 	items := []any{}
-	for _, l := range pageSlice(ls, p) {
-		items = append(items, appLocation(l))
+	for _, loc := range pageSlice(ls, p) {
+		items = append(items, appLocation(loc))
 	}
 	pteroList(w, "location", items, len(ls), p)
 	return nil
@@ -234,16 +234,16 @@ func (a *App) appGetLocation(w http.ResponseWriter, r *http.Request, _ store.Use
 	if err != nil {
 		return err
 	}
-	l, err := a.Store.GetLocation(r.Context(), id)
+	loc, err := a.Store.GetLocation(r.Context(), id)
 	if err != nil {
 		return notFound()
 	}
-	pteroJSON(w, http.StatusOK, pteroObj{"location", appLocation(l)})
+	pteroJSON(w, http.StatusOK, pteroObj{"location", appLocation(loc)})
 	return nil
 }
 
 // appCreateLocation serves POST /api/application/locations.
-func (a *App) appCreateLocation(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appCreateLocation(w http.ResponseWriter, r *http.Request, user store.User) error {
 	var in appLocationIn
 	if err := readJSON(r, &in); err != nil {
 		return err
@@ -251,17 +251,17 @@ func (a *App) appCreateLocation(w http.ResponseWriter, r *http.Request, u store.
 	if in.Short == nil {
 		return invalid("short", "required", "The short field is required.")
 	}
-	l, err := a.Store.CreateLocation(r.Context(), *in.Short, cmp.Or(ptrVal(in.Long), ""))
+	loc, err := a.Store.CreateLocation(r.Context(), *in.Short, cmp.Or(ptrVal(in.Long), ""))
 	if err != nil {
 		return locationErr(err)
 	}
-	a.audit(r.Context(), u, "location.create", l.Short, l.Long)
-	pteroJSON(w, http.StatusCreated, pteroObj{"location", appLocation(l)})
+	a.audit(r.Context(), user, "location.create", loc.Short, loc.Long)
+	pteroJSON(w, http.StatusCreated, pteroObj{"location", appLocation(loc)})
 	return nil
 }
 
 // appUpdateLocation serves PATCH /api/application/locations/{id}.
-func (a *App) appUpdateLocation(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appUpdateLocation(w http.ResponseWriter, r *http.Request, user store.User) error {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return err
@@ -270,22 +270,22 @@ func (a *App) appUpdateLocation(w http.ResponseWriter, r *http.Request, u store.
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	l, err := a.Store.UpdateLocation(r.Context(), id, in.Short, in.Long)
+	loc, err := a.Store.UpdateLocation(r.Context(), id, in.Short, in.Long)
 	if err != nil {
 		return locationErr(err)
 	}
-	a.audit(r.Context(), u, "location.update", l.Short, l.Long)
-	pteroJSON(w, http.StatusOK, pteroObj{"location", appLocation(l)})
+	a.audit(r.Context(), user, "location.update", loc.Short, loc.Long)
+	pteroJSON(w, http.StatusOK, pteroObj{"location", appLocation(loc)})
 	return nil
 }
 
 // appDeleteLocation serves DELETE /api/application/locations/{id}.
-func (a *App) appDeleteLocation(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appDeleteLocation(w http.ResponseWriter, r *http.Request, user store.User) error {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return err
 	}
-	l, err := a.Store.GetLocation(r.Context(), id)
+	loc, err := a.Store.GetLocation(r.Context(), id)
 	if err != nil {
 		return notFound()
 	}
@@ -295,7 +295,7 @@ func (a *App) appDeleteLocation(w http.ResponseWriter, r *http.Request, u store.
 		}
 		return locationErr(err)
 	}
-	a.audit(r.Context(), u, "location.delete", l.Short, "")
+	a.audit(r.Context(), user, "location.delete", loc.Short, "")
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -314,24 +314,24 @@ func appNestObj() map[string]any {
 	}
 }
 
-func appEgg(e store.Egg, inc map[string]bool) map[string]any {
+func appEgg(egg store.Egg, inc map[string]bool) map[string]any {
 	images := map[string]string{}
-	for _, img := range e.DockerImages {
+	for _, img := range egg.DockerImages {
 		images[cmp.Or(img.Label, img.Image)] = img.Image
 	}
 	out := map[string]any{
-		"id": e.ID, "uuid": nil, "name": e.Name, "nest": appNest, "author": "", "description": e.Description,
-		"docker_image": e.DockerImage, "docker_images": images, "startup": e.Startup,
-		"config":     map[string]any{"files": map[string]any{}, "startup": map[string]any{"done": e.Done}, "stop": e.Stop, "logs": map[string]any{}, "file_denylist": []string{}, "extends": nil},
-		"script":     map[string]any{"privileged": true, "install": e.InstallScript, "entry": e.InstallEntrypoint, "container": e.InstallImage, "extends": nil},
+		"id": egg.ID, "uuid": nil, "name": egg.Name, "nest": appNest, "author": "", "description": egg.Description,
+		"docker_image": egg.DockerImage, "docker_images": images, "startup": egg.Startup,
+		"config":     map[string]any{"files": map[string]any{}, "startup": map[string]any{"done": egg.Done}, "stop": egg.Stop, "logs": map[string]any{}, "file_denylist": []string{}, "extends": nil},
+		"script":     map[string]any{"privileged": true, "install": egg.InstallScript, "entry": egg.InstallEntrypoint, "container": egg.InstallImage, "extends": nil},
 		"created_at": nil, "updated_at": nil,
 	}
 	if inc["variables"] {
 		vars := []any{}
-		for i, v := range e.Variables {
+		for i, eggVar := range egg.Variables {
 			vars = append(vars, pteroObj{"egg_variable", map[string]any{
-				"id": i + 1, "egg_id": e.ID, "name": v.Name, "description": v.Description, "env_variable": v.Env,
-				"default_value": v.Default, "user_viewable": v.UserViewable, "user_editable": v.UserEditable, "rules": v.Rules,
+				"id": i + 1, "egg_id": egg.ID, "name": eggVar.Name, "description": eggVar.Description, "env_variable": eggVar.Env,
+				"default_value": eggVar.Default, "user_viewable": eggVar.UserViewable, "user_editable": eggVar.UserEditable, "rules": eggVar.Rules,
 				"created_at": nil, "updated_at": nil,
 			}})
 		}
@@ -356,8 +356,8 @@ func (a *App) registerAppEggs(mux *http.ServeMux) {
 		slices.SortFunc(eggs, func(x, y store.Egg) int { return cmp.Compare(x.ID, y.ID) })
 		p, inc := pageOf(r), includes(r)
 		items := []any{}
-		for _, e := range pageSlice(eggs, p) {
-			items = append(items, appEgg(e, inc))
+		for _, egg := range pageSlice(eggs, p) {
+			items = append(items, appEgg(egg, inc))
 		}
 		pteroList(w, "egg", items, len(eggs), p)
 		return nil
@@ -367,11 +367,11 @@ func (a *App) registerAppEggs(mux *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		e, err := a.Store.GetEgg(r.Context(), id)
+		egg, err := a.Store.GetEgg(r.Context(), id)
 		if err != nil {
 			return notFound()
 		}
-		pteroJSON(w, http.StatusOK, pteroObj{"egg", appEgg(e, includes(r))})
+		pteroJSON(w, http.StatusOK, pteroObj{"egg", appEgg(egg, includes(r))})
 		return nil
 	}
 	h("GET /api/application/nests/{nest}/eggs", listEggs)

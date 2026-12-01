@@ -103,52 +103,52 @@ func (a *App) listLocations(ctx context.Context, _ *struct{}) (*locationListOut,
 
 // createLocation serves POST /locations.
 func (a *App) createLocation(ctx context.Context, in *locationIn) (*locationOut, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	l, err := a.Store.CreateLocation(ctx, in.Body.Short, in.Body.Long)
+	loc, err := a.Store.CreateLocation(ctx, in.Body.Short, in.Body.Long)
 	if err != nil {
 		return nil, locationStoreErr(err)
 	}
-	a.audit(ctx, u, "location.create", l.Short, l.Long)
-	return &locationOut{Body: l}, nil
+	a.audit(ctx, user, "location.create", loc.Short, loc.Long)
+	return &locationOut{Body: loc}, nil
 }
 
 // updateLocation serves PATCH /locations/{id}.
 func (a *App) updateLocation(ctx context.Context, in *locationUpdateIn) (*locationOut, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	l, err := a.Store.UpdateLocation(ctx, in.ID, in.Body.Short, in.Body.Long)
+	loc, err := a.Store.UpdateLocation(ctx, in.ID, in.Body.Short, in.Body.Long)
 	if err != nil {
 		return nil, locationStoreErr(err)
 	}
-	a.audit(ctx, u, "location.update", l.Short, l.Long)
-	return &locationOut{Body: l}, nil
+	a.audit(ctx, user, "location.update", loc.Short, loc.Long)
+	return &locationOut{Body: loc}, nil
 }
 
 // deleteLocation serves DELETE /locations/{id}.
 func (a *App) deleteLocation(ctx context.Context, in *idIn) (*struct{}, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	l, err := a.Store.GetLocation(ctx, in.ID)
+	loc, err := a.Store.GetLocation(ctx, in.ID)
 	if err != nil {
 		return nil, locationStoreErr(err)
 	}
 	if err := a.Store.DeleteLocation(ctx, in.ID); err != nil {
 		return nil, locationStoreErr(err)
 	}
-	a.audit(ctx, u, "location.delete", l.Short, "")
+	a.audit(ctx, user, "location.delete", loc.Short, "")
 	return nil, nil
 }
 
 // setNodeLocation serves PUT /nodes/{id}/location.
 func (a *App) setNodeLocation(ctx context.Context, in *nodeLocationIn) (*struct{}, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +158,6 @@ func (a *App) setNodeLocation(ctx context.Context, in *nodeLocationIn) (*struct{
 		}
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	a.audit(ctx, u, "node.location", strconv.FormatInt(in.ID, 10), strconv.FormatInt(in.Body.LocationID, 10))
+	a.audit(ctx, user, "node.location", strconv.FormatInt(in.ID, 10), strconv.FormatInt(in.Body.LocationID, 10))
 	return nil, nil
 }

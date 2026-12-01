@@ -40,16 +40,16 @@ const (
 // server only admins may do anything: everyone else keeps seeing it, with no
 // permissions, which also closes open consoles and SFTP sessions at their
 // next check.
-func (a *App) access(ctx context.Context, u store.User, s store.Server) (perms []string, full, ok bool) {
-	if u.IsAdmin {
+func (a *App) access(ctx context.Context, user store.User, srv store.Server) (perms []string, full, ok bool) {
+	if user.IsAdmin {
 		return allPermissions(), true, true
 	}
-	if s.OwnerID == u.ID {
+	if srv.OwnerID == user.ID {
 		perms, full, ok = allPermissions(), true, true
 	} else {
-		perms, ok = a.Store.SubuserPermissions(ctx, s.UUID, u.ID)
+		perms, ok = a.Store.SubuserPermissions(ctx, srv.UUID, user.ID)
 	}
-	if s.Suspended {
+	if srv.Suspended {
 		perms = []string{}
 	}
 	return perms, full, ok
@@ -76,38 +76,38 @@ func has(perms []string, p string) bool {
 // access). Strangers get the same 404 as a missing server so UUIDs cannot be
 // probed; members lacking the permission get 403.
 func (a *App) authorizeP(ctx context.Context, uuid, perm string) (store.User, store.Server, error) {
-	u, err := requireUser(ctx)
+	user, err := requireUser(ctx)
 	if err != nil {
-		return u, store.Server{}, err
+		return user, store.Server{}, err
 	}
-	s, err := a.Store.GetServer(ctx, uuid)
+	srv, err := a.Store.GetServer(ctx, uuid)
 	if err != nil {
-		return u, s, huma.Error404NotFound("server not found")
+		return user, srv, huma.Error404NotFound("server not found")
 	}
-	perms, _, ok := a.access(ctx, u, s)
+	perms, _, ok := a.access(ctx, user, srv)
 	if !ok {
-		return u, s, huma.Error404NotFound("server not found")
+		return user, srv, huma.Error404NotFound("server not found")
 	}
-	if perm != "" && s.Suspended && !u.IsAdmin {
-		return u, s, huma.Error403Forbidden("this server is suspended; contact your host")
+	if perm != "" && srv.Suspended && !user.IsAdmin {
+		return user, srv, huma.Error403Forbidden("this server is suspended; contact your host")
 	}
 	if perm != "" && !has(perms, perm) {
-		return u, s, huma.Error403Forbidden("you do not have permission to do that (" + perm + ")")
+		return user, srv, huma.Error403Forbidden("you do not have permission to do that (" + perm + ")")
 	}
-	return u, s, nil
+	return user, srv, nil
 }
 
 // authorizeOwner is for actions that are never delegated: managing who has
 // access. Only the owner and admins pass.
 func (a *App) authorizeOwner(ctx context.Context, uuid string) (store.User, store.Server, error) {
-	u, s, err := a.authorizeP(ctx, uuid, "")
+	user, srv, err := a.authorizeP(ctx, uuid, "")
 	if err != nil {
-		return u, s, err
+		return user, srv, err
 	}
-	if !u.IsAdmin && s.OwnerID != u.ID {
-		return u, s, huma.Error403Forbidden("only the owner can do that")
+	if !user.IsAdmin && srv.OwnerID != user.ID {
+		return user, srv, huma.Error403Forbidden("only the owner can do that")
 	}
-	return u, s, nil
+	return user, srv, nil
 }
 
 // authorize grants any access to the server (read-only views such as status).

@@ -127,12 +127,12 @@ func (a *App) appGetUserByExternalID(w http.ResponseWriter, r *http.Request, _ s
 }
 
 // appDeleteUser serves DELETE /api/application/users/{id}.
-func (a *App) appDeleteUser(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appDeleteUser(w http.ResponseWriter, r *http.Request, user store.User) error {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return err
 	}
-	if err := a.deleteAccount(r.Context(), u, id); err != nil {
+	if err := a.deleteAccount(r.Context(), user, id); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -141,7 +141,7 @@ func (a *App) appDeleteUser(w http.ResponseWriter, r *http.Request, u store.User
 
 // appCreateUser makes an account. Without a password, or with one the
 // password policy refuses, the person gets a link to choose one.
-func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, user store.User) error {
 	var in appUserIn
 	if err := readJSON(r, &in); err != nil {
 		return err
@@ -167,7 +167,7 @@ func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, u store.User
 			weak = true
 		}
 	}
-	out, err := a.createAccount(r.Context(), u, n, true)
+	out, err := a.createAccount(r.Context(), user, n, true)
 	if err != nil {
 		return accountErr(err)
 	}
@@ -179,7 +179,7 @@ func (a *App) appCreateUser(w http.ResponseWriter, r *http.Request, u store.User
 }
 
 // appUpdateUser changes an account's email, external id or password.
-func (a *App) appUpdateUser(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (a *App) appUpdateUser(w http.ResponseWriter, r *http.Request, user store.User) error {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return err
@@ -192,34 +192,34 @@ func (a *App) appUpdateUser(w http.ResponseWriter, r *http.Request, u store.User
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	var c store.AccountChange
+	var change store.AccountChange
 	// Modules send every field back, changed or not: only real changes
 	// count, so an unchanged email on an admin account is not refused.
 	if in.Email != nil && !strings.EqualFold(strings.TrimSpace(*in.Email), acct.Email) {
 		if err := checkEmail(*in.Email); err != nil {
 			return err
 		}
-		c.Email = in.Email
+		change.Email = in.Email
 	}
 	if in.ExternalID != nil && strings.TrimSpace(*in.ExternalID) != acct.ExternalID {
-		c.ExternalID = in.ExternalID
+		change.ExternalID = in.ExternalID
 	}
 	if in.Password != nil && *in.Password != "" {
 		email := acct.Email
-		if c.Email != nil {
-			email = *c.Email
+		if change.Email != nil {
+			email = *change.Email
 		}
 		if err := store.ValidatePassword(*in.Password, email); err != nil {
 			msg, _ := safeMessage(err)
 			return invalid("password", "min", "The password does not meet the panel's password policy: "+msg+".")
 		}
-		c.Password = in.Password
+		change.Password = in.Password
 	}
 	if in.RootAdmin.Set && in.RootAdmin.V != acct.IsAdmin {
 		return invalid("root_admin", "prohibited", "Administrator rights cannot be changed through the API; change them in the panel.")
 	}
-	if c != (store.AccountChange{}) {
-		if acct, err = a.updateAccount(r.Context(), u, acct, c); err != nil {
+	if change != (store.AccountChange{}) {
+		if acct, err = a.updateAccount(r.Context(), user, acct, change); err != nil {
 			return accountErr(err)
 		}
 	}

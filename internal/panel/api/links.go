@@ -172,23 +172,23 @@ func (a *App) handleRegister(ctx context.Context, in *registerIn) (*loginOut, er
 	if !a.mailLimit.allow("ip:" + ipFrom(ctx)) {
 		return nil, huma.Error429TooManyRequests("too many attempts, try again later")
 	}
-	b := in.Body
-	if b.Token == "" && a.signup() != SignupOpen {
+	body := in.Body
+	if body.Token == "" && a.signup() != SignupOpen {
 		return nil, huma.Error403Forbidden("this panel is invitation only")
 	}
-	if b.Token == "" && !strings.Contains(b.Email, "@") {
+	if body.Token == "" && !strings.Contains(body.Email, "@") {
 		return nil, huma.Error422UnprocessableEntity("enter your email address")
 	}
-	u, err := a.Store.Register(ctx, b.Token, b.Email, b.Password)
+	user, err := a.Store.Register(ctx, body.Token, body.Email, body.Password)
 	if err != nil {
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	a.audit(ctx, u, "account.register", u.Email, map[bool]string{true: "invited", false: "open sign-up"}[b.Token != ""])
-	tok, err := a.newSession(ctx, u.ID, store.MethodRegister)
+	a.audit(ctx, user, "account.register", user.Email, map[bool]string{true: "invited", false: "open sign-up"}[body.Token != ""])
+	tok, err := a.newSession(ctx, user.ID, store.MethodRegister)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("could not create session", err)
 	}
-	return &loginOut{Body: a.loginUser(u, store.MethodRegister), SetCookie: sessionCookies(ctx, tok, a.Store.SessionMax)}, nil
+	return &loginOut{Body: a.loginUser(user, store.MethodRegister), SetCookie: sessionCookies(ctx, tok, a.Store.SessionMax)}, nil
 }
 
 // authOptions serves GET /auth/options.
@@ -216,20 +216,20 @@ func (a *App) forgotPassword(ctx context.Context, in *forgotIn) (*struct{}, erro
 	if !a.mailLimit.allow("ip:"+ipFrom(ctx)) || !a.mailLimit.allow("email:"+email) {
 		return nil, huma.Error429TooManyRequests("too many reset requests, try again later")
 	}
-	u, err := a.Store.UserByEmail(ctx, email)
+	user, err := a.Store.UserByEmail(ctx, email)
 	if err != nil {
 		a.audit(ctx, store.User{Email: email}, "password.reset.request", email, "no such account")
 		// Same answer as for a real account: no account enumeration.
 		return nil, nil //nolint:nilerr // see above
 	}
-	tok, err := a.Store.NewResetToken(ctx, u.ID)
+	tok, err := a.Store.NewResetToken(ctx, user.ID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("could not make a link", err)
 	}
-	a.audit(ctx, u, "password.reset.request", email, "")
-	a.sendMail(mail.Message{To: u.Email, Subject: "Reset your GamePanel password", Text: fmt.Sprintf(
+	a.audit(ctx, user, "password.reset.request", email, "")
+	a.sendMail(mail.Message{To: user.Email, Subject: "Reset your GamePanel password", Text: fmt.Sprintf(
 		"Someone (hopefully you) asked to reset the password of %s.\n\nChoose a new password here within the next hour:\n%s\n\nIf it was not you, ignore this email: your password stays as it is.\n",
-		u.Email, a.link("/reset", tok))})
+		user.Email, a.link("/reset", tok))})
 	return nil, nil
 }
 
@@ -238,12 +238,12 @@ func (a *App) resetPassword(ctx context.Context, in *resetIn) (*struct{}, error)
 	if !a.mailLimit.allow("ip:" + ipFrom(ctx)) {
 		return nil, huma.Error429TooManyRequests("too many attempts, try again later")
 	}
-	u, err := a.Store.ResetPassword(ctx, in.Body.Token, in.Body.Password)
+	user, err := a.Store.ResetPassword(ctx, in.Body.Token, in.Body.Password)
 	if err != nil {
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	a.fails.reset(u.Email)
-	a.audit(ctx, u, "password.reset", u.Email, "all sessions signed out")
+	a.fails.reset(user.Email)
+	a.audit(ctx, user, "password.reset", user.Email, "all sessions signed out")
 	return nil, nil
 }
 
@@ -307,16 +307,16 @@ func (a *App) registerInvites(api huma.API) {
 
 // createInvite serves POST /invites.
 func (a *App) createInvite(ctx context.Context, in *inviteCreateIn) (*invitationOut, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tok, inv, err := a.Store.NewInvite(ctx, in.Body.Email, u.ID, "", nil, in.Body.Admin)
+	tok, inv, err := a.Store.NewInvite(ctx, in.Body.Email, user.ID, "", nil, in.Body.Admin)
 	if err != nil {
 		return nil, userErr(http.StatusConflict, err)
 	}
-	a.audit(ctx, u, "invite.create", inv.Email, map[bool]string{true: "admin", false: ""}[inv.IsAdmin])
-	return a.deliverInvite(u, inv, tok, "")
+	a.audit(ctx, user, "invite.create", inv.Email, map[bool]string{true: "admin", false: ""}[inv.IsAdmin])
+	return a.deliverInvite(user, inv, tok, "")
 }
 
 // listInvites serves GET /invites.
@@ -333,50 +333,50 @@ func (a *App) listInvites(ctx context.Context, _ *struct{}) (*invitesOut, error)
 
 // deleteInvite serves DELETE /invites/{id}.
 func (a *App) deleteInvite(ctx context.Context, in *inviteIDIn) (*struct{}, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := a.Store.DeleteInvite(ctx, "", in.ID); err != nil {
 		return nil, huma.Error404NotFound("invitation not found")
 	}
-	a.audit(ctx, u, "invite.delete", strconv.FormatInt(in.ID, 10), "")
+	a.audit(ctx, user, "invite.delete", strconv.FormatInt(in.ID, 10), "")
 	return nil, nil
 }
 
 // inviteToServer serves POST /servers/{uuid}/invites.
 func (a *App) inviteToServer(ctx context.Context, in *serverInviteIn) (*invitationOut, error) {
-	u, s, err := a.authorizeOwner(ctx, in.UUID)
+	user, srv, err := a.authorizeOwner(ctx, in.UUID)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := a.Store.UserByEmail(ctx, in.Body.Email); err == nil {
-		sub, err := a.Store.AddSubuser(ctx, s.UUID, in.Body.Email, in.Body.Permissions)
+		sub, err := a.Store.AddSubuser(ctx, srv.UUID, in.Body.Email, in.Body.Permissions)
 		if err != nil {
 			return nil, userErr(http.StatusUnprocessableEntity, err)
 		}
-		a.audit(ctx, u, "subuser.add", s.UUID, sub.Email+" "+strings.Join(sub.Permissions, ","))
+		a.audit(ctx, user, "subuser.add", srv.UUID, sub.Email+" "+strings.Join(sub.Permissions, ","))
 		return &invitationOut{Body: invitationResult{Added: true}}, nil
 	}
-	tok, inv, err := a.Store.NewInvite(ctx, in.Body.Email, u.ID, s.UUID, in.Body.Permissions, false)
+	tok, inv, err := a.Store.NewInvite(ctx, in.Body.Email, user.ID, srv.UUID, in.Body.Permissions, false)
 	if err != nil {
 		if errors.Is(err, store.ErrAccountExists) {
 			return nil, userErr(http.StatusConflict, err)
 		}
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	inv.ServerName = s.Name
-	a.audit(ctx, u, "invite.create", s.UUID, inv.Email+" "+strings.Join(inv.Permissions, ","))
-	return a.deliverInvite(u, inv, tok, s.Name)
+	inv.ServerName = srv.Name
+	a.audit(ctx, user, "invite.create", srv.UUID, inv.Email+" "+strings.Join(inv.Permissions, ","))
+	return a.deliverInvite(user, inv, tok, srv.Name)
 }
 
 // listServerInvites serves GET /servers/{uuid}/invites.
 func (a *App) listServerInvites(ctx context.Context, in *uuidIn) (*invitesOut, error) {
-	_, s, err := a.authorizeOwner(ctx, in.UUID)
+	_, srv, err := a.authorizeOwner(ctx, in.UUID)
 	if err != nil {
 		return nil, err
 	}
-	l, err := a.Store.ListInvites(ctx, s.UUID)
+	l, err := a.Store.ListInvites(ctx, srv.UUID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
@@ -385,14 +385,14 @@ func (a *App) listServerInvites(ctx context.Context, in *uuidIn) (*invitesOut, e
 
 // deleteServerInvite serves DELETE /servers/{uuid}/invites/{id}.
 func (a *App) deleteServerInvite(ctx context.Context, in *serverInviteIDIn) (*struct{}, error) {
-	u, s, err := a.authorizeOwner(ctx, in.UUID)
+	user, srv, err := a.authorizeOwner(ctx, in.UUID)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.Store.DeleteInvite(ctx, s.UUID, in.ID); err != nil {
+	if err := a.Store.DeleteInvite(ctx, srv.UUID, in.ID); err != nil {
 		return nil, huma.Error404NotFound("invitation not found")
 	}
-	a.audit(ctx, u, "invite.delete", s.UUID, strconv.FormatInt(in.ID, 10))
+	a.audit(ctx, user, "invite.delete", srv.UUID, strconv.FormatInt(in.ID, 10))
 	return nil, nil
 }
 

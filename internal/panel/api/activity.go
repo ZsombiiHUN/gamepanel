@@ -28,15 +28,15 @@ func (a *App) registerActivity(api huma.API) {
 
 // serverActivity serves GET /servers/{uuid}/activity.
 func (a *App) serverActivity(ctx context.Context, in *activityIn) (*activityOut, error) {
-	u, s, err := a.authorizeP(ctx, in.UUID, PermActivityRead)
+	user, srv, err := a.authorizeP(ctx, in.UUID, PermActivityRead)
 	if err != nil {
 		return nil, err
 	}
-	es, err := a.Store.ListServerActivity(ctx, s.UUID, in.Q, in.Limit, in.Offset)
+	es, err := a.Store.ListServerActivity(ctx, srv.UUID, in.Q, in.Limit, in.Offset)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
-	if _, owner, _ := a.access(ctx, u, s); !owner {
+	if _, owner, _ := a.access(ctx, user, srv); !owner {
 		// A subuser sees who did what, not where everyone signs in from.
 		for i := range es {
 			es[i].IP = ""

@@ -97,11 +97,11 @@ func (a *App) registerMinecraft(api huma.API) {
 
 // minecraftStatus serves GET /servers/{uuid}/minecraft/status.
 func (a *App) minecraftStatus(ctx context.Context, in *uuidIn) (*struct{ Body minecraft.ServerStatus }, error) {
-	_, s, err := a.authorizeP(ctx, in.UUID, PermConsoleRead)
+	_, srv, err := a.authorizeP(ctx, in.UUID, PermConsoleRead)
 	if err != nil {
 		return nil, err
 	}
-	raw, err := a.Hub.Request(ctx, s.NodeID, proto.ReqServerPing, proto.UUIDOnly{UUID: s.UUID})
+	raw, err := a.Hub.Request(ctx, srv.NodeID, proto.ReqServerPing, proto.UUIDOnly{UUID: srv.UUID})
 	if err != nil {
 		return nil, nodeErr(err)
 	}
@@ -117,11 +117,11 @@ func (a *App) minecraftStatus(ctx context.Context, in *uuidIn) (*struct{ Body mi
 
 // minecraftVersions serves GET /servers/{uuid}/minecraft/versions.
 func (a *App) minecraftVersions(ctx context.Context, in *uuidIn) (*struct{ Body mcVersionsView }, error) {
-	_, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
+	_, srv, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
 	if err != nil {
 		return nil, err
 	}
-	egg, err := a.Store.GetEgg(ctx, s.EggID)
+	egg, err := a.Store.GetEgg(ctx, srv.EggID)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (a *App) minecraftVersions(ctx context.Context, in *uuidIn) (*struct{ Body 
 	for _, ev := range egg.Variables {
 		if v.Variable == "" && slices.Contains(versionVars, ev.Env) && ev.UserViewable {
 			v.Variable, v.Current = ev.Env, ev.Default
-			if cur, ok := s.Env[ev.Env]; ok {
+			if cur, ok := srv.Env[ev.Env]; ok {
 				v.Current = cur
 			}
 		}

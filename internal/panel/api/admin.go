@@ -140,36 +140,36 @@ func (a *App) createNode(ctx context.Context, in *nodeCreateIn) (*nodeCreateOut,
 	if in.Body.PortEnd < in.Body.PortStart {
 		return nil, huma.Error422UnprocessableEntity("port_end must be >= port_start")
 	}
-	n, tok, err := a.Store.CreateNode(ctx, in.Body.Name, in.Body.PortStart, in.Body.PortEnd)
+	node, tok, err := a.Store.CreateNode(ctx, in.Body.Name, in.Body.PortStart, in.Body.PortEnd)
 	if err != nil {
 		return nil, huma.Error409Conflict("could not create node (name taken?)")
 	}
-	if b := in.Body; b.MemoryMB > 0 || b.DiskMB > 0 || b.OverallocatePct > 0 {
-		if err := a.Store.SetNodeCapacity(ctx, n.ID, b.MemoryMB, b.DiskMB, b.OverallocatePct); err != nil {
+	if body := in.Body; body.MemoryMB > 0 || body.DiskMB > 0 || body.OverallocatePct > 0 {
+		if err := a.Store.SetNodeCapacity(ctx, node.ID, body.MemoryMB, body.DiskMB, body.OverallocatePct); err != nil {
 			return nil, userErr(http.StatusUnprocessableEntity, err)
 		}
-		n.MemoryMB, n.DiskMB, n.OverallocatePct = b.MemoryMB, b.DiskMB, b.OverallocatePct
+		node.MemoryMB, node.DiskMB, node.OverallocatePct = body.MemoryMB, body.DiskMB, body.OverallocatePct
 	}
-	a.audit(ctx, mustUser(ctx), "node.create", n.Name, "")
+	a.audit(ctx, mustUser(ctx), "node.create", node.Name, "")
 	out := &nodeCreateOut{}
-	out.Body.Node, out.Body.Token = n, tok
+	out.Body.Node, out.Body.Token = node, tok
 	return out, nil
 }
 
 // setNodeCapacity serves PUT /nodes/{id}/capacity.
 func (a *App) setNodeCapacity(ctx context.Context, in *nodeCapacityIn) (*struct{}, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	b := in.Body
-	if err := a.Store.SetNodeCapacity(ctx, in.ID, b.MemoryMB, b.DiskMB, b.OverallocatePct); err != nil {
+	body := in.Body
+	if err := a.Store.SetNodeCapacity(ctx, in.ID, body.MemoryMB, body.DiskMB, body.OverallocatePct); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, huma.Error404NotFound("node not found")
 		}
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	a.audit(ctx, u, "node.capacity", strconv.FormatInt(in.ID, 10), fmt.Sprintf("mem=%d disk=%d over=%d%%", b.MemoryMB, b.DiskMB, b.OverallocatePct))
+	a.audit(ctx, user, "node.capacity", strconv.FormatInt(in.ID, 10), fmt.Sprintf("mem=%d disk=%d over=%d%%", body.MemoryMB, body.DiskMB, body.OverallocatePct))
 	return nil, nil
 }
 
@@ -183,10 +183,10 @@ func (a *App) listNodes(ctx context.Context, _ *struct{}) (*nodeListOut, error) 
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
 	out := &nodeListOut{Body: []nodeView{}}
-	for _, n := range ns {
-		v := a.Hub.Version(n.ID)
+	for _, node := range ns {
+		v := a.Hub.Version(node.ID)
 		out.Body = append(out.Body, nodeView{
-			Node: n, Online: a.Hub.Online(n.ID), UnknownServers: a.unknownOn(n.ID),
+			Node: node, Online: a.Hub.Online(node.ID), UnknownServers: a.unknownOn(node.ID),
 			Version: v, VersionMismatch: v != "" && v != version.Version,
 		})
 	}
@@ -215,7 +215,7 @@ func (a *App) deleteNode(ctx context.Context, in *idIn) (*struct{}, error) {
 
 // removeUnknownServer serves DELETE /nodes/{id}/unknown/{uuid}.
 func (a *App) removeUnknownServer(ctx context.Context, in *nodeServerIn) (*struct{}, error) {
-	u, err := requireAdmin(ctx)
+	user, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (a *App) removeUnknownServer(ctx context.Context, in *nodeServerIn) (*struc
 		return nil, nodeErr(err)
 	}
 	a.forgetUnknown(in.ID, in.UUID)
-	a.audit(ctx, u, "node.unknown.remove", strconv.FormatInt(in.ID, 10), in.UUID)
+	a.audit(ctx, user, "node.unknown.remove", strconv.FormatInt(in.ID, 10), in.UUID)
 	return nil, nil
 }
 
@@ -238,16 +238,16 @@ func (a *App) importEgg(ctx context.Context, in *eggImportIn) (*eggOut, error) {
 	if _, err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	e, err := importPTDL(in.RawBody)
+	egg, err := importPTDL(in.RawBody)
 	if err != nil {
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	e, err = a.Store.CreateEgg(ctx, e)
+	egg, err = a.Store.CreateEgg(ctx, egg)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
-	a.audit(ctx, mustUser(ctx), "egg.import", e.Name, "")
-	return &eggOut{Body: e}, nil
+	a.audit(ctx, mustUser(ctx), "egg.import", egg.Name, "")
+	return &eggOut{Body: egg}, nil
 }
 
 // listEggs serves GET /eggs.

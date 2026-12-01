@@ -47,20 +47,20 @@ func noNode(status int, msg string) error {
 
 // appRoute registers an application API handler. Only an administrator's API
 // key gets through; errors are answered in Pterodactyl's format.
-func (a *App) appRoute(mux *http.ServeMux) func(pattern string, fn func(w http.ResponseWriter, r *http.Request, u store.User) error) {
-	return func(pattern string, fn func(w http.ResponseWriter, r *http.Request, u store.User) error) {
+func (a *App) appRoute(mux *http.ServeMux) func(pattern string, fn func(w http.ResponseWriter, r *http.Request, user store.User) error) {
+	return func(pattern string, fn func(w http.ResponseWriter, r *http.Request, user store.User) error) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			u, ok := userFrom(r.Context())
+			user, ok := userFrom(r.Context())
 			var err error
 			switch {
 			case !ok:
 				err = huma.Error401Unauthorized("Unauthenticated.")
 			case !viaKey(r.Context()):
 				err = huma.Error403Forbidden("The application API takes an administrator's API key, not a browser session.")
-			case !u.IsAdmin:
+			case !user.IsAdmin:
 				err = huma.Error403Forbidden("This action is unauthorized: the application API needs an administrator's API key.")
 			default:
-				err = fn(w, r, u)
+				err = fn(w, r, user)
 			}
 			if err != nil {
 				pteroError(w, err)

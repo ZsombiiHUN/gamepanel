@@ -57,16 +57,16 @@ func (w *waUser) WebAuthnName() string                       { return w.u.Email 
 func (w *waUser) WebAuthnDisplayName() string                { return w.u.Email }
 func (w *waUser) WebAuthnCredentials() []webauthn.Credential { return w.creds }
 
-func (a *App) loadWAUser(ctx context.Context, u store.User) (*waUser, error) {
-	h, err := a.Store.WebAuthnHandle(ctx, u.ID)
+func (a *App) loadWAUser(ctx context.Context, user store.User) (*waUser, error) {
+	h, err := a.Store.WebAuthnHandle(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	data, err := a.Store.PasskeyData(ctx, u.ID)
+	data, err := a.Store.PasskeyData(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	w := &waUser{u: u, handle: h}
+	w := &waUser{u: user, handle: h}
 	for _, d := range data {
 		var c webauthn.Credential
 		if json.Unmarshal(d, &c) == nil {
@@ -157,7 +157,7 @@ func (a *App) registerPasskeys(api huma.API) {
 
 // passkeyRegisterBegin serves POST /auth/passkeys/register/begin.
 func (a *App) passkeyRegisterBegin(ctx context.Context, in *passkeyBeginIn) (*passkeyOptionsOut, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -166,16 +166,16 @@ func (a *App) passkeyRegisterBegin(ctx context.Context, in *passkeyBeginIn) (*pa
 		return nil, errPasskeysOff()
 	}
 	// A new way into the account: prove it is you, as for API keys.
-	hasPw, err := a.Store.HasPassword(ctx, u.ID)
+	hasPw, err := a.Store.HasPassword(ctx, user.ID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
 	if hasPw {
-		if err := a.confirm(ctx, u, in.Body.Password); err != nil {
+		if err := a.confirm(ctx, user, in.Body.Password); err != nil {
 			return nil, err
 		}
 	}
-	w, err := a.loadWAUser(ctx, u)
+	w, err := a.loadWAUser(ctx, user)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
@@ -190,7 +190,7 @@ func (a *App) passkeyRegisterBegin(ctx context.Context, in *passkeyBeginIn) (*pa
 	if err != nil {
 		return nil, huma.Error500InternalServerError("could not start", err)
 	}
-	a.keepCeremony("reg:"+itoa64(u.ID), waCeremony{session: *session, userID: u.ID})
+	a.keepCeremony("reg:"+itoa64(user.ID), waCeremony{session: *session, userID: user.ID})
 	out := &passkeyOptionsOut{}
 	if out.Body.Options, err = json.Marshal(opts); err != nil {
 		return nil, huma.Error500InternalServerError("could not start", err)
@@ -200,7 +200,7 @@ func (a *App) passkeyRegisterBegin(ctx context.Context, in *passkeyBeginIn) (*pa
 
 // passkeyRegisterFinish serves POST /auth/passkeys/register/finish.
 func (a *App) passkeyRegisterFinish(ctx context.Context, in *passkeyFinishIn) (*passkeyOut, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -208,33 +208,33 @@ func (a *App) passkeyRegisterFinish(ctx context.Context, in *passkeyFinishIn) (*
 	if wa == nil {
 		return nil, errPasskeysOff()
 	}
-	c, ok := a.takeCeremony("reg:" + itoa64(u.ID))
-	if !ok || c.userID != u.ID {
+	c, ok := a.takeCeremony("reg:" + itoa64(user.ID))
+	if !ok || c.userID != user.ID {
 		return nil, huma.Error409Conflict("that took too long; start again")
 	}
 	parsed, err := protocol.ParseCredentialCreationResponseBytes(in.Body.Credential)
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity("the browser's answer could not be read")
 	}
-	w, err := a.loadWAUser(ctx, u)
+	w, err := a.loadWAUser(ctx, user)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
 	cred, err := wa.CreateCredential(w, c.session, parsed)
 	if err != nil {
-		a.Log.Info("passkey registration refused", "user", u.ID, "err", err)
+		a.Log.Info("passkey registration refused", "user", user.ID, "err", err)
 		return nil, huma.Error422UnprocessableEntity("the passkey could not be verified")
 	}
 	data, err := json.Marshal(cred)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("could not save the passkey", err)
 	}
-	p, err := a.Store.AddPasskey(ctx, u.ID, cred.ID, in.Body.Name, data)
+	p, err := a.Store.AddPasskey(ctx, user.ID, cred.ID, in.Body.Name, data)
 	if err != nil {
 		return nil, userErr(http.StatusConflict, err)
 	}
 	a.secondFactorProved(ctx) // registration requires user verification
-	a.audit(ctx, u, "passkey.add", u.Email, p.Name)
+	a.audit(ctx, user, "passkey.add", user.Email, p.Name)
 	return &passkeyOut{Body: p}, nil
 }
 
@@ -294,11 +294,11 @@ func (a *App) passkeyLoginFinish(ctx context.Context, in *passkeyFinishIn) (*log
 	}
 	var who *waUser
 	lookup := func(_, handle []byte) (webauthn.User, error) {
-		u, err := a.Store.UserByWebAuthnHandle(ctx, handle)
+		user, err := a.Store.UserByWebAuthnHandle(ctx, handle)
 		if err != nil {
 			return nil, err
 		}
-		who, err = a.loadWAUser(ctx, u)
+		who, err = a.loadWAUser(ctx, user)
 		return who, err
 	}
 	_, cred, err := wa.ValidatePasskeyLogin(lookup, c.session, parsed)
@@ -355,11 +355,11 @@ func (a *App) registerPasskeyManagement(api huma.API) {
 
 // listPasskeys serves GET /auth/passkeys.
 func (a *App) listPasskeys(ctx context.Context, _ *struct{}) (*passkeysOut, error) {
-	u, err := requireUser(ctx)
+	user, err := requireUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	l, err := a.Store.ListPasskeys(ctx, u.ID)
+	l, err := a.Store.ListPasskeys(ctx, user.ID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
@@ -368,11 +368,11 @@ func (a *App) listPasskeys(ctx context.Context, _ *struct{}) (*passkeysOut, erro
 
 // renamePasskey serves PUT /auth/passkeys/{id}.
 func (a *App) renamePasskey(ctx context.Context, in *passkeyRenameIn) (*struct{}, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.Store.RenamePasskey(ctx, u.ID, in.ID, in.Body.Name); err != nil {
+	if err := a.Store.RenamePasskey(ctx, user.ID, in.ID, in.Body.Name); err != nil {
 		return nil, huma.Error404NotFound("passkey not found")
 	}
 	return nil, nil
@@ -380,26 +380,26 @@ func (a *App) renamePasskey(ctx context.Context, in *passkeyRenameIn) (*struct{}
 
 // deletePasskey serves DELETE /auth/passkeys/{id}.
 func (a *App) deletePasskey(ctx context.Context, in *passkeyIDIn) (*struct{}, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if a.mfaRequired(u) && !u.TOTPEnabled {
-		l, err := a.Store.ListPasskeys(ctx, u.ID)
+	if a.mfaRequired(user) && !user.TOTPEnabled {
+		l, err := a.Store.ListPasskeys(ctx, user.ID)
 		if err != nil {
 			return nil, huma.Error500InternalServerError("db error", err)
 		}
-		if err := a.keepsSecondFactor(u, false, len(l) > 1); err != nil {
+		if err := a.keepsSecondFactor(user, false, len(l) > 1); err != nil {
 			return nil, err
 		}
 	}
-	if err := a.Store.DeletePasskey(ctx, u.ID, in.ID); err != nil {
+	if err := a.Store.DeletePasskey(ctx, user.ID, in.ID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, huma.Error404NotFound("passkey not found")
 		}
 		return nil, userErr(http.StatusConflict, err)
 	}
-	a.audit(ctx, u, "passkey.delete", u.Email, in.ID[:min(len(in.ID), 16)])
+	a.audit(ctx, user, "passkey.delete", user.Email, in.ID[:min(len(in.ID), 16)])
 	return nil, nil
 }
 

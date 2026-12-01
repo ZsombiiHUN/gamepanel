@@ -77,14 +77,14 @@ const pullRequestTimeout = 31 * time.Minute
 
 // fileOp authorizes, runs op on the node and audits it.
 func (a *App) fileOp(ctx context.Context, uuid, action, detail string, op proto.FileOp) (proto.FileOpResult, error) {
-	u, s, err := a.authorizeP(ctx, uuid, PermFilesWrite)
+	user, srv, err := a.authorizeP(ctx, uuid, PermFilesWrite)
 	if err != nil {
 		return proto.FileOpResult{}, err
 	}
-	op.UUID = s.UUID
-	c, cancel := context.WithTimeout(ctx, 30*time.Minute) // compressing a world takes a while
+	op.UUID = srv.UUID
+	opCtx, cancel := context.WithTimeout(ctx, 30*time.Minute) // compressing a world takes a while
 	defer cancel()
-	raw, err := a.Hub.Request(c, s.NodeID, proto.ReqFilesOp, op)
+	raw, err := a.Hub.Request(opCtx, srv.NodeID, proto.ReqFilesOp, op)
 	if err != nil {
 		return proto.FileOpResult{}, nodeErr(err)
 	}
@@ -92,7 +92,7 @@ func (a *App) fileOp(ctx context.Context, uuid, action, detail string, op proto.
 	if err := decodeReply(raw, &res); err != nil {
 		return proto.FileOpResult{}, err
 	}
-	a.audit(ctx, u, action, s.UUID, truncate(detail, 500))
+	a.audit(ctx, user, action, srv.UUID, truncate(detail, 500))
 	return res, nil
 }
 
@@ -228,26 +228,26 @@ func (a *App) decompressFile(ctx context.Context, in *fileDecompressIn) (*struct
 
 // createFolder serves POST /servers/{uuid}/files/folder.
 func (a *App) createFolder(ctx context.Context, in *folderIn) (*struct{}, error) {
-	u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
+	user, srv, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := a.Hub.Request(ctx, s.NodeID, proto.ReqFilesMkdir, proto.FileReq{UUID: s.UUID, Path: in.Body.Path}); err != nil {
+	if _, err := a.Hub.Request(ctx, srv.NodeID, proto.ReqFilesMkdir, proto.FileReq{UUID: srv.UUID, Path: in.Body.Path}); err != nil {
 		return nil, nodeErr(err)
 	}
-	a.audit(ctx, u, "file.mkdir", s.UUID, in.Body.Path)
+	a.audit(ctx, user, "file.mkdir", srv.UUID, in.Body.Path)
 	return nil, nil
 }
 
 // pullFile serves POST /servers/{uuid}/files/pull.
 func (a *App) pullFile(ctx context.Context, in *filePullIn) (*transferOut, error) {
-	u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
+	user, srv, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
 	if err != nil {
 		return nil, err
 	}
-	c, cancel := context.WithTimeout(ctx, pullRequestTimeout)
+	opCtx, cancel := context.WithTimeout(ctx, pullRequestTimeout)
 	defer cancel()
-	raw, err := a.Hub.Request(c, s.NodeID, proto.ReqFilesPull, proto.Transfer{UUID: s.UUID, URL: in.Body.URL, Path: in.Body.Path})
+	raw, err := a.Hub.Request(opCtx, srv.NodeID, proto.ReqFilesPull, proto.Transfer{UUID: srv.UUID, URL: in.Body.URL, Path: in.Body.Path})
 	if err != nil {
 		return nil, nodeErr(err)
 	}
@@ -255,6 +255,6 @@ func (a *App) pullFile(ctx context.Context, in *filePullIn) (*transferOut, error
 	if err := decodeReply(raw, &out.Body); err != nil {
 		return nil, err
 	}
-	a.audit(ctx, u, "file.pull", s.UUID, truncate(in.Body.URL, 300)+" -> "+out.Body.Path)
+	a.audit(ctx, user, "file.pull", srv.UUID, truncate(in.Body.URL, 300)+" -> "+out.Body.Path)
 	return out, nil
 }

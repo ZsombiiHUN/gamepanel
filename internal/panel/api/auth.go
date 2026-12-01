@@ -68,42 +68,42 @@ func (a *App) login(ctx context.Context, in *loginIn) (*loginOut, error) {
 		a.audit(ctx, store.User{Email: email}, "login.blocked", email, "too many failures for this account")
 		return nil, huma.Error429TooManyRequests("too many failed attempts for this account, try again later")
 	}
-	u, err := a.Store.Login(ctx, email, in.Body.Password)
+	user, err := a.Store.Login(ctx, email, in.Body.Password)
 	if err != nil {
 		a.fails.add(email)
 		a.audit(ctx, store.User{Email: email}, "login.fail", email, "")
 		return nil, huma.Error401Unauthorized("invalid email or password")
 	}
 	method := store.MethodPassword
-	if u.TOTPEnabled {
+	if user.TOTPEnabled {
 		if in.Body.TOTPCode == "" {
 			// Password was right; tell the client to ask for the code.
 			// Not a failure, so it does not count against the account.
 			return nil, huma.Error401Unauthorized("totp_required")
 		}
-		kind, err := a.Store.VerifySecondFactor(ctx, u.ID, in.Body.TOTPCode)
+		kind, err := a.Store.VerifySecondFactor(ctx, user.ID, in.Body.TOTPCode)
 		if errors.Is(err, store.ErrSecondFactorLocked) {
-			a.audit(ctx, u, "login.blocked", email, "too many wrong two-factor codes in a row")
+			a.audit(ctx, user, "login.blocked", email, "too many wrong two-factor codes in a row")
 			return nil, huma.Error429TooManyRequests(err.Error())
 		}
 		if err != nil {
 			a.fails.add(email)
-			a.audit(ctx, u, "login.fail", email, "bad second factor")
+			a.audit(ctx, user, "login.fail", email, "bad second factor")
 			return nil, huma.Error401Unauthorized("invalid code")
 		}
 		method = store.MethodTOTP
 		if kind == "recovery" {
 			method = store.MethodRecovery
-			a.audit(ctx, u, "login.recovery_code", email, "a recovery code was used")
+			a.audit(ctx, user, "login.recovery_code", email, "a recovery code was used")
 		}
 	}
 	a.fails.reset(email)
-	a.audit(ctx, u, "login.ok", email, "")
-	tok, err := a.newSession(ctx, u.ID, method)
+	a.audit(ctx, user, "login.ok", email, "")
+	tok, err := a.newSession(ctx, user.ID, method)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("could not create session", err)
 	}
-	return &loginOut{Body: a.loginUser(u, method), SetCookie: sessionCookies(ctx, tok, a.Store.SessionMax)}, nil
+	return &loginOut{Body: a.loginUser(user, method), SetCookie: sessionCookies(ctx, tok, a.Store.SessionMax)}, nil
 }
 
 // logout serves POST /auth/logout.
@@ -117,19 +117,19 @@ func (a *App) logout(ctx context.Context, in *logoutIn) (*logoutOut, error) {
 			return nil, huma.Error500InternalServerError("could not sign out; try again", err)
 		}
 	}
-	if u, ok := userFrom(ctx); ok {
-		a.audit(ctx, u, "logout", u.Email, "")
+	if user, ok := userFrom(ctx); ok {
+		a.audit(ctx, user, "logout", user.Email, "")
 	}
 	return &logoutOut{SetCookie: sessionCookies(ctx, "", 0)}, nil
 }
 
 // me serves GET /auth/me.
 func (a *App) me(ctx context.Context, _ *struct{}) (*userOut, error) {
-	u, err := requireUser(ctx)
+	user, err := requireUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &userOut{Body: u}, nil
+	return &userOut{Body: user}, nil
 }
 
 // ---- account ----
@@ -175,15 +175,15 @@ func (a *App) registerAccount(api huma.API) {
 
 // changePassword serves POST /auth/password.
 func (a *App) changePassword(ctx context.Context, in *passwordIn) (*struct{}, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
 	// Same brute-force guard as login: the current password is a guess target too.
-	if a.fails.over(u.Email) {
+	if a.fails.over(user.Email) {
 		return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 	}
-	if u.TOTPEnabled {
+	if user.TOTPEnabled {
 		// With two-factor on, the password alone does not prove who
 		// is at the keyboard: ask for a code too, like creating an API
 		// key. The password and the new password's policy are checked
@@ -191,40 +191,40 @@ func (a *App) changePassword(ctx context.Context, in *passwordIn) (*struct{}, er
 		if in.Body.Code == "" {
 			return nil, huma.Error403Forbidden("totp_required")
 		}
-		if !a.Store.CheckPassword(ctx, u.ID, in.Body.Current) {
-			a.fails.add(u.Email)
-			a.audit(ctx, u, "password.change.fail", u.Email, "")
+		if !a.Store.CheckPassword(ctx, user.ID, in.Body.Current) {
+			a.fails.add(user.Email)
+			a.audit(ctx, user, "password.change.fail", user.Email, "")
 			return nil, huma.Error403Forbidden("current password is incorrect")
 		}
-		if err := store.ValidatePassword(in.Body.New, u.Email); err != nil {
+		if err := store.ValidatePassword(in.Body.New, user.Email); err != nil {
 			return nil, userErr(http.StatusUnprocessableEntity, err)
 		}
-		if err := a.confirmCode(ctx, u, in.Body.Code); err != nil {
+		if err := a.confirmCode(ctx, user, in.Body.Code); err != nil {
 			return nil, err
 		}
 	}
-	if err := a.Store.ChangePassword(ctx, u.ID, in.Body.Current, in.Body.New, sessionToken(ctx)); err != nil {
+	if err := a.Store.ChangePassword(ctx, user.ID, in.Body.Current, in.Body.New, sessionToken(ctx)); err != nil {
 		if errors.Is(err, store.ErrBadPassword) {
-			a.fails.add(u.Email)
-			a.audit(ctx, u, "password.change.fail", u.Email, "")
+			a.fails.add(user.Email)
+			a.audit(ctx, user, "password.change.fail", user.Email, "")
 			return nil, huma.Error403Forbidden("current password is incorrect")
 		}
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
-	a.audit(ctx, u, "password.change", u.Email, "other sessions revoked")
+	a.audit(ctx, user, "password.change", user.Email, "other sessions revoked")
 	return nil, nil
 }
 
 // revokeOtherSessions serves POST /auth/sessions/revoke-others.
 func (a *App) revokeOtherSessions(ctx context.Context, _ *struct{}) (*struct{}, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.Store.DeleteOtherSessions(ctx, u.ID, sessionToken(ctx)); err != nil {
+	if err := a.Store.DeleteOtherSessions(ctx, user.ID, sessionToken(ctx)); err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
-	a.audit(ctx, u, "sessions.revoke_others", u.Email, "")
+	a.audit(ctx, user, "sessions.revoke_others", user.Email, "")
 	return nil, nil
 }
 

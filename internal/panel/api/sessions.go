@@ -50,11 +50,11 @@ func (a *App) registerSessions(api huma.API) {
 
 // listSessions serves GET /auth/sessions.
 func (a *App) listSessions(ctx context.Context, _ *struct{}) (*sessionsOut, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
-	l, err := a.Store.ListSessions(ctx, u.ID, sessionToken(ctx))
+	l, err := a.Store.ListSessions(ctx, user.ID, sessionToken(ctx))
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
@@ -63,11 +63,11 @@ func (a *App) listSessions(ctx context.Context, _ *struct{}) (*sessionsOut, erro
 
 // revokeSession serves DELETE /auth/sessions/{id}.
 func (a *App) revokeSession(ctx context.Context, in *sessionIDIn) (*struct{}, error) {
-	u, err := requireSession(ctx)
+	user, err := requireSession(ctx)
 	if err != nil {
 		return nil, err
 	}
-	err = a.Store.DeleteSessionByID(ctx, u.ID, in.ID, sessionToken(ctx))
+	err = a.Store.DeleteSessionByID(ctx, user.ID, in.ID, sessionToken(ctx))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return nil, huma.Error404NotFound("session not found (it may have ended already)")
@@ -76,6 +76,6 @@ func (a *App) revokeSession(ctx context.Context, in *sessionIDIn) (*struct{}, er
 	case err != nil:
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
-	a.audit(ctx, u, "sessions.revoke", u.Email, "session "+in.ID[:8])
+	a.audit(ctx, user, "sessions.revoke", user.Email, "session "+in.ID[:8])
 	return nil, nil
 }
