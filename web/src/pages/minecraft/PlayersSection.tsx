@@ -10,12 +10,11 @@ import {
   listCommand,
   mcDate,
   parseList,
-  parseProperties,
-  setProperties,
   type BannedIP,
   type ListedPlayer,
   type ListKind,
 } from "../../lib/minecraft";
+import { parseProperties, setProperties } from "../../lib/serverProperties";
 import { refreshSoon, sendCommand, useServerFile, useWriteFile, type Can } from "./shared";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";

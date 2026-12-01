@@ -3,16 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Database, Eye, EyeOff, KeyRound, Plus, Trash2 } from "lucide-react";
 import { api, call, type components } from "../api/client";
 import { databasesQuery, invalidates, keys } from "../api/queries";
-import {
-  ConfirmDialog,
-  CopyButton,
-  Empty,
-  ErrorBox,
-  Field,
-  FormDialog,
-  Section,
-  Spinner,
-} from "../components/ui";
+import { CopyButton, Empty, ErrorBox, Field, Section, Spinner } from "../components/ui";
+import { ConfirmDialog, FormDialog } from "../components/dialogs";
 import { useTranslation } from "react-i18next";
 
 type DatabasesView = components["schemas"]["DatabasesView"];

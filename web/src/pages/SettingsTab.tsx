@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { api, call, type components } from "../api/client";
 import { invalidates, keys, meQuery } from "../api/queries";
-import { ErrorBox, Field, FormDialog, Section, SectionsWithNav } from "../components/ui";
+import { ErrorBox, Field, Section, SectionsWithNav } from "../components/ui";
+import { FormDialog } from "../components/dialogs";
 import { SftpConnect } from "./server/SftpConnect";
 import { DeleteDialog, SuspendSection } from "./server/SuspendDelete";
 import {

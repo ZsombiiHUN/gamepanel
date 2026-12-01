@@ -3,7 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Database, Plus, Trash2 } from "lucide-react";
 import { api, call } from "../api/client";
 import { databaseHostsQuery, invalidates, keys, nodesQuery } from "../api/queries";
-import { Empty, ErrorBox, Field, FormDialog, PageHeader, Pill, Spinner } from "../components/ui";
+import { Empty, ErrorBox, Field, PageHeader, Pill, Spinner } from "../components/ui";
+import { FormDialog } from "../components/dialogs";
 import { useTranslation } from "react-i18next";
 
 export function DatabaseHostsPage() {

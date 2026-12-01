@@ -9,7 +9,8 @@ import {
   keys,
   passkeysQuery,
 } from "../api/queries";
-import { ErrorBox, Field, FormDialog, Section } from "../components/ui";
+import { ErrorBox, Field, Section } from "../components/ui";
+import { FormDialog } from "../components/dialogs";
 import { PasswordField } from "../components/AuthFields";
 import { createPasskey, passkeyError, passkeysSupported } from "../lib/webauthn";
 import { useTranslation } from "react-i18next";

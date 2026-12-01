@@ -9,7 +9,8 @@ import type { Extension } from "@codemirror/state";
 import { ArrowLeft, Loader2, Save, Trash2 } from "lucide-react";
 import { api, ApiError, call } from "../api/client";
 import { fileQuery, invalidates, keys } from "../api/queries";
-import { ConfirmDialog, ErrorBox, Spinner } from "../components/ui";
+import { ErrorBox, Spinner } from "../components/ui";
+import { ConfirmDialog } from "../components/dialogs";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
 

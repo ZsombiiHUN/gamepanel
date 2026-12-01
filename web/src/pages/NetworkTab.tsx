@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Star, Trash2 } from "lucide-react";
 import { api, call, type components } from "../api/client";
 import { invalidates, keys, networkQuery } from "../api/queries";
-import { ErrorBox, FormDialog, Field, Pill, Section, Spinner } from "../components/ui";
+import { ErrorBox, Field, Pill, Section, Spinner } from "../components/ui";
+import { FormDialog } from "../components/dialogs";
 import { useTranslation } from "react-i18next";
 
 type NetworkView = components["schemas"]["NetworkView"];

@@ -11,7 +11,6 @@ import {
 } from "../api/queries";
 import {
   Avatar,
-  ConfirmDialog,
   CopyButton,
   Empty,
   ErrorBox,
@@ -20,6 +19,7 @@ import {
   Section,
   Spinner,
 } from "../components/ui";
+import { ConfirmDialog } from "../components/dialogs";
 import { areaSummary, roleOf } from "../lib/access";
 import { AccessChooser } from "./server/AccessChooser";
 import { useTranslation } from "react-i18next";

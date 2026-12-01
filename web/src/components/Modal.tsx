@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { useModalDialog } from "./ui";
+import { useModalDialog } from "./dialogs";
 import { useTranslation } from "react-i18next";
 
 /** A modal with a title and a close button, for content that is not a form. Esc closes it. */

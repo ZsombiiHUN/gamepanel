@@ -4,7 +4,8 @@ import { Ban } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api, call, type components } from "../../api/client";
 import { invalidates, keys } from "../../api/queries";
-import { ErrorBox, Field, FormDialog, Section } from "../../components/ui";
+import { ErrorBox, Field, Section } from "../../components/ui";
+import { FormDialog } from "../../components/dialogs";
 
 type ServerView = components["schemas"]["ServerView"];
 

@@ -22,9 +22,7 @@ import {
   refreshLater,
 } from "../api/queries";
 import {
-  ConfirmDialog,
   ErrorBox,
-  FormDialog,
   InfoList,
   Pill,
   Section,
@@ -32,6 +30,7 @@ import {
   Spinner,
   Avatar,
 } from "../components/ui";
+import { ConfirmDialog, FormDialog } from "../components/dialogs";
 import { IconSection, WorldSection } from "./minecraft/WorldSection";
 import { PlayersSection } from "./minecraft/PlayersSection";
 import { PropertiesSection } from "./minecraft/PropertiesSection";

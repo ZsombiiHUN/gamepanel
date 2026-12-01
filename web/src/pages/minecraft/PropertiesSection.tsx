@@ -8,7 +8,7 @@ import {
   PROPERTY_GROUPS,
   setProperties,
   type PropField,
-} from "../../lib/minecraft";
+} from "../../lib/serverProperties";
 import { Motd, useServerFile, useWriteFile, type Can } from "./shared";
 import { useTranslation } from "react-i18next";
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkField,
   detectProblem,
   javaOf,
   listCommand,
@@ -8,13 +7,11 @@ import {
   minecraftKind,
   motdLines,
   parseList,
-  parseProperties,
   pickJavaImage,
-  PROPERTY_GROUPS,
-  setProperties,
   startsRun,
   worldFolders,
 } from "./minecraft";
+import { checkField, parseProperties, PROPERTY_GROUPS, setProperties } from "./serverProperties";
 
 describe("minecraftKind", () => {
   it("reads the egg's features", () => {
