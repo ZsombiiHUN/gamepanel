@@ -111,211 +111,241 @@ func pteroRoutes(mux *http.ServeMux) func(pattern string, fn func(w http.Respons
 func (a *App) registerPtero(mux *http.ServeMux) {
 	h := pteroRoutes(mux)
 
-	h("GET /api/client/account", func(w http.ResponseWriter, r *http.Request) error {
-		u, err := requireUser(r.Context())
-		if err != nil {
-			return err
-		}
-		pteroJSON(w, 200, pteroObj{"user", map[string]any{
-			"id": u.ID, "admin": u.IsAdmin, "username": strings.Split(u.Email, "@")[0], "email": u.Email,
-			"first_name": "", "last_name": "", "language": "en",
-		}})
-		return nil
-	})
+	h("GET /api/client/account", a.clientAccount)
 
-	h("GET /api/client", func(w http.ResponseWriter, r *http.Request) error {
-		ctx := r.Context()
-		u, err := requireUser(ctx)
-		if err != nil {
-			return err
-		}
-		ss, err := a.Store.ListServers(ctx, u)
-		if err != nil {
-			return huma.Error500InternalServerError("db error", err)
-		}
-		data := []any{}
-		for _, s := range ss {
-			data = append(data, pteroObj{"server", a.pteroServerAttrs(ctx, u, s)})
-		}
-		pteroJSON(w, 200, map[string]any{
-			"object": "list", "data": data,
-			"meta": map[string]any{"pagination": map[string]any{"total": len(data), "count": len(data), "per_page": max(len(data), 50), "current_page": 1, "total_pages": 1, "links": map[string]any{}}},
-		})
-		return nil
-	})
+	h("GET /api/client", a.clientListServers)
 
-	h("GET /api/client/servers/{id}", func(w http.ResponseWriter, r *http.Request) error {
-		u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), "")
-		if err != nil {
-			return err
-		}
-		pteroJSON(w, 200, pteroObj{"server", a.pteroServerAttrs(r.Context(), u, s)})
-		return nil
-	})
+	h("GET /api/client/servers/{id}", a.clientGetServer)
 
-	h("GET /api/client/servers/{id}/resources", func(w http.ResponseWriter, r *http.Request) error {
-		_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermConsoleRead)
-		if err != nil {
-			return err
-		}
-		st, _ := a.Hub.Stats(s.UUID)
-		pteroJSON(w, 200, pteroObj{"stats", map[string]any{
-			"current_state": pteroState(a.Hub.State(s.UUID)), "is_suspended": s.Suspended,
-			"resources": map[string]any{"memory_bytes": st.MemBytes, "cpu_absolute": st.CPUPct, "disk_bytes": st.DiskBytes, "network_rx_bytes": 0, "network_tx_bytes": 0, "uptime": 0},
-		}})
-		return nil
-	})
+	h("GET /api/client/servers/{id}/resources", a.clientResources)
 
 	a.registerPteroControl(mux)
 	a.registerPteroFiles(mux)
 }
 
+// clientAccount serves GET /api/client/account.
+func (a *App) clientAccount(w http.ResponseWriter, r *http.Request) error {
+	u, err := requireUser(r.Context())
+	if err != nil {
+		return err
+	}
+	pteroJSON(w, 200, pteroObj{"user", map[string]any{
+		"id": u.ID, "admin": u.IsAdmin, "username": strings.Split(u.Email, "@")[0], "email": u.Email,
+		"first_name": "", "last_name": "", "language": "en",
+	}})
+	return nil
+}
+
+// clientListServers serves GET /api/client.
+func (a *App) clientListServers(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	u, err := requireUser(ctx)
+	if err != nil {
+		return err
+	}
+	ss, err := a.Store.ListServers(ctx, u)
+	if err != nil {
+		return huma.Error500InternalServerError("db error", err)
+	}
+	data := []any{}
+	for _, s := range ss {
+		data = append(data, pteroObj{"server", a.pteroServerAttrs(ctx, u, s)})
+	}
+	pteroJSON(w, 200, map[string]any{
+		"object": "list", "data": data,
+		"meta": map[string]any{"pagination": map[string]any{"total": len(data), "count": len(data), "per_page": max(len(data), 50), "current_page": 1, "total_pages": 1, "links": map[string]any{}}},
+	})
+	return nil
+}
+
+// clientGetServer serves GET /api/client/servers/{id}.
+func (a *App) clientGetServer(w http.ResponseWriter, r *http.Request) error {
+	u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), "")
+	if err != nil {
+		return err
+	}
+	pteroJSON(w, 200, pteroObj{"server", a.pteroServerAttrs(r.Context(), u, s)})
+	return nil
+}
+
+// clientResources serves GET /api/client/servers/{id}/resources.
+func (a *App) clientResources(w http.ResponseWriter, r *http.Request) error {
+	_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermConsoleRead)
+	if err != nil {
+		return err
+	}
+	st, _ := a.Hub.Stats(s.UUID)
+	pteroJSON(w, 200, pteroObj{"stats", map[string]any{
+		"current_state": pteroState(a.Hub.State(s.UUID)), "is_suspended": s.Suspended,
+		"resources": map[string]any{"memory_bytes": st.MemBytes, "cpu_absolute": st.CPUPct, "disk_bytes": st.DiskBytes, "network_rx_bytes": 0, "network_tx_bytes": 0, "uptime": 0},
+	}})
+	return nil
+}
+
 // registerPteroControl registers Pterodactyl-style power and console commands.
 func (a *App) registerPteroControl(mux *http.ServeMux) {
 	h := pteroRoutes(mux)
-	h("POST /api/client/servers/{id}/power", func(w http.ResponseWriter, r *http.Request) error {
-		u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermPower)
-		if err != nil {
-			return err
-		}
-		var in struct {
-			Signal string `json:"signal"`
-		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
-			return huma.Error422UnprocessableEntity("The request body must be JSON.")
-		}
-		switch in.Signal {
-		case "start", "stop", "restart", "kill":
-		default:
-			return huma.Error422UnprocessableEntity("The signal must be start, stop, restart or kill.")
-		}
-		if err := a.sendPower(r.Context(), u, s, in.Signal); err != nil {
-			return err
-		}
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	})
+	h("POST /api/client/servers/{id}/power", a.clientPower)
 
-	h("POST /api/client/servers/{id}/command", func(w http.ResponseWriter, r *http.Request) error {
-		u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermConsoleSend)
-		if err != nil {
-			return err
+	h("POST /api/client/servers/{id}/command", a.clientCommand)
+}
+
+// clientPower serves POST /api/client/servers/{id}/power.
+func (a *App) clientPower(w http.ResponseWriter, r *http.Request) error {
+	u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermPower)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Signal string `json:"signal"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
+		return huma.Error422UnprocessableEntity("The request body must be JSON.")
+	}
+	switch in.Signal {
+	case "start", "stop", "restart", "kill":
+	default:
+		return huma.Error422UnprocessableEntity("The signal must be start, stop, restart or kill.")
+	}
+	if err := a.sendPower(r.Context(), u, s, in.Signal); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// clientCommand serves POST /api/client/servers/{id}/command.
+func (a *App) clientCommand(w http.ResponseWriter, r *http.Request) error {
+	u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermConsoleSend)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Command string `json:"command"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&in); err != nil {
+		return huma.Error422UnprocessableEntity("The request body must be JSON.")
+	}
+	if in.Command == "" || len(in.Command) > 2048 || strings.ContainsAny(in.Command, "\r\n") {
+		return huma.Error422UnprocessableEntity("The command must be one line.")
+	}
+	if _, err := a.Hub.Request(r.Context(), s.NodeID, proto.ReqServerInput, proto.Input{UUID: s.UUID, Line: in.Command}); err != nil {
+		if proto.CodeOf(err) == proto.CodeConflict {
+			// Pterodactyl says 502 when the server is not running.
+			return huma.NewError(http.StatusBadGateway, "The server is not running.")
 		}
-		var in struct {
-			Command string `json:"command"`
-		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&in); err != nil {
-			return huma.Error422UnprocessableEntity("The request body must be JSON.")
-		}
-		if in.Command == "" || len(in.Command) > 2048 || strings.ContainsAny(in.Command, "\r\n") {
-			return huma.Error422UnprocessableEntity("The command must be one line.")
-		}
-		if _, err := a.Hub.Request(r.Context(), s.NodeID, proto.ReqServerInput, proto.Input{UUID: s.UUID, Line: in.Command}); err != nil {
-			if proto.CodeOf(err) == proto.CodeConflict {
-				// Pterodactyl says 502 when the server is not running.
-				return huma.NewError(http.StatusBadGateway, "The server is not running.")
-			}
-			return nodeErr(err)
-		}
-		a.audit(r.Context(), u, "server.command", s.UUID, truncate(in.Command, 200))
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	})
+		return nodeErr(err)
+	}
+	a.audit(r.Context(), u, "server.command", s.UUID, truncate(in.Command, 200))
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // registerPteroFiles registers Pterodactyl-style file and backup routes.
 func (a *App) registerPteroFiles(mux *http.ServeMux) {
 	h := pteroRoutes(mux)
-	h("GET /api/client/servers/{id}/files/list", func(w http.ResponseWriter, r *http.Request) error {
-		_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermFilesRead)
-		if err != nil {
-			return err
-		}
-		dir := r.URL.Query().Get("directory")
-		if dir == "" {
-			dir = "/"
-		}
-		raw, err := a.Hub.Request(r.Context(), s.NodeID, proto.ReqFilesList, proto.FileReq{UUID: s.UUID, Path: dir})
-		if err != nil {
-			return nodeErr(err)
-		}
-		var list []proto.FileInfo
-		if err := decodeReply(raw, &list); err != nil {
-			return err
-		}
-		data := []any{}
-		for _, f := range list {
-			mod := time.Unix(f.ModUnix, 0).UTC().Format(time.RFC3339)
-			data = append(data, pteroObj{"file_object", map[string]any{
-				"name": f.Name, "mode": modeString(f.Mode, f.Dir), "mode_bits": modeBits(f.Mode),
-				"size": f.Size, "is_file": !f.Dir, "is_symlink": f.Symlink, "mimetype": map[bool]string{true: "inode/directory", false: "application/octet-stream"}[f.Dir],
-				"created_at": mod, "modified_at": mod,
-			}})
-		}
-		pteroJSON(w, 200, map[string]any{"object": "list", "data": data})
-		return nil
-	})
+	h("GET /api/client/servers/{id}/files/list", a.clientListFiles)
 
-	h("GET /api/client/servers/{id}/files/contents", func(w http.ResponseWriter, r *http.Request) error {
-		_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermFilesRead)
-		if err != nil {
-			return err
-		}
-		b, err := a.readSmall(r.Context(), s.NodeID, s.UUID, r.URL.Query().Get("file"))
-		if err != nil {
-			return err
-		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		// text/plain with nosniff (set for every response in api.go): never rendered as HTML.
-		_, _ = w.Write(b) //nolint:gosec // G705: see above; a failed write means the client went away
-		return nil
-	})
+	h("GET /api/client/servers/{id}/files/contents", a.clientFileContents)
 
-	h("POST /api/client/servers/{id}/files/write", func(w http.ResponseWriter, r *http.Request) error {
-		u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermFilesWrite)
-		if err != nil {
-			return err
-		}
-		body, err := io.ReadAll(io.LimitReader(r.Body, 10<<20+1))
-		if err != nil || len(body) > 10<<20 {
-			return huma.Error422UnprocessableEntity("Files written this way can be at most 10 MB; use the upload endpoint for larger ones.")
-		}
-		p := r.URL.Query().Get("file")
-		if p == "" {
-			return huma.Error422UnprocessableEntity("Name the file.")
-		}
-		if err := a.writeSmall(r.Context(), s.NodeID, s.UUID, p, body); err != nil {
-			return err
-		}
-		a.audit(r.Context(), u, "file.write", s.UUID, p)
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	})
+	h("POST /api/client/servers/{id}/files/write", a.clientWriteFile)
 
-	h("GET /api/client/servers/{id}/backups", func(w http.ResponseWriter, r *http.Request) error {
-		_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermBackupsRead)
-		if err != nil {
-			return err
+	h("GET /api/client/servers/{id}/backups", a.clientListBackups)
+}
+
+// clientListFiles serves GET /api/client/servers/{id}/files/list.
+func (a *App) clientListFiles(w http.ResponseWriter, r *http.Request) error {
+	_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermFilesRead)
+	if err != nil {
+		return err
+	}
+	dir := r.URL.Query().Get("directory")
+	if dir == "" {
+		dir = "/"
+	}
+	raw, err := a.Hub.Request(r.Context(), s.NodeID, proto.ReqFilesList, proto.FileReq{UUID: s.UUID, Path: dir})
+	if err != nil {
+		return nodeErr(err)
+	}
+	var list []proto.FileInfo
+	if err := decodeReply(raw, &list); err != nil {
+		return err
+	}
+	data := []any{}
+	for _, f := range list {
+		mod := time.Unix(f.ModUnix, 0).UTC().Format(time.RFC3339)
+		data = append(data, pteroObj{"file_object", map[string]any{
+			"name": f.Name, "mode": modeString(f.Mode, f.Dir), "mode_bits": modeBits(f.Mode),
+			"size": f.Size, "is_file": !f.Dir, "is_symlink": f.Symlink, "mimetype": map[bool]string{true: "inode/directory", false: "application/octet-stream"}[f.Dir],
+			"created_at": mod, "modified_at": mod,
+		}})
+	}
+	pteroJSON(w, 200, map[string]any{"object": "list", "data": data})
+	return nil
+}
+
+// clientFileContents serves GET /api/client/servers/{id}/files/contents.
+func (a *App) clientFileContents(w http.ResponseWriter, r *http.Request) error {
+	_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermFilesRead)
+	if err != nil {
+		return err
+	}
+	b, err := a.readSmall(r.Context(), s.NodeID, s.UUID, r.URL.Query().Get("file"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	// text/plain with nosniff (set for every response in api.go): never rendered as HTML.
+	_, _ = w.Write(b) //nolint:gosec // G705: see above; a failed write means the client went away
+	return nil
+}
+
+// clientWriteFile serves POST /api/client/servers/{id}/files/write.
+func (a *App) clientWriteFile(w http.ResponseWriter, r *http.Request) error {
+	u, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermFilesWrite)
+	if err != nil {
+		return err
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 10<<20+1))
+	if err != nil || len(body) > 10<<20 {
+		return huma.Error422UnprocessableEntity("Files written this way can be at most 10 MB; use the upload endpoint for larger ones.")
+	}
+	p := r.URL.Query().Get("file")
+	if p == "" {
+		return huma.Error422UnprocessableEntity("Name the file.")
+	}
+	if err := a.writeSmall(r.Context(), s.NodeID, s.UUID, p, body); err != nil {
+		return err
+	}
+	a.audit(r.Context(), u, "file.write", s.UUID, p)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// clientListBackups serves GET /api/client/servers/{id}/backups.
+func (a *App) clientListBackups(w http.ResponseWriter, r *http.Request) error {
+	_, s, err := a.pteroServer(r.Context(), r.PathValue("id"), PermBackupsRead)
+	if err != nil {
+		return err
+	}
+	bs, err := a.Store.ListBackups(r.Context(), s.UUID)
+	if err != nil {
+		return huma.Error500InternalServerError("db error", err)
+	}
+	data := []any{}
+	for _, b := range bs {
+		var done any
+		if b.CompletedAt > 0 {
+			done = time.Unix(b.CompletedAt, 0).UTC().Format(time.RFC3339)
 		}
-		bs, err := a.Store.ListBackups(r.Context(), s.UUID)
-		if err != nil {
-			return huma.Error500InternalServerError("db error", err)
-		}
-		data := []any{}
-		for _, b := range bs {
-			var done any
-			if b.CompletedAt > 0 {
-				done = time.Unix(b.CompletedAt, 0).UTC().Format(time.RFC3339)
-			}
-			data = append(data, pteroObj{"backup", map[string]any{
-				"uuid": b.UUID, "is_successful": b.Status == store.BackupOK, "is_locked": b.Locked, "name": b.Name,
-				"ignored_files": store.IgnoreList(b.Ignore), "checksum": "sha256:" + b.SHA256, "bytes": b.Size,
-				"created_at": time.Unix(b.CreatedAt, 0).UTC().Format(time.RFC3339), "completed_at": done,
-			}})
-		}
-		pteroJSON(w, 200, map[string]any{"object": "list", "data": data})
-		return nil
-	})
+		data = append(data, pteroObj{"backup", map[string]any{
+			"uuid": b.UUID, "is_successful": b.Status == store.BackupOK, "is_locked": b.Locked, "name": b.Name,
+			"ignored_files": store.IgnoreList(b.Ignore), "checksum": "sha256:" + b.SHA256, "bytes": b.Size,
+			"created_at": time.Unix(b.CreatedAt, 0).UTC().Format(time.RFC3339), "completed_at": done,
+		}})
+	}
+	pteroJSON(w, 200, map[string]any{"object": "list", "data": data})
+	return nil
 }
 
 // modeString is "-rw-r--r--" style, as Pterodactyl shows it.

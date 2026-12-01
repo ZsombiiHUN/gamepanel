@@ -77,178 +77,233 @@ func dbErr(msg string, err error) error {
 
 func (a *App) registerDatabases(api huma.API) {
 	// ---- admin: database hosts ----
-	huma.Register(api, huma.Operation{OperationID: "listDatabaseHosts", Method: "GET", Path: "/database-hosts", Summary: "List database hosts (admin)"},
-		func(ctx context.Context, _ *struct{}) (*hostListOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			hs, err := a.Store.ListDatabaseHosts(ctx)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &hostListOut{Body: hs}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listDatabaseHosts",
+		Method:      "GET",
+		Path:        "/database-hosts",
+		Summary:     "List database hosts (admin)",
+	}, a.listDatabaseHosts)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "createDatabaseHost", Method: "POST", Path: "/database-hosts",
-		Summary: "Add a database host (admin; the connection is tested first)", DefaultStatus: 201,
-	},
-		func(ctx context.Context, in *hostCreateIn) (*hostOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			b := in.Body
-			if b.Port == 0 {
-				b.Port = 3306
-			}
-			c, cancel := context.WithTimeout(ctx, dbTimeout)
-			defer cancel()
-			if _, err := dbhost.Check(c, dbhost.Host{Host: b.Host, Port: b.Port, Username: b.Username, Password: b.Password}); err != nil {
-				return nil, huma.Error422UnprocessableEntity("could not connect: " + dbhost.Friendly(err))
-			}
-			h, err := a.Store.CreateDatabaseHost(ctx, store.DatabaseHost{
-				Name: strings.TrimSpace(b.Name), Host: b.Host, Port: b.Port,
-				Username: b.Username, MaxDatabases: b.MaxDatabases, NodeID: b.NodeID,
-			}, b.Password)
-			if err != nil {
-				return nil, userErr(http.StatusConflict, err)
-			}
-			a.audit(ctx, u, "database_host.create", strconv.FormatInt(h.ID, 10), h.Name+" "+h.Host)
-			return &hostOut{Body: h}, nil
-		})
+		OperationID:   "createDatabaseHost",
+		Method:        "POST",
+		Path:          "/database-hosts",
+		Summary:       "Add a database host (admin; the connection is tested first)",
+		DefaultStatus: 201,
+	}, a.createDatabaseHost)
 
-	huma.Register(api, huma.Operation{OperationID: "deleteDatabaseHost", Method: "DELETE", Path: "/database-hosts/{id}", Summary: "Remove a database host with no databases (admin)", DefaultStatus: 204},
-		func(ctx context.Context, in *hostIDIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.DeleteDatabaseHost(ctx, in.ID); err != nil {
-				if errors.Is(err, store.ErrNotFound) {
-					return nil, huma.Error404NotFound("database host not found")
-				}
-				return nil, userErr(http.StatusConflict, err)
-			}
-			a.audit(ctx, u, "database_host.delete", strconv.FormatInt(in.ID, 10), "")
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "deleteDatabaseHost",
+		Method:        "DELETE",
+		Path:          "/database-hosts/{id}",
+		Summary:       "Remove a database host with no databases (admin)",
+		DefaultStatus: 204,
+	}, a.deleteDatabaseHost)
 
 	// ---- per server ----
-	huma.Register(api, huma.Operation{OperationID: "listDatabases", Method: "GET", Path: "/servers/{uuid}/databases", Summary: "List a server's databases"},
-		func(ctx context.Context, in *uuidIn) (*databasesOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesRead)
-			if err != nil {
-				return nil, err
-			}
-			return a.databasesFor(ctx, u, s)
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listDatabases",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/databases",
+		Summary:     "List a server's databases",
+	}, a.listDatabases)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "createDatabase", Method: "POST", Path: "/servers/{uuid}/databases",
-		Summary: "Create a database and its user", Description: "The reply holds the password; it can be shown again later.", DefaultStatus: 201,
-	},
-		func(ctx context.Context, in *databaseCreateIn) (*databaseSecretOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
-			if err != nil {
-				return nil, err
-			}
-			remote := strings.TrimSpace(in.Body.Remote)
-			if remote == "" {
-				remote = "%"
-			}
-			if !dbhost.RemoteRe.MatchString(remote) {
-				return nil, huma.Error422UnprocessableEntity("connections from: use %, an address, or a pattern such as 10.0.0.%")
-			}
-			hostID, err := a.Store.PickDatabaseHost(ctx, s.NodeID)
-			if err != nil {
-				return nil, userErr(http.StatusConflict, err)
-			}
-			prefix := "s" + strings.ReplaceAll(s.UUID, "-", "")[:8] + "_"
-			d := store.ServerDatabase{HostID: hostID, Name: prefix + in.Body.Name, Username: "u" + prefix[1:] + dbhost.Token(8), Remote: remote}
-			password := dbhost.Password(24)
-			d, err = a.Store.ReserveDatabase(ctx, s.UUID, d, password, u.IsAdmin)
-			if err != nil {
-				return nil, userErr(http.StatusConflict, err)
-			}
-			h, err := a.Store.HostWithSecret(ctx, hostID)
-			if err == nil {
-				c, cancel := context.WithTimeout(ctx, dbTimeout)
-				err = dbhost.Create(c, hostOf(h), d.Name, d.Username, password, remote)
-				cancel()
-			}
-			if err != nil {
-				if derr := a.Store.DeleteServerDatabase(ctx, d.ID); derr != nil {
-					a.Log.ErrorContext(ctx, "could not release a database reservation", "database", d.ID, "err", derr)
-				}
-				return nil, dbErr("creating a database failed", err)
-			}
-			a.audit(ctx, u, "database.create", s.UUID, d.Name)
-			d, _ = a.Store.GetServerDatabase(ctx, s.UUID, d.ID)
-			return &databaseSecretOut{Body: databaseSecret{ServerDatabase: d, Password: password}}, nil
-		})
+		OperationID:   "createDatabase",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/databases",
+		Summary:       "Create a database and its user",
+		Description:   "The reply holds the password; it can be shown again later.",
+		DefaultStatus: 201,
+	}, a.createDatabase)
 
-	huma.Register(api, huma.Operation{OperationID: "databasePassword", Method: "GET", Path: "/servers/{uuid}/databases/{id}/password", Summary: "Show a database's password"},
-		func(ctx context.Context, in *databaseIn) (*databaseSecretOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
-			if err != nil {
-				return nil, err
-			}
-			d, err := a.Store.GetServerDatabase(ctx, s.UUID, in.ID)
-			if err != nil {
-				return nil, huma.Error404NotFound("database not found")
-			}
-			pw, err := a.Store.DatabasePassword(ctx, d.ID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not read the password", err)
-			}
-			a.audit(ctx, u, "database.password.view", s.UUID, d.Name)
-			return &databaseSecretOut{Body: databaseSecret{ServerDatabase: d, Password: pw}}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "databasePassword",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/databases/{id}/password",
+		Summary:     "Show a database's password",
+	}, a.databasePassword)
 
-	huma.Register(api, huma.Operation{OperationID: "rotateDatabasePassword", Method: "POST", Path: "/servers/{uuid}/databases/{id}/rotate", Summary: "Give a database a new password"},
-		func(ctx context.Context, in *databaseIn) (*databaseSecretOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
-			if err != nil {
-				return nil, err
-			}
-			d, err := a.Store.GetServerDatabase(ctx, s.UUID, in.ID)
-			if err != nil {
-				return nil, huma.Error404NotFound("database not found")
-			}
-			h, err := a.Store.HostWithSecret(ctx, d.HostID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not load the database host", err)
-			}
-			pw := dbhost.Password(24)
-			c, cancel := context.WithTimeout(ctx, dbTimeout)
-			defer cancel()
-			if err := dbhost.SetPassword(c, hostOf(h), d.Username, d.Remote, pw); err != nil {
-				return nil, dbErr("rotating a database password failed", err)
-			}
-			if err := a.Store.SetDatabasePassword(ctx, d.ID, pw); err != nil {
-				return nil, huma.Error500InternalServerError("the password changed but could not be saved; rotate it again", err)
-			}
-			a.audit(ctx, u, "database.password.rotate", s.UUID, d.Name)
-			return &databaseSecretOut{Body: databaseSecret{ServerDatabase: d, Password: pw}}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "rotateDatabasePassword",
+		Method:      "POST",
+		Path:        "/servers/{uuid}/databases/{id}/rotate",
+		Summary:     "Give a database a new password",
+	}, a.rotateDatabasePassword)
 
-	huma.Register(api, huma.Operation{OperationID: "deleteDatabase", Method: "DELETE", Path: "/servers/{uuid}/databases/{id}", Summary: "Delete a database and its user", DefaultStatus: 204},
-		func(ctx context.Context, in *databaseIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
-			if err != nil {
-				return nil, err
-			}
-			d, err := a.Store.GetServerDatabase(ctx, s.UUID, in.ID)
-			if err != nil {
-				return nil, huma.Error404NotFound("database not found")
-			}
-			if err := a.dropDatabase(ctx, d); err != nil {
-				return nil, err
-			}
-			a.audit(ctx, u, "database.delete", s.UUID, d.Name)
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "deleteDatabase",
+		Method:        "DELETE",
+		Path:          "/servers/{uuid}/databases/{id}",
+		Summary:       "Delete a database and its user",
+		DefaultStatus: 204,
+	}, a.deleteDatabase)
+}
+
+// listDatabaseHosts serves GET /database-hosts.
+func (a *App) listDatabaseHosts(ctx context.Context, _ *struct{}) (*hostListOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	hs, err := a.Store.ListDatabaseHosts(ctx)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &hostListOut{Body: hs}, nil
+}
+
+// createDatabaseHost serves POST /database-hosts.
+func (a *App) createDatabaseHost(ctx context.Context, in *hostCreateIn) (*hostOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := in.Body
+	if b.Port == 0 {
+		b.Port = 3306
+	}
+	c, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	if _, err := dbhost.Check(c, dbhost.Host{Host: b.Host, Port: b.Port, Username: b.Username, Password: b.Password}); err != nil {
+		return nil, huma.Error422UnprocessableEntity("could not connect: " + dbhost.Friendly(err))
+	}
+	h, err := a.Store.CreateDatabaseHost(ctx, store.DatabaseHost{
+		Name: strings.TrimSpace(b.Name), Host: b.Host, Port: b.Port,
+		Username: b.Username, MaxDatabases: b.MaxDatabases, NodeID: b.NodeID,
+	}, b.Password)
+	if err != nil {
+		return nil, userErr(http.StatusConflict, err)
+	}
+	a.audit(ctx, u, "database_host.create", strconv.FormatInt(h.ID, 10), h.Name+" "+h.Host)
+	return &hostOut{Body: h}, nil
+}
+
+// deleteDatabaseHost serves DELETE /database-hosts/{id}.
+func (a *App) deleteDatabaseHost(ctx context.Context, in *hostIDIn) (*struct{}, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.DeleteDatabaseHost(ctx, in.ID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, huma.Error404NotFound("database host not found")
+		}
+		return nil, userErr(http.StatusConflict, err)
+	}
+	a.audit(ctx, u, "database_host.delete", strconv.FormatInt(in.ID, 10), "")
+	return nil, nil
+}
+
+// listDatabases serves GET /servers/{uuid}/databases.
+func (a *App) listDatabases(ctx context.Context, in *uuidIn) (*databasesOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesRead)
+	if err != nil {
+		return nil, err
+	}
+	return a.databasesFor(ctx, u, s)
+}
+
+// createDatabase serves POST /servers/{uuid}/databases.
+func (a *App) createDatabase(ctx context.Context, in *databaseCreateIn) (*databaseSecretOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
+	if err != nil {
+		return nil, err
+	}
+	remote := strings.TrimSpace(in.Body.Remote)
+	if remote == "" {
+		remote = "%"
+	}
+	if !dbhost.RemoteRe.MatchString(remote) {
+		return nil, huma.Error422UnprocessableEntity("connections from: use %, an address, or a pattern such as 10.0.0.%")
+	}
+	hostID, err := a.Store.PickDatabaseHost(ctx, s.NodeID)
+	if err != nil {
+		return nil, userErr(http.StatusConflict, err)
+	}
+	prefix := "s" + strings.ReplaceAll(s.UUID, "-", "")[:8] + "_"
+	d := store.ServerDatabase{HostID: hostID, Name: prefix + in.Body.Name, Username: "u" + prefix[1:] + dbhost.Token(8), Remote: remote}
+	password := dbhost.Password(24)
+	d, err = a.Store.ReserveDatabase(ctx, s.UUID, d, password, u.IsAdmin)
+	if err != nil {
+		return nil, userErr(http.StatusConflict, err)
+	}
+	h, err := a.Store.HostWithSecret(ctx, hostID)
+	if err == nil {
+		c, cancel := context.WithTimeout(ctx, dbTimeout)
+		err = dbhost.Create(c, hostOf(h), d.Name, d.Username, password, remote)
+		cancel()
+	}
+	if err != nil {
+		if derr := a.Store.DeleteServerDatabase(ctx, d.ID); derr != nil {
+			a.Log.ErrorContext(ctx, "could not release a database reservation", "database", d.ID, "err", derr)
+		}
+		return nil, dbErr("creating a database failed", err)
+	}
+	a.audit(ctx, u, "database.create", s.UUID, d.Name)
+	d, _ = a.Store.GetServerDatabase(ctx, s.UUID, d.ID)
+	return &databaseSecretOut{Body: databaseSecret{ServerDatabase: d, Password: password}}, nil
+}
+
+// databasePassword serves GET /servers/{uuid}/databases/{id}/password.
+func (a *App) databasePassword(ctx context.Context, in *databaseIn) (*databaseSecretOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
+	if err != nil {
+		return nil, err
+	}
+	d, err := a.Store.GetServerDatabase(ctx, s.UUID, in.ID)
+	if err != nil {
+		return nil, huma.Error404NotFound("database not found")
+	}
+	pw, err := a.Store.DatabasePassword(ctx, d.ID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not read the password", err)
+	}
+	a.audit(ctx, u, "database.password.view", s.UUID, d.Name)
+	return &databaseSecretOut{Body: databaseSecret{ServerDatabase: d, Password: pw}}, nil
+}
+
+// rotateDatabasePassword serves POST /servers/{uuid}/databases/{id}/rotate.
+func (a *App) rotateDatabasePassword(ctx context.Context, in *databaseIn) (*databaseSecretOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
+	if err != nil {
+		return nil, err
+	}
+	d, err := a.Store.GetServerDatabase(ctx, s.UUID, in.ID)
+	if err != nil {
+		return nil, huma.Error404NotFound("database not found")
+	}
+	h, err := a.Store.HostWithSecret(ctx, d.HostID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not load the database host", err)
+	}
+	pw := dbhost.Password(24)
+	c, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	if err := dbhost.SetPassword(c, hostOf(h), d.Username, d.Remote, pw); err != nil {
+		return nil, dbErr("rotating a database password failed", err)
+	}
+	if err := a.Store.SetDatabasePassword(ctx, d.ID, pw); err != nil {
+		return nil, huma.Error500InternalServerError("the password changed but could not be saved; rotate it again", err)
+	}
+	a.audit(ctx, u, "database.password.rotate", s.UUID, d.Name)
+	return &databaseSecretOut{Body: databaseSecret{ServerDatabase: d, Password: pw}}, nil
+}
+
+// deleteDatabase serves DELETE /servers/{uuid}/databases/{id}.
+func (a *App) deleteDatabase(ctx context.Context, in *databaseIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermDatabasesManage)
+	if err != nil {
+		return nil, err
+	}
+	d, err := a.Store.GetServerDatabase(ctx, s.UUID, in.ID)
+	if err != nil {
+		return nil, huma.Error404NotFound("database not found")
+	}
+	if err := a.dropDatabase(ctx, d); err != nil {
+		return nil, err
+	}
+	a.audit(ctx, u, "database.delete", s.UUID, d.Name)
+	return nil, nil
 }
 
 // dropDatabase removes a database from its host, then its record.

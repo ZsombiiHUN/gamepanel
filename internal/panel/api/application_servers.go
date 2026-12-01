@@ -188,68 +188,77 @@ func (a *App) writeAppServer(w http.ResponseWriter, r *http.Request, status int,
 func (a *App) registerAppServers(mux *http.ServeMux) {
 	h := a.appRoute(mux)
 
-	h("GET /api/application/servers", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		ctx := r.Context()
-		all, err := a.Store.ListServers(ctx, u)
-		if err != nil {
-			return err
-		}
-		metas, err := a.Store.ServerMetas(ctx)
-		if err != nil {
-			return err
-		}
-		q := r.URL.Query()
-		match := func(s store.Server) bool {
-			if v := q.Get("filter[external_id]"); v != "" && s.ExternalID != v {
-				return false
-			}
-			if v := q.Get("filter[uuid]"); v != "" && s.UUID != v {
-				return false
-			}
-			if v := q.Get("filter[uuidShort]"); v != "" && s.UUID[:8] != v {
-				return false
-			}
-			if v := q.Get("filter[name]"); v != "" && !strings.Contains(strings.ToLower(s.Name), strings.ToLower(v)) {
-				return false
-			}
-			return true
-		}
-		var list []store.Server
-		for _, s := range all {
-			if match(s) {
-				list = append(list, s)
-			}
-		}
-		// By id, as Pterodactyl lists them.
-		slices.SortFunc(list, func(x, y store.Server) int { return cmp.Compare(metas[x.UUID].ID, metas[y.UUID].ID) })
-		p := pageOf(r)
-		l, inc := a.lookups(ctx), includes(r)
-		items := []any{}
-		for _, s := range pageSlice(list, p) {
-			items = append(items, l.appServer(s, metas[s.UUID], inc))
-		}
-		pteroList(w, "server", items, len(list), p)
-		return nil
-	})
+	h("GET /api/application/servers", a.appListServers)
 
-	h("GET /api/application/servers/{id}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		s, m, err := a.appServerByID(r)
-		if err != nil {
-			return err
-		}
-		pteroJSON(w, http.StatusOK, pteroObj{"server", a.lookups(r.Context()).appServer(s, m, includes(r))})
-		return nil
-	})
+	h("GET /api/application/servers/{id}", a.appGetServer)
 
-	h("GET /api/application/servers/external/{external}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		s, err := a.Store.ServerByExternalID(r.Context(), r.PathValue("external"))
-		if err != nil {
-			return notFound()
-		}
-		return a.writeAppServer(w, r, http.StatusOK, s)
-	})
+	h("GET /api/application/servers/external/{external}", a.appGetServerByExternalID)
 
 	h("POST /api/application/servers", a.appCreateServer)
+}
+
+// appListServers serves GET /api/application/servers.
+func (a *App) appListServers(w http.ResponseWriter, r *http.Request, u store.User) error {
+	ctx := r.Context()
+	all, err := a.Store.ListServers(ctx, u)
+	if err != nil {
+		return err
+	}
+	metas, err := a.Store.ServerMetas(ctx)
+	if err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	match := func(s store.Server) bool {
+		if v := q.Get("filter[external_id]"); v != "" && s.ExternalID != v {
+			return false
+		}
+		if v := q.Get("filter[uuid]"); v != "" && s.UUID != v {
+			return false
+		}
+		if v := q.Get("filter[uuidShort]"); v != "" && s.UUID[:8] != v {
+			return false
+		}
+		if v := q.Get("filter[name]"); v != "" && !strings.Contains(strings.ToLower(s.Name), strings.ToLower(v)) {
+			return false
+		}
+		return true
+	}
+	var list []store.Server
+	for _, s := range all {
+		if match(s) {
+			list = append(list, s)
+		}
+	}
+	// By id, as Pterodactyl lists them.
+	slices.SortFunc(list, func(x, y store.Server) int { return cmp.Compare(metas[x.UUID].ID, metas[y.UUID].ID) })
+	p := pageOf(r)
+	l, inc := a.lookups(ctx), includes(r)
+	items := []any{}
+	for _, s := range pageSlice(list, p) {
+		items = append(items, l.appServer(s, metas[s.UUID], inc))
+	}
+	pteroList(w, "server", items, len(list), p)
+	return nil
+}
+
+// appGetServer serves GET /api/application/servers/{id}.
+func (a *App) appGetServer(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	s, m, err := a.appServerByID(r)
+	if err != nil {
+		return err
+	}
+	pteroJSON(w, http.StatusOK, pteroObj{"server", a.lookups(r.Context()).appServer(s, m, includes(r))})
+	return nil
+}
+
+// appGetServerByExternalID serves GET /api/application/servers/external/{external}.
+func (a *App) appGetServerByExternalID(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	s, err := a.Store.ServerByExternalID(r.Context(), r.PathValue("external"))
+	if err != nil {
+		return notFound()
+	}
+	return a.writeAppServer(w, r, http.StatusOK, s)
 }
 
 type appLimitsIn struct {

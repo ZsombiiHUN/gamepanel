@@ -168,298 +168,386 @@ type fileWriteIn struct {
 }
 
 func (a *App) registerServers(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "listServers", Method: "GET", Path: "/servers", Summary: "List servers you can access"},
-		func(ctx context.Context, in *listServersIn) (*serverListOut, error) {
-			u, err := requireUser(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if in.ExternalID != "" {
-				if !u.IsAdmin {
-					return nil, huma.Error403Forbidden("admin only")
-				}
-				out := &serverListOut{Body: []serverView{}}
-				s, err := a.Store.ServerByExternalID(ctx, in.ExternalID)
-				if errors.Is(err, store.ErrNotFound) {
-					return out, nil
-				} else if err != nil {
-					return nil, huma.Error500InternalServerError("db error", err)
-				}
-				v := a.viewWith(s, allPermissions(), true, true)
-				a.label(ctx, &v)
-				out.Body = append(out.Body, v)
-				return out, nil
-			}
-			ss, err := a.Store.ListServers(ctx, u)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			// One query for every server shared with the caller, not one per server.
-			shared, err := a.Store.SubuserServers(ctx, u.ID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			out := &serverListOut{Body: []serverView{}}
-			for _, s := range ss {
-				switch {
-				case u.IsAdmin:
-					out.Body = append(out.Body, a.viewWith(s, allPermissions(), true, true))
-				case s.Suspended: // only admins may use it
-					out.Body = append(out.Body, a.viewWith(s, []string{}, s.OwnerID == u.ID, false))
-				case s.OwnerID == u.ID:
-					out.Body = append(out.Body, a.viewWith(s, allPermissions(), true, false))
-				default:
-					out.Body = append(out.Body, a.viewWith(s, shared[s.UUID], false, false))
-				}
-			}
-			ptrs := make([]*serverView, len(out.Body))
-			for i := range out.Body {
-				ptrs[i] = &out.Body[i]
-			}
-			a.label(ctx, ptrs...)
-			return out, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listServers",
+		Method:      "GET",
+		Path:        "/servers",
+		Summary:     "List servers you can access",
+	}, a.listServers)
 
 	a.registerServerCreate(api)
 }
 
+// listServers serves GET /servers.
+func (a *App) listServers(ctx context.Context, in *listServersIn) (*serverListOut, error) {
+	u, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if in.ExternalID != "" {
+		if !u.IsAdmin {
+			return nil, huma.Error403Forbidden("admin only")
+		}
+		out := &serverListOut{Body: []serverView{}}
+		s, err := a.Store.ServerByExternalID(ctx, in.ExternalID)
+		if errors.Is(err, store.ErrNotFound) {
+			return out, nil
+		} else if err != nil {
+			return nil, huma.Error500InternalServerError("db error", err)
+		}
+		v := a.viewWith(s, allPermissions(), true, true)
+		a.label(ctx, &v)
+		out.Body = append(out.Body, v)
+		return out, nil
+	}
+	ss, err := a.Store.ListServers(ctx, u)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	// One query for every server shared with the caller, not one per server.
+	shared, err := a.Store.SubuserServers(ctx, u.ID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	out := &serverListOut{Body: []serverView{}}
+	for _, s := range ss {
+		switch {
+		case u.IsAdmin:
+			out.Body = append(out.Body, a.viewWith(s, allPermissions(), true, true))
+		case s.Suspended: // only admins may use it
+			out.Body = append(out.Body, a.viewWith(s, []string{}, s.OwnerID == u.ID, false))
+		case s.OwnerID == u.ID:
+			out.Body = append(out.Body, a.viewWith(s, allPermissions(), true, false))
+		default:
+			out.Body = append(out.Body, a.viewWith(s, shared[s.UUID], false, false))
+		}
+	}
+	ptrs := make([]*serverView, len(out.Body))
+	for i := range out.Body {
+		ptrs[i] = &out.Body[i]
+	}
+	a.label(ctx, ptrs...)
+	return out, nil
+}
+
 // registerServerCreate registers creating a server.
 func (a *App) registerServerCreate(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "createServer", Method: "POST", Path: "/servers", Summary: "Create a server", DefaultStatus: 201},
-		func(ctx context.Context, in *serverCreateIn) (*serverCreateOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			b := in.Body
-			b.ExternalID = strings.TrimSpace(b.ExternalID)
-			// A retry of a create that went through: hand back the first one.
-			if out, err := a.existingCreate(ctx, u, b.ExternalID); out != nil || err != nil {
-				return out, err
-			}
-			name, err := serverName(b.Name)
-			if err != nil {
-				return nil, err
-			}
-			if b.OwnerID == 0 {
-				b.OwnerID = u.ID
-			}
-			if _, err := a.Store.GetUser(ctx, b.OwnerID); errors.Is(err, store.ErrNotFound) {
-				return nil, huma.Error422UnprocessableEntity("there is no account with that owner id")
-			} else if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			egg, err := a.Store.GetEgg(ctx, b.EggID)
-			if err != nil {
-				return nil, huma.Error422UnprocessableEntity("unknown egg")
-			}
-			if err := checkCreateEnv(egg, b.Env); err != nil {
-				return nil, err
-			}
-			candidates := b.NodeIDs
-			if len(b.LocationIDs) > 0 && b.NodeID == 0 {
-				in, err := a.nodesIn(ctx, b.LocationIDs)
-				if err != nil {
-					return nil, err
-				}
-				if len(candidates) > 0 {
-					in = slices.DeleteFunc(in, func(id int64) bool { return !slices.Contains(candidates, id) })
-				}
-				if len(in) == 0 {
-					return nil, huma.Error422UnprocessableEntity("no node is in those locations")
-				}
-				candidates = in
-			}
-			s, err := a.createServer(ctx, u, newServer{
-				Server: store.Server{
-					UUID: newUUID(), Name: name, OwnerID: b.OwnerID, NodeID: b.NodeID, EggID: b.EggID,
-					Port: b.Port, Env: b.Env, ExternalID: b.ExternalID,
-					Limits: store.Limits{
-						MemoryMB: b.MemoryMB, SwapMB: b.SwapMB, CPUPct: b.CPUPct, CPUSet: b.CPUSet,
-						PidsLimit: b.PidsLimit, IOWeight: b.IOWeight, DiskMB: b.DiskMB, BackupLimit: b.BackupLimit, PortLimit: b.PortLimit, DatabaseLimit: b.DatabaseLimit, BandwidthMbit: b.BandwidthMbit,
-					},
-				},
-				Candidates: candidates,
-				Start:      b.StartOnCompletion,
-			})
-			if errors.Is(err, store.ErrExternalIDTaken) {
-				// The same create, sent twice at once: the other one won.
-				if out, err := a.existingCreate(ctx, u, b.ExternalID); out != nil || err != nil {
-					return out, err
-				}
-				return nil, userErr(http.StatusConflict, err)
-			}
-			if err != nil {
-				return nil, err
-			}
-			v := a.viewFor(ctx, u, s)
-			a.label(ctx, &v)
-			return &serverCreateOut{Status: http.StatusCreated, Body: v}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "createServer",
+		Method:        "POST",
+		Path:          "/servers",
+		Summary:       "Create a server",
+		DefaultStatus: 201,
+	}, a.handleCreateServer)
 
-	huma.Register(api, huma.Operation{OperationID: "getServer", Method: "GET", Path: "/servers/{uuid}", Summary: "Get a server"},
-		func(ctx context.Context, in *uuidIn) (*serverOut, error) {
-			u, s, err := a.authorize(ctx, in.UUID)
-			if err != nil {
-				return nil, err
-			}
-			v := a.viewFor(ctx, u, s)
-			a.label(ctx, &v)
-			if u.IsAdmin {
-				if o, err := a.Store.GetUser(ctx, s.OwnerID); err == nil {
-					v.OwnerEmail = o.Email
-				}
-			}
-			return &serverOut{Body: v}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "getServer",
+		Method:      "GET",
+		Path:        "/servers/{uuid}",
+		Summary:     "Get a server",
+	}, a.getServer)
 
 	a.registerServerAdmin(api)
 	a.registerServerControl(api)
 	a.registerServerFiles(api)
 }
 
+// handleCreateServer serves POST /servers.
+func (a *App) handleCreateServer(ctx context.Context, in *serverCreateIn) (*serverCreateOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := in.Body
+	b.ExternalID = strings.TrimSpace(b.ExternalID)
+	// A retry of a create that went through: hand back the first one.
+	if out, err := a.existingCreate(ctx, u, b.ExternalID); out != nil || err != nil {
+		return out, err
+	}
+	name, err := serverName(b.Name)
+	if err != nil {
+		return nil, err
+	}
+	if b.OwnerID == 0 {
+		b.OwnerID = u.ID
+	}
+	if _, err := a.Store.GetUser(ctx, b.OwnerID); errors.Is(err, store.ErrNotFound) {
+		return nil, huma.Error422UnprocessableEntity("there is no account with that owner id")
+	} else if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	egg, err := a.Store.GetEgg(ctx, b.EggID)
+	if err != nil {
+		return nil, huma.Error422UnprocessableEntity("unknown egg")
+	}
+	if err := checkCreateEnv(egg, b.Env); err != nil {
+		return nil, err
+	}
+	candidates := b.NodeIDs
+	if len(b.LocationIDs) > 0 && b.NodeID == 0 {
+		in, err := a.nodesIn(ctx, b.LocationIDs)
+		if err != nil {
+			return nil, err
+		}
+		if len(candidates) > 0 {
+			in = slices.DeleteFunc(in, func(id int64) bool { return !slices.Contains(candidates, id) })
+		}
+		if len(in) == 0 {
+			return nil, huma.Error422UnprocessableEntity("no node is in those locations")
+		}
+		candidates = in
+	}
+	s, err := a.createServer(ctx, u, newServer{
+		Server: store.Server{
+			UUID: newUUID(), Name: name, OwnerID: b.OwnerID, NodeID: b.NodeID, EggID: b.EggID,
+			Port: b.Port, Env: b.Env, ExternalID: b.ExternalID,
+			Limits: store.Limits{
+				MemoryMB: b.MemoryMB, SwapMB: b.SwapMB, CPUPct: b.CPUPct, CPUSet: b.CPUSet,
+				PidsLimit: b.PidsLimit, IOWeight: b.IOWeight, DiskMB: b.DiskMB, BackupLimit: b.BackupLimit, PortLimit: b.PortLimit, DatabaseLimit: b.DatabaseLimit, BandwidthMbit: b.BandwidthMbit,
+			},
+		},
+		Candidates: candidates,
+		Start:      b.StartOnCompletion,
+	})
+	if errors.Is(err, store.ErrExternalIDTaken) {
+		// The same create, sent twice at once: the other one won.
+		if out, err := a.existingCreate(ctx, u, b.ExternalID); out != nil || err != nil {
+			return out, err
+		}
+		return nil, userErr(http.StatusConflict, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	v := a.viewFor(ctx, u, s)
+	a.label(ctx, &v)
+	return &serverCreateOut{Status: http.StatusCreated, Body: v}, nil
+}
+
+// getServer serves GET /servers/{uuid}.
+func (a *App) getServer(ctx context.Context, in *uuidIn) (*serverOut, error) {
+	u, s, err := a.authorize(ctx, in.UUID)
+	if err != nil {
+		return nil, err
+	}
+	v := a.viewFor(ctx, u, s)
+	a.label(ctx, &v)
+	if u.IsAdmin {
+		if o, err := a.Store.GetUser(ctx, s.OwnerID); err == nil {
+			v.OwnerEmail = o.Email
+		}
+	}
+	return &serverOut{Body: v}, nil
+}
+
 // registerServerAdmin registers deleting, resizing and reinstalling servers.
 func (a *App) registerServerAdmin(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "deleteServer", Method: "DELETE", Path: "/servers/{uuid}", Summary: "Delete a server and its data", DefaultStatus: 204,
+		OperationID:   "deleteServer",
+		Method:        "DELETE",
+		Path:          "/servers/{uuid}",
+		Summary:       "Delete a server and its data",
+		DefaultStatus: 204,
 		Description: "The node deletes the container and files first. With `force`, a server whose node is offline is deleted from the panel at once, " +
 			"and the node removes the rest when it next connects.",
-	},
-		func(ctx context.Context, in *deleteServerIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			s, err := a.Store.GetServer(ctx, in.UUID)
-			if err != nil {
-				return nil, huma.Error404NotFound("server not found")
-			}
-			return nil, a.deleteServer(ctx, u, s, in.Force)
-		})
+	}, a.handleDeleteServer)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "setLimits", Method: "PUT", Path: "/servers/{uuid}/limits",
-		Summary: "Change a server's resource limits (admin; a running server applies them at its next start)", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *limitsIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			s, err := a.Store.GetServer(ctx, in.UUID)
-			if err != nil {
-				return nil, huma.Error404NotFound("server not found")
-			}
-			return nil, a.setLimits(ctx, u, s, in.Body)
-		})
+		OperationID:   "setLimits",
+		Method:        "PUT",
+		Path:          "/servers/{uuid}/limits",
+		Summary:       "Change a server's resource limits (admin; a running server applies them at its next start)",
+		DefaultStatus: 204,
+	}, a.handleSetLimits)
 
-	huma.Register(api, huma.Operation{OperationID: "reinstall", Method: "POST", Path: "/servers/{uuid}/reinstall", Summary: "Re-run the egg install script (server must be offline)", DefaultStatus: 202},
-		func(ctx context.Context, in *uuidIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermReinstall)
-			if err != nil {
-				return nil, err
-			}
-			if _, err := a.Hub.Request(ctx, s.NodeID, proto.ReqServerReinstall, proto.UUIDOnly{UUID: s.UUID}); err != nil {
-				return nil, nodeErr(err)
-			}
-			a.audit(ctx, u, "server.reinstall", s.UUID, s.Name)
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "reinstall",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/reinstall",
+		Summary:       "Re-run the egg install script (server must be offline)",
+		DefaultStatus: 202,
+	}, a.reinstall)
+}
+
+// handleDeleteServer serves DELETE /servers/{uuid}.
+func (a *App) handleDeleteServer(ctx context.Context, in *deleteServerIn) (*struct{}, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s, err := a.Store.GetServer(ctx, in.UUID)
+	if err != nil {
+		return nil, huma.Error404NotFound("server not found")
+	}
+	return nil, a.deleteServer(ctx, u, s, in.Force)
+}
+
+// handleSetLimits serves PUT /servers/{uuid}/limits.
+func (a *App) handleSetLimits(ctx context.Context, in *limitsIn) (*struct{}, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s, err := a.Store.GetServer(ctx, in.UUID)
+	if err != nil {
+		return nil, huma.Error404NotFound("server not found")
+	}
+	return nil, a.setLimits(ctx, u, s, in.Body)
+}
+
+// reinstall serves POST /servers/{uuid}/reinstall.
+func (a *App) reinstall(ctx context.Context, in *uuidIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermReinstall)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := a.Hub.Request(ctx, s.NodeID, proto.ReqServerReinstall, proto.UUIDOnly{UUID: s.UUID}); err != nil {
+		return nil, nodeErr(err)
+	}
+	a.audit(ctx, u, "server.reinstall", s.UUID, s.Name)
+	return nil, nil
 }
 
 // registerServerControl registers power actions and console commands.
 func (a *App) registerServerControl(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "power", Method: "POST", Path: "/servers/{uuid}/power", Summary: "Start, stop, restart or kill", DefaultStatus: 202},
-		func(ctx context.Context, in *powerIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermPower)
-			if err != nil {
-				return nil, err
-			}
-			return nil, a.sendPower(ctx, u, s, in.Body.Action)
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "power",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/power",
+		Summary:       "Start, stop, restart or kill",
+		DefaultStatus: 202,
+	}, a.power)
 
-	huma.Register(api, huma.Operation{OperationID: "sendCommand", Method: "POST", Path: "/servers/{uuid}/command", Summary: "Send a console command", DefaultStatus: 204},
-		func(ctx context.Context, in *commandIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermConsoleSend)
-			if err != nil {
-				return nil, err
-			}
-			if strings.ContainsAny(in.Body.Command, "\r\n") {
-				return nil, huma.Error422UnprocessableEntity("command must be a single line")
-			}
-			if _, err = a.Hub.Request(ctx, s.NodeID, proto.ReqServerInput, proto.Input{UUID: s.UUID, Line: in.Body.Command}); err != nil {
-				return nil, nodeErr(err)
-			}
-			a.audit(ctx, u, "server.command", s.UUID, truncate(in.Body.Command, 200))
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "sendCommand",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/command",
+		Summary:       "Send a console command",
+		DefaultStatus: 204,
+	}, a.sendCommand)
+}
+
+// power serves POST /servers/{uuid}/power.
+func (a *App) power(ctx context.Context, in *powerIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermPower)
+	if err != nil {
+		return nil, err
+	}
+	return nil, a.sendPower(ctx, u, s, in.Body.Action)
+}
+
+// sendCommand serves POST /servers/{uuid}/command.
+func (a *App) sendCommand(ctx context.Context, in *commandIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermConsoleSend)
+	if err != nil {
+		return nil, err
+	}
+	if strings.ContainsAny(in.Body.Command, "\r\n") {
+		return nil, huma.Error422UnprocessableEntity("command must be a single line")
+	}
+	if _, err = a.Hub.Request(ctx, s.NodeID, proto.ReqServerInput, proto.Input{UUID: s.UUID, Line: in.Body.Command}); err != nil {
+		return nil, nodeErr(err)
+	}
+	a.audit(ctx, u, "server.command", s.UUID, truncate(in.Body.Command, 200))
+	return nil, nil
 }
 
 // registerServerFiles registers the basic file routes (list, read, write, delete).
 func (a *App) registerServerFiles(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "listFiles", Method: "GET", Path: "/servers/{uuid}/files", Summary: "List a directory"},
-		func(ctx context.Context, in *filePathIn) (*fileListOut, error) {
-			_, s, err := a.authorizeP(ctx, in.UUID, PermFilesRead)
-			if err != nil {
-				return nil, err
-			}
-			raw, err := a.Hub.Request(ctx, s.NodeID, proto.ReqFilesList, proto.FileReq{UUID: s.UUID, Path: in.Path})
-			if err != nil {
-				return nil, nodeErr(err)
-			}
-			out := &fileListOut{}
-			if err := decodeReply(raw, &out.Body); err != nil {
-				return nil, err
-			}
-			if out.Body == nil {
-				out.Body = []proto.FileInfo{}
-			}
-			return out, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listFiles",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/files",
+		Summary:     "List a directory",
+	}, a.listFiles)
 
-	huma.Register(api, huma.Operation{OperationID: "readFile", Method: "GET", Path: "/servers/{uuid}/files/content", Summary: "Read a text file"},
-		func(ctx context.Context, in *filePathIn) (*fileContentOut, error) {
-			_, s, err := a.authorizeP(ctx, in.UUID, PermFilesRead)
-			if err != nil {
-				return nil, err
-			}
-			b, err := a.readSmall(ctx, s.NodeID, s.UUID, in.Path)
-			if err != nil {
-				return nil, err
-			}
-			out := &fileContentOut{}
-			out.Body.Path, out.Body.Content = in.Path, string(b)
-			return out, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "readFile",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/files/content",
+		Summary:     "Read a text file",
+	}, a.readFile)
 
-	huma.Register(api, huma.Operation{OperationID: "writeFile", Method: "PUT", Path: "/servers/{uuid}/files/content", Summary: "Write a text file", DefaultStatus: 204, MaxBodyBytes: 12 << 20},
-		func(ctx context.Context, in *fileWriteIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
-			if err != nil {
-				return nil, err
-			}
-			if len(in.Body.Content) > maxEditBytes {
-				return nil, huma.Error422UnprocessableEntity("Files saved in the editor can be at most 10 MB; upload larger ones.")
-			}
-			if err := a.writeSmall(ctx, s.NodeID, s.UUID, in.Body.Path, []byte(in.Body.Content)); err != nil {
-				return nil, err
-			}
-			a.audit(ctx, u, "file.write", s.UUID, fmt.Sprintf("%s (%d bytes)", in.Body.Path, len(in.Body.Content)))
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "writeFile",
+		Method:        "PUT",
+		Path:          "/servers/{uuid}/files/content",
+		Summary:       "Write a text file",
+		DefaultStatus: 204,
+		MaxBodyBytes:  12 << 20,
+	}, a.writeFile)
 
-	huma.Register(api, huma.Operation{OperationID: "deleteFile", Method: "DELETE", Path: "/servers/{uuid}/files", Summary: "Delete a file or directory", DefaultStatus: 204},
-		func(ctx context.Context, in *filePathIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
-			if err != nil {
-				return nil, err
-			}
-			if _, err = a.Hub.Request(ctx, s.NodeID, proto.ReqFilesDelete, proto.FileReq{UUID: s.UUID, Path: in.Path}); err != nil {
-				return nil, nodeErr(err)
-			}
-			a.audit(ctx, u, "file.delete", s.UUID, in.Path)
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "deleteFile",
+		Method:        "DELETE",
+		Path:          "/servers/{uuid}/files",
+		Summary:       "Delete a file or directory",
+		DefaultStatus: 204,
+	}, a.deleteFile)
+}
+
+// listFiles serves GET /servers/{uuid}/files.
+func (a *App) listFiles(ctx context.Context, in *filePathIn) (*fileListOut, error) {
+	_, s, err := a.authorizeP(ctx, in.UUID, PermFilesRead)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := a.Hub.Request(ctx, s.NodeID, proto.ReqFilesList, proto.FileReq{UUID: s.UUID, Path: in.Path})
+	if err != nil {
+		return nil, nodeErr(err)
+	}
+	out := &fileListOut{}
+	if err := decodeReply(raw, &out.Body); err != nil {
+		return nil, err
+	}
+	if out.Body == nil {
+		out.Body = []proto.FileInfo{}
+	}
+	return out, nil
+}
+
+// readFile serves GET /servers/{uuid}/files/content.
+func (a *App) readFile(ctx context.Context, in *filePathIn) (*fileContentOut, error) {
+	_, s, err := a.authorizeP(ctx, in.UUID, PermFilesRead)
+	if err != nil {
+		return nil, err
+	}
+	b, err := a.readSmall(ctx, s.NodeID, s.UUID, in.Path)
+	if err != nil {
+		return nil, err
+	}
+	out := &fileContentOut{}
+	out.Body.Path, out.Body.Content = in.Path, string(b)
+	return out, nil
+}
+
+// writeFile serves PUT /servers/{uuid}/files/content.
+func (a *App) writeFile(ctx context.Context, in *fileWriteIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
+	if err != nil {
+		return nil, err
+	}
+	if len(in.Body.Content) > maxEditBytes {
+		return nil, huma.Error422UnprocessableEntity("Files saved in the editor can be at most 10 MB; upload larger ones.")
+	}
+	if err := a.writeSmall(ctx, s.NodeID, s.UUID, in.Body.Path, []byte(in.Body.Content)); err != nil {
+		return nil, err
+	}
+	a.audit(ctx, u, "file.write", s.UUID, fmt.Sprintf("%s (%d bytes)", in.Body.Path, len(in.Body.Content)))
+	return nil, nil
+}
+
+// deleteFile serves DELETE /servers/{uuid}/files.
+func (a *App) deleteFile(ctx context.Context, in *filePathIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermFilesWrite)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = a.Hub.Request(ctx, s.NodeID, proto.ReqFilesDelete, proto.FileReq{UUID: s.UUID, Path: in.Path}); err != nil {
+		return nil, nodeErr(err)
+	}
+	a.audit(ctx, u, "file.delete", s.UUID, in.Path)
+	return nil, nil
 }
 
 // truncate shortens s to at most n bytes for log details.
@@ -485,51 +573,63 @@ type ownerIn struct {
 }
 
 func (a *App) registerServerDetails(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "renameServer", Method: "PUT", Path: "/servers/{uuid}/details", Summary: "Rename a server and set its description"},
-		func(ctx context.Context, in *renameIn) (*serverOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermRename)
-			if err != nil {
-				return nil, err
-			}
-			name, err := serverName(in.Body.Name)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.RenameServer(ctx, s.UUID, name, strings.TrimSpace(in.Body.Description)); err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			if name != s.Name {
-				a.audit(ctx, u, "server.rename", s.UUID, s.Name+" -> "+name)
-			}
-			s, _ = a.Store.GetServer(ctx, s.UUID)
-			v := a.viewFor(ctx, u, s)
-			a.label(ctx, &v)
-			return &serverOut{Body: v}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "renameServer",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/details",
+		Summary:     "Rename a server and set its description",
+	}, a.renameServer)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "setServerOwner", Method: "PUT", Path: "/servers/{uuid}/owner",
-		Summary: "Hand a server to another account (admin)", Description: "The previous owner loses access unless an admin adds them back as a subuser.",
-	},
-		func(ctx context.Context, in *ownerIn) (*serverOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			s, err := a.Store.GetServer(ctx, in.UUID)
-			if err != nil {
-				return nil, huma.Error404NotFound("server not found")
-			}
-			owner, err := a.Store.SetOwner(ctx, s.UUID, in.Body.Email)
-			if err != nil {
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "server.owner", s.UUID, owner.Email)
-			s, _ = a.Store.GetServer(ctx, s.UUID)
-			v := a.viewFor(ctx, u, s)
-			a.label(ctx, &v)
-			return &serverOut{Body: v}, nil
-		})
+		OperationID: "setServerOwner",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/owner",
+		Summary:     "Hand a server to another account (admin)",
+		Description: "The previous owner loses access unless an admin adds them back as a subuser.",
+	}, a.setServerOwner)
+}
+
+// renameServer serves PUT /servers/{uuid}/details.
+func (a *App) renameServer(ctx context.Context, in *renameIn) (*serverOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermRename)
+	if err != nil {
+		return nil, err
+	}
+	name, err := serverName(in.Body.Name)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.RenameServer(ctx, s.UUID, name, strings.TrimSpace(in.Body.Description)); err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	if name != s.Name {
+		a.audit(ctx, u, "server.rename", s.UUID, s.Name+" -> "+name)
+	}
+	s, _ = a.Store.GetServer(ctx, s.UUID)
+	v := a.viewFor(ctx, u, s)
+	a.label(ctx, &v)
+	return &serverOut{Body: v}, nil
+}
+
+// setServerOwner serves PUT /servers/{uuid}/owner.
+func (a *App) setServerOwner(ctx context.Context, in *ownerIn) (*serverOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s, err := a.Store.GetServer(ctx, in.UUID)
+	if err != nil {
+		return nil, huma.Error404NotFound("server not found")
+	}
+	owner, err := a.Store.SetOwner(ctx, s.UUID, in.Body.Email)
+	if err != nil {
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, u, "server.owner", s.UUID, owner.Email)
+	s, _ = a.Store.GetServer(ctx, s.UUID)
+	v := a.viewFor(ctx, u, s)
+	a.label(ctx, &v)
+	return &serverOut{Body: v}, nil
 }
 
 // Power actions wait this long for the node's answer. Most refusals (busy,

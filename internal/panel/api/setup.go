@@ -151,19 +151,25 @@ func (a *App) checkSetupCode(ctx context.Context, code string) error {
 }
 
 func (a *App) registerSetup(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "setupState", Method: "GET", Path: "/setup", Summary: "Whether first-run setup is open, and its defaults (public)"},
-		a.setupState)
+	huma.Register(api, huma.Operation{OperationID: "setupState", Method: "GET", Path: "/setup", Summary: "Whether first-run setup is open, and its defaults (public)"}, a.setupState)
 
-	huma.Register(api, huma.Operation{OperationID: "checkSetupCode", Method: "POST", Path: "/setup/check", Summary: "Check a first-run setup code (public)", DefaultStatus: 204},
-		func(ctx context.Context, in *setupCodeIn) (*struct{}, error) {
-			return nil, a.checkSetupCode(ctx, in.Body.Code)
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "checkSetupCode",
+		Method:        "POST",
+		Path:          "/setup/check",
+		Summary:       "Check a first-run setup code (public)",
+		DefaultStatus: 204,
+	}, a.handleCheckSetupCode)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "completeSetup", Method: "POST", Path: "/setup", DefaultStatus: 201,
 		Summary: "Finish first-run setup: make the first administrator and sign in (public, needs the setup code)",
-	},
-		a.completeSetup)
+	}, a.completeSetup)
+}
+
+// handleCheckSetupCode serves POST /setup/check.
+func (a *App) handleCheckSetupCode(ctx context.Context, in *setupCodeIn) (*struct{}, error) {
+	return nil, a.checkSetupCode(ctx, in.Body.Code)
 }
 
 // setupState answers GET /setup.

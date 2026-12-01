@@ -50,76 +50,114 @@ func locationStoreErr(err error) error {
 }
 
 func (a *App) registerLocations(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "listLocations", Method: "GET", Path: "/locations", Summary: "List locations (admin)"},
-		func(ctx context.Context, _ *struct{}) (*locationListOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			l, err := a.Store.ListLocations(ctx)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &locationListOut{Body: l}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listLocations",
+		Method:      "GET",
+		Path:        "/locations",
+		Summary:     "List locations (admin)",
+	}, a.listLocations)
 
-	huma.Register(api, huma.Operation{OperationID: "createLocation", Method: "POST", Path: "/locations", Summary: "Create a location (admin)", DefaultStatus: 201},
-		func(ctx context.Context, in *locationIn) (*locationOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			l, err := a.Store.CreateLocation(ctx, in.Body.Short, in.Body.Long)
-			if err != nil {
-				return nil, locationStoreErr(err)
-			}
-			a.audit(ctx, u, "location.create", l.Short, l.Long)
-			return &locationOut{Body: l}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "createLocation",
+		Method:        "POST",
+		Path:          "/locations",
+		Summary:       "Create a location (admin)",
+		DefaultStatus: 201,
+	}, a.createLocation)
 
-	huma.Register(api, huma.Operation{OperationID: "updateLocation", Method: "PATCH", Path: "/locations/{id}", Summary: "Rename a location (admin)"},
-		func(ctx context.Context, in *locationUpdateIn) (*locationOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			l, err := a.Store.UpdateLocation(ctx, in.ID, in.Body.Short, in.Body.Long)
-			if err != nil {
-				return nil, locationStoreErr(err)
-			}
-			a.audit(ctx, u, "location.update", l.Short, l.Long)
-			return &locationOut{Body: l}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "updateLocation",
+		Method:      "PATCH",
+		Path:        "/locations/{id}",
+		Summary:     "Rename a location (admin)",
+	}, a.updateLocation)
 
-	huma.Register(api, huma.Operation{OperationID: "deleteLocation", Method: "DELETE", Path: "/locations/{id}", Summary: "Delete a location that has no nodes (admin)", DefaultStatus: 204},
-		func(ctx context.Context, in *idIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			l, err := a.Store.GetLocation(ctx, in.ID)
-			if err != nil {
-				return nil, locationStoreErr(err)
-			}
-			if err := a.Store.DeleteLocation(ctx, in.ID); err != nil {
-				return nil, locationStoreErr(err)
-			}
-			a.audit(ctx, u, "location.delete", l.Short, "")
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "deleteLocation",
+		Method:        "DELETE",
+		Path:          "/locations/{id}",
+		Summary:       "Delete a location that has no nodes (admin)",
+		DefaultStatus: 204,
+	}, a.deleteLocation)
 
-	huma.Register(api, huma.Operation{OperationID: "setNodeLocation", Method: "PUT", Path: "/nodes/{id}/location", Summary: "Put a node in a location (admin)", DefaultStatus: 204},
-		func(ctx context.Context, in *nodeLocationIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.SetNodeLocation(ctx, in.ID, in.Body.LocationID); err != nil {
-				if errors.Is(err, store.ErrNotFound) {
-					return nil, huma.Error404NotFound("node not found")
-				}
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "node.location", strconv.FormatInt(in.ID, 10), strconv.FormatInt(in.Body.LocationID, 10))
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "setNodeLocation",
+		Method:        "PUT",
+		Path:          "/nodes/{id}/location",
+		Summary:       "Put a node in a location (admin)",
+		DefaultStatus: 204,
+	}, a.setNodeLocation)
+}
+
+// listLocations serves GET /locations.
+func (a *App) listLocations(ctx context.Context, _ *struct{}) (*locationListOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	l, err := a.Store.ListLocations(ctx)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &locationListOut{Body: l}, nil
+}
+
+// createLocation serves POST /locations.
+func (a *App) createLocation(ctx context.Context, in *locationIn) (*locationOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l, err := a.Store.CreateLocation(ctx, in.Body.Short, in.Body.Long)
+	if err != nil {
+		return nil, locationStoreErr(err)
+	}
+	a.audit(ctx, u, "location.create", l.Short, l.Long)
+	return &locationOut{Body: l}, nil
+}
+
+// updateLocation serves PATCH /locations/{id}.
+func (a *App) updateLocation(ctx context.Context, in *locationUpdateIn) (*locationOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l, err := a.Store.UpdateLocation(ctx, in.ID, in.Body.Short, in.Body.Long)
+	if err != nil {
+		return nil, locationStoreErr(err)
+	}
+	a.audit(ctx, u, "location.update", l.Short, l.Long)
+	return &locationOut{Body: l}, nil
+}
+
+// deleteLocation serves DELETE /locations/{id}.
+func (a *App) deleteLocation(ctx context.Context, in *idIn) (*struct{}, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l, err := a.Store.GetLocation(ctx, in.ID)
+	if err != nil {
+		return nil, locationStoreErr(err)
+	}
+	if err := a.Store.DeleteLocation(ctx, in.ID); err != nil {
+		return nil, locationStoreErr(err)
+	}
+	a.audit(ctx, u, "location.delete", l.Short, "")
+	return nil, nil
+}
+
+// setNodeLocation serves PUT /nodes/{id}/location.
+func (a *App) setNodeLocation(ctx context.Context, in *nodeLocationIn) (*struct{}, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.SetNodeLocation(ctx, in.ID, in.Body.LocationID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, huma.Error404NotFound("node not found")
+		}
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, u, "node.location", strconv.FormatInt(in.ID, 10), strconv.FormatInt(in.Body.LocationID, 10))
+	return nil, nil
 }

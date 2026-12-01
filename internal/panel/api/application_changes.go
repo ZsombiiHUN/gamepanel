@@ -41,59 +41,7 @@ type appStartupIn struct {
 func (a *App) registerAppServerChanges(mux *http.ServeMux) {
 	h := a.appRoute(mux)
 
-	h("PATCH /api/application/servers/{id}/details", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		ctx := r.Context()
-		s, _, err := a.appServerByID(r)
-		if err != nil {
-			return err
-		}
-		var in appDetailsIn
-		if err := readJSON(r, &in); err != nil {
-			return err
-		}
-		name, desc := s.Name, s.Description
-		if in.Name != nil {
-			if name, err = serverName(*in.Name); err != nil {
-				return invalid("name", "required", "The name must be one line of plain text.")
-			}
-		}
-		if in.Description != nil {
-			desc = strings.TrimSpace(*in.Description)
-		}
-		var owner store.User
-		if in.User.Set && in.User.V != s.OwnerID {
-			if owner, err = a.Store.GetUser(ctx, in.User.V); err != nil {
-				return invalid("user", "exists", "The selected user is invalid.")
-			}
-		}
-		if in.ExternalID != nil {
-			if ext := strings.TrimSpace(*in.ExternalID); ext != s.ExternalID {
-				switch err := a.Store.SetServerExternalID(ctx, s.UUID, ext); {
-				case errors.Is(err, store.ErrExternalIDTaken):
-					return invalid("external_id", "unique", "The external id has already been taken.")
-				case err != nil:
-					return err
-				}
-				a.audit(ctx, u, "server.external_id", s.UUID, ext)
-			}
-		}
-		if name != s.Name || desc != s.Description {
-			if err := a.Store.RenameServer(ctx, s.UUID, name, desc); err != nil {
-				return err
-			}
-			if name != s.Name {
-				a.audit(ctx, u, "server.rename", s.UUID, s.Name+" -> "+name)
-			}
-		}
-		if owner.ID != 0 {
-			if _, err := a.Store.SetOwner(ctx, s.UUID, owner.Email); err != nil {
-				return userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "server.owner", s.UUID, owner.Email)
-		}
-		s, _ = a.Store.GetServer(ctx, s.UUID)
-		return a.writeAppServer(w, r, http.StatusOK, s)
-	})
+	h("PATCH /api/application/servers/{id}/details", a.appDetails)
 
 	h("PATCH /api/application/servers/{id}/build", a.appBuild)
 	h("PATCH /api/application/servers/{id}/startup", a.appStartup)
@@ -116,18 +64,7 @@ func (a *App) registerAppServerChanges(mux *http.ServeMux) {
 		})
 	}
 
-	h("POST /api/application/servers/{id}/reinstall", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		s, _, err := a.appServerByID(r)
-		if err != nil {
-			return err
-		}
-		if _, err := a.Hub.Request(r.Context(), s.NodeID, proto.ReqServerReinstall, proto.UUIDOnly{UUID: s.UUID}); err != nil {
-			return nodeErr(err)
-		}
-		a.audit(r.Context(), u, "server.reinstall", s.UUID, s.Name)
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	})
+	h("POST /api/application/servers/{id}/reinstall", a.appReinstall)
 
 	del := func(force bool) func(w http.ResponseWriter, r *http.Request, u store.User) error {
 		return func(w http.ResponseWriter, r *http.Request, u store.User) error {
@@ -144,6 +81,75 @@ func (a *App) registerAppServerChanges(mux *http.ServeMux) {
 	}
 	h("DELETE /api/application/servers/{id}", del(false))
 	h("DELETE /api/application/servers/{id}/force", del(true))
+}
+
+// appDetails serves PATCH /api/application/servers/{id}/details.
+func (a *App) appDetails(w http.ResponseWriter, r *http.Request, u store.User) error {
+	ctx := r.Context()
+	s, _, err := a.appServerByID(r)
+	if err != nil {
+		return err
+	}
+	var in appDetailsIn
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	name, desc := s.Name, s.Description
+	if in.Name != nil {
+		if name, err = serverName(*in.Name); err != nil {
+			return invalid("name", "required", "The name must be one line of plain text.")
+		}
+	}
+	if in.Description != nil {
+		desc = strings.TrimSpace(*in.Description)
+	}
+	var owner store.User
+	if in.User.Set && in.User.V != s.OwnerID {
+		if owner, err = a.Store.GetUser(ctx, in.User.V); err != nil {
+			return invalid("user", "exists", "The selected user is invalid.")
+		}
+	}
+	if in.ExternalID != nil {
+		if ext := strings.TrimSpace(*in.ExternalID); ext != s.ExternalID {
+			switch err := a.Store.SetServerExternalID(ctx, s.UUID, ext); {
+			case errors.Is(err, store.ErrExternalIDTaken):
+				return invalid("external_id", "unique", "The external id has already been taken.")
+			case err != nil:
+				return err
+			}
+			a.audit(ctx, u, "server.external_id", s.UUID, ext)
+		}
+	}
+	if name != s.Name || desc != s.Description {
+		if err := a.Store.RenameServer(ctx, s.UUID, name, desc); err != nil {
+			return err
+		}
+		if name != s.Name {
+			a.audit(ctx, u, "server.rename", s.UUID, s.Name+" -> "+name)
+		}
+	}
+	if owner.ID != 0 {
+		if _, err := a.Store.SetOwner(ctx, s.UUID, owner.Email); err != nil {
+			return userErr(http.StatusUnprocessableEntity, err)
+		}
+		a.audit(ctx, u, "server.owner", s.UUID, owner.Email)
+	}
+	s, _ = a.Store.GetServer(ctx, s.UUID)
+	return a.writeAppServer(w, r, http.StatusOK, s)
+}
+
+// appReinstall serves POST /api/application/servers/{id}/reinstall.
+func (a *App) appReinstall(w http.ResponseWriter, r *http.Request, u store.User) error {
+	s, _, err := a.appServerByID(r)
+	if err != nil {
+		return err
+	}
+	if _, err := a.Hub.Request(r.Context(), s.NodeID, proto.ReqServerReinstall, proto.UUIDOnly{UUID: s.UUID}); err != nil {
+		return nodeErr(err)
+	}
+	a.audit(r.Context(), u, "server.reinstall", s.UUID, s.Name)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // appBuild changes a server's limits and ports. Every port change is

@@ -157,25 +157,32 @@ func (a *App) registerShop(api huma.API) {
 	},
 		suspend(false))
 
-	huma.Register(api, huma.Operation{OperationID: "setServerExternalID", Method: "PUT", Path: "/servers/{uuid}/external-id", Summary: "Set or clear a server's external id (admin)"},
-		func(ctx context.Context, in *externalIDIn) (*serverOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			id := strings.TrimSpace(in.Body.ExternalID)
-			switch err := a.Store.SetServerExternalID(ctx, in.UUID, id); {
-			case errors.Is(err, store.ErrNotFound):
-				return nil, huma.Error404NotFound("server not found")
-			case errors.Is(err, store.ErrExternalIDTaken):
-				return nil, userErr(http.StatusConflict, err)
-			case err != nil:
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			a.audit(ctx, u, "server.external_id", in.UUID, id)
-			s, _ := a.Store.GetServer(ctx, in.UUID)
-			v := a.viewFor(ctx, u, s)
-			a.label(ctx, &v)
-			return &serverOut{Body: v}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "setServerExternalID",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/external-id",
+		Summary:     "Set or clear a server's external id (admin)",
+	}, a.setServerExternalID)
+}
+
+// setServerExternalID serves PUT /servers/{uuid}/external-id.
+func (a *App) setServerExternalID(ctx context.Context, in *externalIDIn) (*serverOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(in.Body.ExternalID)
+	switch err := a.Store.SetServerExternalID(ctx, in.UUID, id); {
+	case errors.Is(err, store.ErrNotFound):
+		return nil, huma.Error404NotFound("server not found")
+	case errors.Is(err, store.ErrExternalIDTaken):
+		return nil, userErr(http.StatusConflict, err)
+	case err != nil:
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	a.audit(ctx, u, "server.external_id", in.UUID, id)
+	s, _ := a.Store.GetServer(ctx, in.UUID)
+	v := a.viewFor(ctx, u, s)
+	a.label(ctx, &v)
+	return &serverOut{Body: v}, nil
 }

@@ -190,56 +190,64 @@ func crashRestartChange(u store.User, perms []string, v *bool) error {
 
 func (a *App) registerStartup(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "getStartup", Method: "GET", Path: "/servers/{uuid}/startup",
-		Summary: "Startup command, Docker image and variables",
-	},
-		func(ctx context.Context, in *uuidIn) (*startupOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
-			if err != nil {
-				return nil, err
-			}
-			egg, err := a.Store.GetEgg(ctx, s.EggID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not load the egg", err)
-			}
-			perms, _, _ := a.access(ctx, u, s)
-			v := startupFor(u, perms, s, egg)
-			v.Pending = a.pendingStartup(s.UUID)
-			return &startupOut{Body: v}, nil
-		})
+		OperationID: "getStartup",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/startup",
+		Summary:     "Startup command, Docker image and variables",
+	}, a.getStartup)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "updateStartup", Method: "PUT", Path: "/servers/{uuid}/startup",
+		OperationID: "updateStartup",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/startup",
 		Summary:     "Change variables, the Docker image or the startup command",
 		Description: "Applies at once to a stopped server, otherwise at its next start (`pending` in the reply).",
-	},
-		func(ctx context.Context, in *startupIn) (*startupOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
-			if err != nil {
-				return nil, err
-			}
-			egg, err := a.Store.GetEgg(ctx, s.EggID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not load the egg", err)
-			}
-			perms, _, _ := a.access(ctx, u, s)
-			b := in.Body
-			c, err := startupChange(u, perms, s, egg, b.Env, b.Image, b.Startup)
-			if err != nil {
-				return nil, err
-			}
-			if err := crashRestartChange(u, perms, b.CrashRestart); err != nil {
-				return nil, err
-			}
-			c.CrashRestart = b.CrashRestart
-			saved, pending, err := a.changeStartup(ctx, u, s, egg, c)
-			if err != nil {
-				return nil, err
-			}
-			v := startupFor(u, perms, saved, egg)
-			v.Pending = pending
-			return &startupOut{Body: v}, nil
-		})
+	}, a.updateStartup)
+}
+
+// getStartup serves GET /servers/{uuid}/startup.
+func (a *App) getStartup(ctx context.Context, in *uuidIn) (*startupOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
+	if err != nil {
+		return nil, err
+	}
+	egg, err := a.Store.GetEgg(ctx, s.EggID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not load the egg", err)
+	}
+	perms, _, _ := a.access(ctx, u, s)
+	v := startupFor(u, perms, s, egg)
+	v.Pending = a.pendingStartup(s.UUID)
+	return &startupOut{Body: v}, nil
+}
+
+// updateStartup serves PUT /servers/{uuid}/startup.
+func (a *App) updateStartup(ctx context.Context, in *startupIn) (*startupOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
+	if err != nil {
+		return nil, err
+	}
+	egg, err := a.Store.GetEgg(ctx, s.EggID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not load the egg", err)
+	}
+	perms, _, _ := a.access(ctx, u, s)
+	b := in.Body
+	c, err := startupChange(u, perms, s, egg, b.Env, b.Image, b.Startup)
+	if err != nil {
+		return nil, err
+	}
+	if err := crashRestartChange(u, perms, b.CrashRestart); err != nil {
+		return nil, err
+	}
+	c.CrashRestart = b.CrashRestart
+	saved, pending, err := a.changeStartup(ctx, u, s, egg, c)
+	if err != nil {
+		return nil, err
+	}
+	v := startupFor(u, perms, saved, egg)
+	v.Pending = pending
+	return &startupOut{Body: v}, nil
 }
 
 // changeStartup applies a checked startup change on the node, then saves

@@ -62,88 +62,117 @@ func (a *App) networkFor(ctx context.Context, u store.User, s store.Server, pend
 }
 
 func (a *App) registerNetwork(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "getNetwork", Method: "GET", Path: "/servers/{uuid}/network", Summary: "List a server's ports"},
-		func(ctx context.Context, in *uuidIn) (*networkOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkRead)
-			if err != nil {
-				return nil, err
-			}
-			return a.networkFor(ctx, u, s, false)
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "getNetwork",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/network",
+		Summary:     "List a server's ports",
+	}, a.getNetwork)
 
-	huma.Register(api, huma.Operation{OperationID: "addPort", Method: "POST", Path: "/servers/{uuid}/network", Summary: "Give the server another port", DefaultStatus: 201},
-		func(ctx context.Context, in *portAddIn) (*networkOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkManage)
-			if err != nil {
-				return nil, err
-			}
-			if in.Body.Port != 0 && !u.IsAdmin {
-				return nil, huma.Error403Forbidden("only administrators can choose a port; leave it empty to get the next free one")
-			}
-			p, err := a.Store.AddPort(ctx, s.UUID, in.Body.Port, in.Body.Notes, u.IsAdmin)
-			if err != nil {
-				return nil, portErr(err)
-			}
-			pending, err := a.applyServer(ctx, s.UUID)
-			if err != nil {
-				if rerr := a.Store.RemovePort(ctx, s.UUID, p.Port); rerr != nil {
-					a.Log.Error("could not undo a port the node did not take", "server", s.UUID, "port", p.Port, "err", rerr)
-				}
-				return nil, err
-			}
-			a.audit(ctx, u, "server.port.add", s.UUID, strconv.Itoa(p.Port))
-			return a.networkFor(ctx, u, s, pending)
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "addPort",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/network",
+		Summary:       "Give the server another port",
+		DefaultStatus: 201,
+	}, a.addPort)
 
-	huma.Register(api, huma.Operation{OperationID: "updatePort", Method: "PUT", Path: "/servers/{uuid}/network/{port}", Summary: "Label a port, or make it the primary one"},
-		func(ctx context.Context, in *portUpdateIn) (*networkOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkManage)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.UpdatePort(ctx, s.UUID, in.Port, in.Body.Notes, in.Body.Primary); err != nil {
-				return nil, portErr(err)
-			}
-			pending := false
-			if in.Body.Primary && in.Port != s.Port {
-				if pending, err = a.applyServer(ctx, s.UUID); err != nil {
-					if rerr := a.Store.UpdatePort(ctx, s.UUID, s.Port, nil, true); rerr != nil {
-						a.Log.Error("could not undo a primary port change", "server", s.UUID, "err", rerr)
-					}
-					return nil, err
-				}
-				a.audit(ctx, u, "server.port.primary", s.UUID, strconv.Itoa(in.Port))
-			}
-			s, _ = a.Store.GetServer(ctx, s.UUID)
-			return a.networkFor(ctx, u, s, pending)
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "updatePort",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/network/{port}",
+		Summary:     "Label a port, or make it the primary one",
+	}, a.updatePort)
 
-	huma.Register(api, huma.Operation{OperationID: "removePort", Method: "DELETE", Path: "/servers/{uuid}/network/{port}", Summary: "Take a port away from the server"},
-		func(ctx context.Context, in *portIn) (*networkOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkManage)
-			if err != nil {
-				return nil, err
+	huma.Register(api, huma.Operation{
+		OperationID: "removePort",
+		Method:      "DELETE",
+		Path:        "/servers/{uuid}/network/{port}",
+		Summary:     "Take a port away from the server",
+	}, a.removePort)
+}
+
+// getNetwork serves GET /servers/{uuid}/network.
+func (a *App) getNetwork(ctx context.Context, in *uuidIn) (*networkOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkRead)
+	if err != nil {
+		return nil, err
+	}
+	return a.networkFor(ctx, u, s, false)
+}
+
+// addPort serves POST /servers/{uuid}/network.
+func (a *App) addPort(ctx context.Context, in *portAddIn) (*networkOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkManage)
+	if err != nil {
+		return nil, err
+	}
+	if in.Body.Port != 0 && !u.IsAdmin {
+		return nil, huma.Error403Forbidden("only administrators can choose a port; leave it empty to get the next free one")
+	}
+	p, err := a.Store.AddPort(ctx, s.UUID, in.Body.Port, in.Body.Notes, u.IsAdmin)
+	if err != nil {
+		return nil, portErr(err)
+	}
+	pending, err := a.applyServer(ctx, s.UUID)
+	if err != nil {
+		if rerr := a.Store.RemovePort(ctx, s.UUID, p.Port); rerr != nil {
+			a.Log.Error("could not undo a port the node did not take", "server", s.UUID, "port", p.Port, "err", rerr)
+		}
+		return nil, err
+	}
+	a.audit(ctx, u, "server.port.add", s.UUID, strconv.Itoa(p.Port))
+	return a.networkFor(ctx, u, s, pending)
+}
+
+// updatePort serves PUT /servers/{uuid}/network/{port}.
+func (a *App) updatePort(ctx context.Context, in *portUpdateIn) (*networkOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkManage)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.UpdatePort(ctx, s.UUID, in.Port, in.Body.Notes, in.Body.Primary); err != nil {
+		return nil, portErr(err)
+	}
+	pending := false
+	if in.Body.Primary && in.Port != s.Port {
+		if pending, err = a.applyServer(ctx, s.UUID); err != nil {
+			if rerr := a.Store.UpdatePort(ctx, s.UUID, s.Port, nil, true); rerr != nil {
+				a.Log.Error("could not undo a primary port change", "server", s.UUID, "err", rerr)
 			}
-			ports, _ := a.Store.ListPorts(ctx, s.UUID)
-			var notes string
-			for _, p := range ports {
-				if p.Port == in.Port {
-					notes = p.Notes
-				}
-			}
-			if err := a.Store.RemovePort(ctx, s.UUID, in.Port); err != nil {
-				return nil, portErr(err)
-			}
-			pending, err := a.applyServer(ctx, s.UUID)
-			if err != nil {
-				if _, rerr := a.Store.AddPort(ctx, s.UUID, in.Port, notes, true); rerr != nil {
-					a.Log.Error("could not give back a port after the node refused", "server", s.UUID, "port", in.Port, "err", rerr)
-				}
-				return nil, err
-			}
-			a.audit(ctx, u, "server.port.remove", s.UUID, strconv.Itoa(in.Port))
-			return a.networkFor(ctx, u, s, pending)
-		})
+			return nil, err
+		}
+		a.audit(ctx, u, "server.port.primary", s.UUID, strconv.Itoa(in.Port))
+	}
+	s, _ = a.Store.GetServer(ctx, s.UUID)
+	return a.networkFor(ctx, u, s, pending)
+}
+
+// removePort serves DELETE /servers/{uuid}/network/{port}.
+func (a *App) removePort(ctx context.Context, in *portIn) (*networkOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermNetworkManage)
+	if err != nil {
+		return nil, err
+	}
+	ports, _ := a.Store.ListPorts(ctx, s.UUID)
+	var notes string
+	for _, p := range ports {
+		if p.Port == in.Port {
+			notes = p.Notes
+		}
+	}
+	if err := a.Store.RemovePort(ctx, s.UUID, in.Port); err != nil {
+		return nil, portErr(err)
+	}
+	pending, err := a.applyServer(ctx, s.UUID)
+	if err != nil {
+		if _, rerr := a.Store.AddPort(ctx, s.UUID, in.Port, notes, true); rerr != nil {
+			a.Log.Error("could not give back a port after the node refused", "server", s.UUID, "port", in.Port, "err", rerr)
+		}
+		return nil, err
+	}
+	a.audit(ctx, u, "server.port.remove", s.UUID, strconv.Itoa(in.Port))
+	return a.networkFor(ctx, u, s, pending)
 }
 
 // applyServer sends the server's saved settings to its node.

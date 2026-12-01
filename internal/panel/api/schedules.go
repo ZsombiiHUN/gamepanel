@@ -56,91 +56,126 @@ type (
 )
 
 func (a *App) registerSchedules(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "listSchedules", Method: "GET", Path: "/servers/{uuid}/schedules", Summary: "List schedules"},
-		func(ctx context.Context, in *uuidIn) (*scheduleListOut, error) {
-			_, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
-			if err != nil {
-				return nil, err
-			}
-			l, err := a.Store.ListSchedules(ctx, s.UUID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &scheduleListOut{Body: l}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "createSchedule", Method: "POST", Path: "/servers/{uuid}/schedules", Summary: "Create a schedule", DefaultStatus: 201},
-		func(ctx context.Context, in *scheduleCreateIn) (*scheduleOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.checkTaskPerms(ctx, u, s, in.Body); err != nil {
-				return nil, err
-			}
-			v, err := a.Store.SaveSchedule(ctx, in.Body.toSchedule(s.UUID, 0, u))
-			if err != nil {
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "schedule.create", s.UUID, v.Name)
-			return &scheduleOut{Body: v}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "updateSchedule", Method: "PUT", Path: "/servers/{uuid}/schedules/{id}", Summary: "Replace a schedule and its tasks"},
-		func(ctx context.Context, in *scheduleUpdateIn) (*scheduleOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.checkTaskPerms(ctx, u, s, in.Body); err != nil {
-				return nil, err
-			}
-			v, err := a.Store.SaveSchedule(ctx, in.Body.toSchedule(s.UUID, in.ID, u))
-			if errors.Is(err, store.ErrNotFound) {
-				return nil, huma.Error404NotFound("schedule not found")
-			}
-			if err != nil {
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "schedule.update", s.UUID, v.Name)
-			return &scheduleOut{Body: v}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "deleteSchedule", Method: "DELETE", Path: "/servers/{uuid}/schedules/{id}", Summary: "Delete a schedule", DefaultStatus: 204},
-		func(ctx context.Context, in *scheduleIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.DeleteSchedule(ctx, s.UUID, in.ID); err != nil {
-				return nil, huma.Error404NotFound("schedule not found")
-			}
-			a.audit(ctx, u, "schedule.delete", s.UUID, fmt.Sprint(in.ID))
-			return nil, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listSchedules",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/schedules",
+		Summary:     "List schedules",
+	}, a.listSchedules)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "runSchedule", Method: "POST", Path: "/servers/{uuid}/schedules/{id}/run",
-		Summary: "Run a schedule's tasks now", DefaultStatus: 202,
-	},
-		func(ctx context.Context, in *scheduleIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
-			if err != nil {
-				return nil, err
-			}
-			v, err := a.Store.GetSchedule(ctx, s.UUID, in.ID)
-			if err != nil {
-				return nil, huma.Error404NotFound("schedule not found")
-			}
-			if !a.beginRun(v.ID) {
-				return nil, huma.Error409Conflict("this schedule is already running")
-			}
-			a.audit(ctx, u, "schedule.run", s.UUID, v.Name)
-			a.Store.TouchSchedule(ctx, v.ID)
-			// The run outlives this request; keep its values, drop its cancellation.
-			go a.runSchedule(context.WithoutCancel(ctx), s, v, true)
-			return nil, nil
-		})
+		OperationID:   "createSchedule",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/schedules",
+		Summary:       "Create a schedule",
+		DefaultStatus: 201,
+	}, a.createSchedule)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "updateSchedule",
+		Method:      "PUT",
+		Path:        "/servers/{uuid}/schedules/{id}",
+		Summary:     "Replace a schedule and its tasks",
+	}, a.updateSchedule)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "deleteSchedule",
+		Method:        "DELETE",
+		Path:          "/servers/{uuid}/schedules/{id}",
+		Summary:       "Delete a schedule",
+		DefaultStatus: 204,
+	}, a.deleteSchedule)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "runSchedule",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/schedules/{id}/run",
+		Summary:       "Run a schedule's tasks now",
+		DefaultStatus: 202,
+	}, a.handleRunSchedule)
+}
+
+// handleRunSchedule serves POST /servers/{uuid}/schedules/{id}/run.
+func (a *App) handleRunSchedule(ctx context.Context, in *scheduleIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
+	if err != nil {
+		return nil, err
+	}
+	v, err := a.Store.GetSchedule(ctx, s.UUID, in.ID)
+	if err != nil {
+		return nil, huma.Error404NotFound("schedule not found")
+	}
+	if !a.beginRun(v.ID) {
+		return nil, huma.Error409Conflict("this schedule is already running")
+	}
+	a.audit(ctx, u, "schedule.run", s.UUID, v.Name)
+	a.Store.TouchSchedule(ctx, v.ID)
+	// The run outlives this request; keep its values, drop its cancellation.
+	go a.runSchedule(context.WithoutCancel(ctx), s, v, true)
+	return nil, nil
+}
+
+// listSchedules serves GET /servers/{uuid}/schedules.
+func (a *App) listSchedules(ctx context.Context, in *uuidIn) (*scheduleListOut, error) {
+	_, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
+	if err != nil {
+		return nil, err
+	}
+	l, err := a.Store.ListSchedules(ctx, s.UUID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &scheduleListOut{Body: l}, nil
+}
+
+// createSchedule serves POST /servers/{uuid}/schedules.
+func (a *App) createSchedule(ctx context.Context, in *scheduleCreateIn) (*scheduleOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.checkTaskPerms(ctx, u, s, in.Body); err != nil {
+		return nil, err
+	}
+	v, err := a.Store.SaveSchedule(ctx, in.Body.toSchedule(s.UUID, 0, u))
+	if err != nil {
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, u, "schedule.create", s.UUID, v.Name)
+	return &scheduleOut{Body: v}, nil
+}
+
+// updateSchedule serves PUT /servers/{uuid}/schedules/{id}.
+func (a *App) updateSchedule(ctx context.Context, in *scheduleUpdateIn) (*scheduleOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.checkTaskPerms(ctx, u, s, in.Body); err != nil {
+		return nil, err
+	}
+	v, err := a.Store.SaveSchedule(ctx, in.Body.toSchedule(s.UUID, in.ID, u))
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, huma.Error404NotFound("schedule not found")
+	}
+	if err != nil {
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, u, "schedule.update", s.UUID, v.Name)
+	return &scheduleOut{Body: v}, nil
+}
+
+// deleteSchedule serves DELETE /servers/{uuid}/schedules/{id}.
+func (a *App) deleteSchedule(ctx context.Context, in *scheduleIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermSchedulesManage)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.DeleteSchedule(ctx, s.UUID, in.ID); err != nil {
+		return nil, huma.Error404NotFound("schedule not found")
+	}
+	a.audit(ctx, u, "schedule.delete", s.UUID, fmt.Sprint(in.ID))
+	return nil, nil
 }
 
 // ---- scheduler ----

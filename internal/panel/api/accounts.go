@@ -62,101 +62,134 @@ type (
 )
 
 func (a *App) registerAccounts(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "createAccount", Method: "POST", Path: "/users", Summary: "Create an account for someone (admin)", DefaultStatus: 201},
-		func(ctx context.Context, in *accountCreateIn) (*accountCreateOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			b := in.Body
-			b.ExternalID = strings.TrimSpace(b.ExternalID)
-			if b.ExternalID != "" {
-				if l, err := a.Store.ListAccounts(ctx, store.AccountFilter{ExternalID: b.ExternalID}); err == nil && len(l) == 1 {
-					if !strings.EqualFold(l[0].Email, strings.TrimSpace(b.Email)) {
-						return nil, huma.Error409Conflict(fmt.Sprintf("that external_id belongs to account %d, which has another email", l[0].ID))
-					}
-					return &accountCreateOut{Status: http.StatusOK, Body: accountCreated{Account: l[0]}}, nil
-				}
-			}
-			out, err := a.createAccount(ctx, u, store.NewAccount{Email: b.Email, Password: b.Password, Admin: b.Admin, ExternalID: b.ExternalID}, b.SendEmail == nil || *b.SendEmail)
-			switch {
-			case errors.Is(err, store.ErrEmailTaken):
-				if l, lerr := a.Store.ListAccounts(ctx, store.AccountFilter{Email: b.Email}); lerr == nil && len(l) == 1 {
-					return nil, huma.Error409Conflict(fmt.Sprintf("account %d already has that email", l[0].ID))
-				}
-				return nil, userErr(http.StatusConflict, err)
-			case errors.Is(err, store.ErrExternalIDTaken):
-				return nil, userErr(http.StatusConflict, err)
-			case err != nil:
-				return nil, err
-			}
-			return &accountCreateOut{Status: http.StatusCreated, Body: out}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID:   "createAccount",
+		Method:        "POST",
+		Path:          "/users",
+		Summary:       "Create an account for someone (admin)",
+		DefaultStatus: 201,
+	}, a.handleCreateAccount)
 
-	huma.Register(api, huma.Operation{OperationID: "listAccounts", Method: "GET", Path: "/users", Summary: "List or find accounts (admin)"},
-		func(ctx context.Context, in *accountListIn) (*accountListOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			l, err := a.Store.ListAccounts(ctx, store.AccountFilter{Email: in.Email, ExternalID: in.ExternalID, Limit: in.Limit, Offset: in.Offset})
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &accountListOut{Body: l}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listAccounts",
+		Method:      "GET",
+		Path:        "/users",
+		Summary:     "List or find accounts (admin)",
+	}, a.listAccounts)
 
-	huma.Register(api, huma.Operation{OperationID: "getAccount", Method: "GET", Path: "/users/{id}", Summary: "Get an account (admin)"},
-		func(ctx context.Context, in *idIn) (*accountOut, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
-			acct, err := a.Store.GetAccount(ctx, in.ID)
-			if err != nil {
-				return nil, huma.Error404NotFound("account not found")
-			}
-			return &accountOut{Body: acct}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "getAccount",
+		Method:      "GET",
+		Path:        "/users/{id}",
+		Summary:     "Get an account (admin)",
+	}, a.getAccount)
 
 	a.registerAccountChanges(api)
+}
+
+// handleCreateAccount serves POST /users.
+func (a *App) handleCreateAccount(ctx context.Context, in *accountCreateIn) (*accountCreateOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := in.Body
+	b.ExternalID = strings.TrimSpace(b.ExternalID)
+	if b.ExternalID != "" {
+		if l, err := a.Store.ListAccounts(ctx, store.AccountFilter{ExternalID: b.ExternalID}); err == nil && len(l) == 1 {
+			if !strings.EqualFold(l[0].Email, strings.TrimSpace(b.Email)) {
+				return nil, huma.Error409Conflict(fmt.Sprintf("that external_id belongs to account %d, which has another email", l[0].ID))
+			}
+			return &accountCreateOut{Status: http.StatusOK, Body: accountCreated{Account: l[0]}}, nil
+		}
+	}
+	out, err := a.createAccount(ctx, u, store.NewAccount{Email: b.Email, Password: b.Password, Admin: b.Admin, ExternalID: b.ExternalID}, b.SendEmail == nil || *b.SendEmail)
+	switch {
+	case errors.Is(err, store.ErrEmailTaken):
+		if l, lerr := a.Store.ListAccounts(ctx, store.AccountFilter{Email: b.Email}); lerr == nil && len(l) == 1 {
+			return nil, huma.Error409Conflict(fmt.Sprintf("account %d already has that email", l[0].ID))
+		}
+		return nil, userErr(http.StatusConflict, err)
+	case errors.Is(err, store.ErrExternalIDTaken):
+		return nil, userErr(http.StatusConflict, err)
+	case err != nil:
+		return nil, err
+	}
+	return &accountCreateOut{Status: http.StatusCreated, Body: out}, nil
+}
+
+// listAccounts serves GET /users.
+func (a *App) listAccounts(ctx context.Context, in *accountListIn) (*accountListOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	l, err := a.Store.ListAccounts(ctx, store.AccountFilter{Email: in.Email, ExternalID: in.ExternalID, Limit: in.Limit, Offset: in.Offset})
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &accountListOut{Body: l}, nil
+}
+
+// getAccount serves GET /users/{id}.
+func (a *App) getAccount(ctx context.Context, in *idIn) (*accountOut, error) {
+	if _, err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	acct, err := a.Store.GetAccount(ctx, in.ID)
+	if err != nil {
+		return nil, huma.Error404NotFound("account not found")
+	}
+	return &accountOut{Body: acct}, nil
 }
 
 // registerAccountChanges registers updating and deleting accounts.
 func (a *App) registerAccountChanges(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "updateAccount", Method: "PATCH", Path: "/users/{id}", Summary: "Change an account's email, external id or password (admin)",
+		OperationID: "updateAccount",
+		Method:      "PATCH",
+		Path:        "/users/{id}",
+		Summary:     "Change an account's email, external id or password (admin)",
 		Description: "Fields left out stay as they are. The email and password of admin accounts can only be changed from their own account settings.",
-	},
-		func(ctx context.Context, in *accountUpdateIn) (*accountOut, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			acct, err := a.Store.GetAccount(ctx, in.ID)
-			if err != nil {
-				return nil, huma.Error404NotFound("account not found")
-			}
-			b := in.Body
-			acct, err = a.updateAccount(ctx, u, acct, store.AccountChange{Email: b.Email, ExternalID: b.ExternalID, Password: b.Password})
-			switch {
-			case errors.Is(err, store.ErrEmailTaken), errors.Is(err, store.ErrExternalIDTaken):
-				return nil, userErr(http.StatusConflict, err)
-			case err != nil:
-				return nil, err
-			}
-			return &accountOut{Body: acct}, nil
-		})
+	}, a.handleUpdateAccount)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "deleteAccount", Method: "DELETE", Path: "/users/{id}", Summary: "Delete an account that owns no servers (admin)", DefaultStatus: 204,
-		Description: "Its access to other people's servers goes with it, and schedules it saved there are turned off.",
-	},
-		func(ctx context.Context, in *idIn) (*struct{}, error) {
-			u, err := requireAdmin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return nil, a.deleteAccount(ctx, u, in.ID)
-		})
+		OperationID:   "deleteAccount",
+		Method:        "DELETE",
+		Path:          "/users/{id}",
+		Summary:       "Delete an account that owns no servers (admin)",
+		DefaultStatus: 204,
+		Description:   "Its access to other people's servers goes with it, and schedules it saved there are turned off.",
+	}, a.handleDeleteAccount)
+}
+
+// handleUpdateAccount serves PATCH /users/{id}.
+func (a *App) handleUpdateAccount(ctx context.Context, in *accountUpdateIn) (*accountOut, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	acct, err := a.Store.GetAccount(ctx, in.ID)
+	if err != nil {
+		return nil, huma.Error404NotFound("account not found")
+	}
+	b := in.Body
+	acct, err = a.updateAccount(ctx, u, acct, store.AccountChange{Email: b.Email, ExternalID: b.ExternalID, Password: b.Password})
+	switch {
+	case errors.Is(err, store.ErrEmailTaken), errors.Is(err, store.ErrExternalIDTaken):
+		return nil, userErr(http.StatusConflict, err)
+	case err != nil:
+		return nil, err
+	}
+	return &accountOut{Body: acct}, nil
+}
+
+// handleDeleteAccount serves DELETE /users/{id}.
+func (a *App) handleDeleteAccount(ctx context.Context, in *idIn) (*struct{}, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return nil, a.deleteAccount(ctx, u, in.ID)
 }
 
 // createAccount makes an account for someone else. Without a password it

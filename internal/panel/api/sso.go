@@ -455,82 +455,106 @@ type ssoVerifyOut struct {
 
 func (a *App) registerSSO(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "ssoVerify", Method: "POST", Path: "/auth/sso/verify",
-		Summary: "Finish a single sign-on with the account's two-factor code",
-	},
-		func(ctx context.Context, in *ssoVerifyIn) (*ssoVerifyOut, error) {
-			v, ok := a.ssoMFA.Load(in.Pending)
-			p, _ := v.(ssoPending)
-			if in.Pending == "" || !ok || time.Now().After(p.expires) {
-				return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
-			}
-			u, err := a.Store.GetUser(ctx, p.userID)
-			if err != nil {
-				return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
-			}
-			if err := a.confirmCode(ctx, u, in.Body.Code); err != nil {
-				return nil, err
-			}
-			a.ssoMFA.Delete(in.Pending)
-			tok, err := a.newSession(ctx, u.ID, store.MethodSSOTOTP+":"+a.ssoName(p.provider))
-			if err != nil {
-				return nil, huma.Error500InternalServerError("could not create session", err)
-			}
-			a.audit(ctx, u, "login.ok", u.Email, "single sign-on with "+p.provider+" and a second factor")
-			pending := http.Cookie{ //nolint:gosec // G124: Secure follows the request's scheme, as for the session cookie
-				Name: ssoMFACookie, Value: "", Path: "/api/auth/", MaxAge: -1, HttpOnly: true, Secure: secureFrom(ctx), SameSite: http.SameSiteLaxMode,
-			}
-			return &ssoVerifyOut{Body: a.loginUser(u, store.MethodSSOTOTP), SetCookie: append(sessionCookies(ctx, tok, a.Store.SessionMax), pending)}, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "listIdentities", Method: "GET", Path: "/auth/identities", Summary: "Your single sign-on links"},
-		func(ctx context.Context, _ *struct{}) (*identitiesOut, error) {
-			u, err := requireUser(ctx)
-			if err != nil {
-				return nil, err
-			}
-			ids, err := a.Store.ListIdentities(ctx, u.ID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			hasPw, err := a.Store.HasPassword(ctx, u.ID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			out := &identitiesOut{}
-			out.Body.Identities, out.Body.Providers, out.Body.HasPassword = ids, a.ssoList(), hasPw
-			return out, nil
-		})
-
-	huma.Register(api, huma.Operation{OperationID: "unlinkIdentity", Method: "DELETE", Path: "/auth/identities/{provider}", Summary: "Unlink a single sign-on provider", DefaultStatus: 204},
-		func(ctx context.Context, in *providerIn) (*struct{}, error) {
-			u, err := requireSession(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.UnlinkIdentity(ctx, u.ID, in.Provider); err != nil {
-				if errors.Is(err, store.ErrNotFound) {
-					return nil, huma.Error404NotFound("that provider is not linked")
-				}
-				return nil, userErr(http.StatusConflict, err)
-			}
-			a.audit(ctx, u, "sso.unlink", u.Email, in.Provider)
-			return nil, nil
-		})
+		OperationID: "ssoVerify",
+		Method:      "POST",
+		Path:        "/auth/sso/verify",
+		Summary:     "Finish a single sign-on with the account's two-factor code",
+	}, a.ssoVerify)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "setFirstPassword", Method: "POST", Path: "/auth/password/first",
-		Summary: "Give a single sign-on account a password", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *firstPasswordIn) (*struct{}, error) {
-			u, err := requireSession(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.SetFirstPassword(ctx, u.ID, in.Body.Password); err != nil {
-				return nil, userErr(http.StatusUnprocessableEntity, err)
-			}
-			a.audit(ctx, u, "password.set", u.Email, "first password for a single sign-on account")
-			return nil, nil
-		})
+		OperationID: "listIdentities",
+		Method:      "GET",
+		Path:        "/auth/identities",
+		Summary:     "Your single sign-on links",
+	}, a.listIdentities)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "unlinkIdentity",
+		Method:        "DELETE",
+		Path:          "/auth/identities/{provider}",
+		Summary:       "Unlink a single sign-on provider",
+		DefaultStatus: 204,
+	}, a.unlinkIdentity)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "setFirstPassword",
+		Method:        "POST",
+		Path:          "/auth/password/first",
+		Summary:       "Give a single sign-on account a password",
+		DefaultStatus: 204,
+	}, a.setFirstPassword)
+}
+
+// ssoVerify serves POST /auth/sso/verify.
+func (a *App) ssoVerify(ctx context.Context, in *ssoVerifyIn) (*ssoVerifyOut, error) {
+	v, ok := a.ssoMFA.Load(in.Pending)
+	p, _ := v.(ssoPending)
+	if in.Pending == "" || !ok || time.Now().After(p.expires) {
+		return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
+	}
+	u, err := a.Store.GetUser(ctx, p.userID)
+	if err != nil {
+		return nil, huma.Error401Unauthorized("the sign-in took too long; start again")
+	}
+	if err := a.confirmCode(ctx, u, in.Body.Code); err != nil {
+		return nil, err
+	}
+	a.ssoMFA.Delete(in.Pending)
+	tok, err := a.newSession(ctx, u.ID, store.MethodSSOTOTP+":"+a.ssoName(p.provider))
+	if err != nil {
+		return nil, huma.Error500InternalServerError("could not create session", err)
+	}
+	a.audit(ctx, u, "login.ok", u.Email, "single sign-on with "+p.provider+" and a second factor")
+	pending := http.Cookie{ //nolint:gosec // G124: Secure follows the request's scheme, as for the session cookie
+		Name: ssoMFACookie, Value: "", Path: "/api/auth/", MaxAge: -1, HttpOnly: true, Secure: secureFrom(ctx), SameSite: http.SameSiteLaxMode,
+	}
+	return &ssoVerifyOut{Body: a.loginUser(u, store.MethodSSOTOTP), SetCookie: append(sessionCookies(ctx, tok, a.Store.SessionMax), pending)}, nil
+}
+
+// listIdentities serves GET /auth/identities.
+func (a *App) listIdentities(ctx context.Context, _ *struct{}) (*identitiesOut, error) {
+	u, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := a.Store.ListIdentities(ctx, u.ID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	hasPw, err := a.Store.HasPassword(ctx, u.ID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	out := &identitiesOut{}
+	out.Body.Identities, out.Body.Providers, out.Body.HasPassword = ids, a.ssoList(), hasPw
+	return out, nil
+}
+
+// unlinkIdentity serves DELETE /auth/identities/{provider}.
+func (a *App) unlinkIdentity(ctx context.Context, in *providerIn) (*struct{}, error) {
+	u, err := requireSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.UnlinkIdentity(ctx, u.ID, in.Provider); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, huma.Error404NotFound("that provider is not linked")
+		}
+		return nil, userErr(http.StatusConflict, err)
+	}
+	a.audit(ctx, u, "sso.unlink", u.Email, in.Provider)
+	return nil, nil
+}
+
+// setFirstPassword serves POST /auth/password/first.
+func (a *App) setFirstPassword(ctx context.Context, in *firstPasswordIn) (*struct{}, error) {
+	u, err := requireSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.SetFirstPassword(ctx, u.ID, in.Body.Password); err != nil {
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
+	a.audit(ctx, u, "password.set", u.Email, "first password for a single sign-on account")
+	return nil, nil
 }

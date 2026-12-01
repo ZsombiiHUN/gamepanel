@@ -68,63 +68,75 @@ func (a *App) userByExternalID(ctx context.Context, ext string) (store.Account, 
 func (a *App) registerAppUsers(mux *http.ServeMux) {
 	h := a.appRoute(mux)
 
-	h("GET /api/application/users", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		q := r.URL.Query()
-		f := store.AccountFilter{Email: q.Get("filter[email]"), ExternalID: q.Get("filter[external_id]")}
-		p := pageOf(r)
-		total, err := a.Store.CountAccounts(r.Context(), f)
-		if err != nil {
-			return err
-		}
-		f.Limit, f.Offset = p.per, p.offset()
-		l, err := a.Store.ListAccounts(r.Context(), f)
-		if err != nil {
-			return err
-		}
-		items := make([]any, 0, len(l))
-		for _, acct := range l {
-			items = append(items, appUser(acct))
-		}
-		pteroList(w, "user", items, total, p)
-		return nil
-	})
+	h("GET /api/application/users", a.appListUsers)
 
-	h("GET /api/application/users/{id}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		id, err := pathID(r, "id")
-		if err != nil {
-			return err
-		}
-		acct, err := a.Store.GetAccount(r.Context(), id)
-		if err != nil {
-			return notFound()
-		}
-		pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
-		return nil
-	})
+	h("GET /api/application/users/{id}", a.appGetUser)
 
-	h("GET /api/application/users/external/{external}", func(w http.ResponseWriter, r *http.Request, _ store.User) error {
-		acct, err := a.userByExternalID(r.Context(), r.PathValue("external"))
-		if err != nil {
-			return err
-		}
-		pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
-		return nil
-	})
+	h("GET /api/application/users/external/{external}", a.appGetUserByExternalID)
 
 	h("POST /api/application/users", a.appCreateUser)
 	h("PATCH /api/application/users/{id}", a.appUpdateUser)
 
-	h("DELETE /api/application/users/{id}", func(w http.ResponseWriter, r *http.Request, u store.User) error {
-		id, err := pathID(r, "id")
-		if err != nil {
-			return err
-		}
-		if err := a.deleteAccount(r.Context(), u, id); err != nil {
-			return err
-		}
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	})
+	h("DELETE /api/application/users/{id}", a.appDeleteUser)
+}
+
+// appListUsers serves GET /api/application/users.
+func (a *App) appListUsers(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	q := r.URL.Query()
+	f := store.AccountFilter{Email: q.Get("filter[email]"), ExternalID: q.Get("filter[external_id]")}
+	p := pageOf(r)
+	total, err := a.Store.CountAccounts(r.Context(), f)
+	if err != nil {
+		return err
+	}
+	f.Limit, f.Offset = p.per, p.offset()
+	l, err := a.Store.ListAccounts(r.Context(), f)
+	if err != nil {
+		return err
+	}
+	items := make([]any, 0, len(l))
+	for _, acct := range l {
+		items = append(items, appUser(acct))
+	}
+	pteroList(w, "user", items, total, p)
+	return nil
+}
+
+// appGetUser serves GET /api/application/users/{id}.
+func (a *App) appGetUser(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	acct, err := a.Store.GetAccount(r.Context(), id)
+	if err != nil {
+		return notFound()
+	}
+	pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
+	return nil
+}
+
+// appGetUserByExternalID serves GET /api/application/users/external/{external}.
+func (a *App) appGetUserByExternalID(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	acct, err := a.userByExternalID(r.Context(), r.PathValue("external"))
+	if err != nil {
+		return err
+	}
+	pteroJSON(w, http.StatusOK, pteroObj{"user", appUser(acct)})
+	return nil
+}
+
+// appDeleteUser serves DELETE /api/application/users/{id}.
+func (a *App) appDeleteUser(w http.ResponseWriter, r *http.Request, u store.User) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.deleteAccount(r.Context(), u, id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // appCreateUser makes an account. Without a password, or with one the

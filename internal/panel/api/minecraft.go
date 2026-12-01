@@ -71,78 +71,96 @@ type mcProfileIn struct {
 
 func (a *App) registerMinecraft(api huma.API) {
 	huma.Register(api, huma.Operation{
-		OperationID: "minecraftStatus", Method: "GET", Path: "/servers/{uuid}/minecraft/status", Summary: "Ask a running Minecraft server for its status",
+		OperationID: "minecraftStatus",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/minecraft/status",
+		Summary:     "Ask a running Minecraft server for its status",
 		Description: "The node sends the Server List Ping to the server's primary port: players online, the version and the MOTD.",
-	}, func(ctx context.Context, in *uuidIn) (*struct{ Body minecraft.ServerStatus }, error) {
-		_, s, err := a.authorizeP(ctx, in.UUID, PermConsoleRead)
-		if err != nil {
-			return nil, err
-		}
-		raw, err := a.Hub.Request(ctx, s.NodeID, proto.ReqServerPing, proto.UUIDOnly{UUID: s.UUID})
-		if err != nil {
-			return nil, nodeErr(err)
-		}
-		out := &struct{ Body minecraft.ServerStatus }{}
-		if err := decodeReply(raw, &out.Body); err != nil {
-			return nil, err
-		}
-		if out.Body.Players == nil {
-			out.Body.Players = []minecraft.Player{}
-		}
-		return out, nil
-	})
+	}, a.minecraftStatus)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "minecraftVersions", Method: "GET", Path: "/servers/{uuid}/minecraft/versions", Summary: "Minecraft versions this server can switch to",
-	}, func(ctx context.Context, in *uuidIn) (*struct{ Body mcVersionsView }, error) {
-		_, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
-		if err != nil {
-			return nil, err
-		}
-		egg, err := a.Store.GetEgg(ctx, s.EggID)
-		if err != nil {
-			return nil, err
-		}
-		v := mcVersionsView{Flavor: minecraftFlavor(egg), Reset: map[string]string{}, Versions: []string{}}
-		for _, ev := range egg.Variables {
-			if v.Variable == "" && slices.Contains(versionVars, ev.Env) && ev.UserViewable {
-				v.Variable, v.Current = ev.Env, ev.Default
-				if cur, ok := s.Env[ev.Env]; ok {
-					v.Current = cur
-				}
-			}
-			if slices.Contains(resetVars, ev.Env) {
-				v.Reset[ev.Env] = ev.Default
-			}
-		}
-		if v.Flavor != "" {
-			list, err := a.minecraft().Versions(ctx, v.Flavor)
-			if err != nil {
-				return nil, hidden(502, "The version list could not be fetched. Try again in a moment.", "minecraft versions", err)
-			}
-			v.Versions = list
-		}
-		return &struct{ Body mcVersionsView }{Body: v}, nil
-	})
+		OperationID: "minecraftVersions",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/minecraft/versions",
+		Summary:     "Minecraft versions this server can switch to",
+	}, a.minecraftVersions)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "minecraftProfile", Method: "GET", Path: "/servers/{uuid}/minecraft/players/{name}", Summary: "Look up a Minecraft player by name",
+		OperationID: "minecraftProfile",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/minecraft/players/{name}",
+		Summary:     "Look up a Minecraft player by name",
 		Description: "Finds the account's UUID, for whitelists and operator lists edited while the server is stopped. " +
 			"A name with no Mojang account gets the UUID an offline-mode server would give it, marked offline.",
-	}, func(ctx context.Context, in *mcProfileIn) (*struct{ Body minecraft.PlayerProfile }, error) {
-		if _, _, err := a.authorizeP(ctx, in.UUID, PermFilesRead); err != nil {
-			return nil, err
+	}, a.minecraftProfile)
+}
+
+// minecraftStatus serves GET /servers/{uuid}/minecraft/status.
+func (a *App) minecraftStatus(ctx context.Context, in *uuidIn) (*struct{ Body minecraft.ServerStatus }, error) {
+	_, s, err := a.authorizeP(ctx, in.UUID, PermConsoleRead)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := a.Hub.Request(ctx, s.NodeID, proto.ReqServerPing, proto.UUIDOnly{UUID: s.UUID})
+	if err != nil {
+		return nil, nodeErr(err)
+	}
+	out := &struct{ Body minecraft.ServerStatus }{}
+	if err := decodeReply(raw, &out.Body); err != nil {
+		return nil, err
+	}
+	if out.Body.Players == nil {
+		out.Body.Players = []minecraft.Player{}
+	}
+	return out, nil
+}
+
+// minecraftVersions serves GET /servers/{uuid}/minecraft/versions.
+func (a *App) minecraftVersions(ctx context.Context, in *uuidIn) (*struct{ Body mcVersionsView }, error) {
+	_, s, err := a.authorizeP(ctx, in.UUID, PermStartupRead)
+	if err != nil {
+		return nil, err
+	}
+	egg, err := a.Store.GetEgg(ctx, s.EggID)
+	if err != nil {
+		return nil, err
+	}
+	v := mcVersionsView{Flavor: minecraftFlavor(egg), Reset: map[string]string{}, Versions: []string{}}
+	for _, ev := range egg.Variables {
+		if v.Variable == "" && slices.Contains(versionVars, ev.Env) && ev.UserViewable {
+			v.Variable, v.Current = ev.Env, ev.Default
+			if cur, ok := s.Env[ev.Env]; ok {
+				v.Current = cur
+			}
 		}
-		if in.Offline {
-			return &struct{ Body minecraft.PlayerProfile }{Body: minecraft.PlayerProfile{Name: in.Name, UUID: minecraft.OfflineUUID(in.Name), Offline: true}}, nil
+		if slices.Contains(resetVars, ev.Env) {
+			v.Reset[ev.Env] = ev.Default
 		}
-		p, err := a.minecraft().Lookup(ctx, in.Name)
-		switch {
-		case errors.Is(err, minecraft.ErrNoSuchPlayer):
-			p = minecraft.PlayerProfile{Name: in.Name, UUID: minecraft.OfflineUUID(in.Name), Offline: true}
-		case err != nil:
-			return nil, hidden(502, "Mojang could not be reached to look up the player. Try again in a moment.", "minecraft profile", err)
+	}
+	if v.Flavor != "" {
+		list, err := a.minecraft().Versions(ctx, v.Flavor)
+		if err != nil {
+			return nil, hidden(502, "The version list could not be fetched. Try again in a moment.", "minecraft versions", err)
 		}
-		return &struct{ Body minecraft.PlayerProfile }{Body: p}, nil
-	})
+		v.Versions = list
+	}
+	return &struct{ Body mcVersionsView }{Body: v}, nil
+}
+
+// minecraftProfile serves GET /servers/{uuid}/minecraft/players/{name}.
+func (a *App) minecraftProfile(ctx context.Context, in *mcProfileIn) (*struct{ Body minecraft.PlayerProfile }, error) {
+	if _, _, err := a.authorizeP(ctx, in.UUID, PermFilesRead); err != nil {
+		return nil, err
+	}
+	if in.Offline {
+		return &struct{ Body minecraft.PlayerProfile }{Body: minecraft.PlayerProfile{Name: in.Name, UUID: minecraft.OfflineUUID(in.Name), Offline: true}}, nil
+	}
+	p, err := a.minecraft().Lookup(ctx, in.Name)
+	switch {
+	case errors.Is(err, minecraft.ErrNoSuchPlayer):
+		p = minecraft.PlayerProfile{Name: in.Name, UUID: minecraft.OfflineUUID(in.Name), Offline: true}
+	case err != nil:
+		return nil, hidden(502, "Mojang could not be reached to look up the player. Try again in a moment.", "minecraft profile", err)
+	}
+	return &struct{ Body minecraft.PlayerProfile }{Body: p}, nil
 }

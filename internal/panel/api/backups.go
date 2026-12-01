@@ -137,122 +137,148 @@ func (a *App) startRestore(s store.Server, b store.Backup, truncate bool) error 
 }
 
 func (a *App) registerBackups(api huma.API) {
-	huma.Register(api, huma.Operation{OperationID: "listBackups", Method: "GET", Path: "/servers/{uuid}/backups", Summary: "List backups"},
-		func(ctx context.Context, in *uuidIn) (*backupListOut, error) {
-			_, s, err := a.authorizeP(ctx, in.UUID, PermBackupsRead)
-			if err != nil {
-				return nil, err
-			}
-			bs, err := a.Store.ListBackups(ctx, s.UUID)
-			if err != nil {
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			return &backupListOut{Body: bs}, nil
-		})
+	huma.Register(api, huma.Operation{
+		OperationID: "listBackups",
+		Method:      "GET",
+		Path:        "/servers/{uuid}/backups",
+		Summary:     "List backups",
+	}, a.listBackups)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "createBackup", Method: "POST", Path: "/servers/{uuid}/backups",
-		Summary: "Start a backup (runs in the background)", DefaultStatus: 202,
-	},
-		func(ctx context.Context, in *backupCreateIn) (*backupOut, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsCreate)
-			if err != nil {
-				return nil, err
-			}
-			if !a.Hub.Online(s.NodeID) {
-				return nil, huma.Error503ServiceUnavailable("the node is offline")
-			}
-			b, _, err := a.startBackup(s, in.Body.Name, in.Body.Ignore, false)
-			if err != nil {
-				return nil, userErr(http.StatusConflict, err)
-			}
-			a.audit(ctx, u, "backup.create", s.UUID, b.Name)
-			b.Status = store.BackupRunning
-			return &backupOut{Body: b}, nil
-		})
+		OperationID:   "createBackup",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/backups",
+		Summary:       "Start a backup (runs in the background)",
+		DefaultStatus: 202,
+	}, a.createBackup)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "lockBackup", Method: "PUT", Path: "/servers/{uuid}/backups/{backup}/lock",
-		Summary: "Lock or unlock a backup (locked backups cannot be deleted or rotated out)", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *backupLockIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsDelete)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.Store.SetBackupLocked(ctx, s.UUID, in.Backup, in.Body.Locked); err != nil {
-				return nil, huma.Error404NotFound("backup not found")
-			}
-			action := "backup.unlock"
-			if in.Body.Locked {
-				action = "backup.lock"
-			}
-			a.audit(ctx, u, action, s.UUID, in.Backup)
-			return nil, nil
-		})
+		OperationID:   "lockBackup",
+		Method:        "PUT",
+		Path:          "/servers/{uuid}/backups/{backup}/lock",
+		Summary:       "Lock or unlock a backup (locked backups cannot be deleted or rotated out)",
+		DefaultStatus: 204,
+	}, a.lockBackup)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "deleteBackup", Method: "DELETE", Path: "/servers/{uuid}/backups/{backup}",
-		Summary: "Delete a backup", DefaultStatus: 204,
-	},
-		func(ctx context.Context, in *backupIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsDelete)
-			if err != nil {
-				return nil, err
-			}
-			b, err := a.Store.GetBackup(ctx, s.UUID, in.Backup)
-			if err != nil {
-				return nil, huma.Error404NotFound("backup not found")
-			}
-			if b.Locked {
-				return nil, huma.Error409Conflict("backup is locked")
-			}
-			if b.Status == store.BackupRunning {
-				return nil, huma.Error409Conflict("backup is still running")
-			}
-			// File first: if it cannot be removed keep the row so nothing is orphaned.
-			if err := a.removeBackupFile(ctx, s, b); err != nil {
-				return nil, err
-			}
-			if err := a.Store.DeleteBackup(ctx, s.UUID, b.UUID); err != nil {
-				return nil, huma.Error500InternalServerError("the node deleted the file but the panel could not", err)
-			}
-			a.audit(ctx, u, "backup.delete", s.UUID, b.Name)
-			return nil, nil
-		})
+		OperationID:   "deleteBackup",
+		Method:        "DELETE",
+		Path:          "/servers/{uuid}/backups/{backup}",
+		Summary:       "Delete a backup",
+		DefaultStatus: 204,
+	}, a.deleteBackup)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "restoreBackup", Method: "POST", Path: "/servers/{uuid}/backups/{backup}/restore",
+		OperationID:   "restoreBackup",
+		Method:        "POST",
+		Path:          "/servers/{uuid}/backups/{backup}/restore",
 		Summary:       "Restore a backup over the server's files (server must be stopped)",
 		Description:   "Runs in the background. Poll the backup list: restore_status goes from running to ok or failed (with restore_error).",
 		DefaultStatus: 202,
-	},
-		func(ctx context.Context, in *backupRestoreIn) (*struct{}, error) {
-			u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsRestore)
-			if err != nil {
-				return nil, err
-			}
-			b, err := a.Store.GetBackup(ctx, s.UUID, in.Backup)
-			if err != nil {
-				return nil, huma.Error404NotFound("backup not found")
-			}
-			if b.Status != store.BackupOK {
-				return nil, huma.Error409Conflict("only a completed backup can be restored")
-			}
-			if !a.Hub.Online(s.NodeID) {
-				return nil, huma.Error503ServiceUnavailable("the node is offline")
-			}
-			// Fail fast on the common mistake; the node checks again (and decides).
-			if st := a.Hub.State(s.UUID); st != "offline" && st != "unknown" && st != "install_failed" {
-				return nil, huma.Error409Conflict("stop the server before restoring a backup")
-			}
-			if err := a.startRestore(s, b, in.Body.Truncate); err != nil {
-				if errors.Is(err, store.ErrRestoreRunning) {
-					return nil, userErr(http.StatusConflict, err)
-				}
-				return nil, huma.Error500InternalServerError("db error", err)
-			}
-			a.audit(ctx, u, "backup.restore", s.UUID, fmt.Sprintf("%s truncate=%v", b.Name, in.Body.Truncate))
-			return nil, nil
-		})
+	}, a.restoreBackup)
+}
+
+// listBackups serves GET /servers/{uuid}/backups.
+func (a *App) listBackups(ctx context.Context, in *uuidIn) (*backupListOut, error) {
+	_, s, err := a.authorizeP(ctx, in.UUID, PermBackupsRead)
+	if err != nil {
+		return nil, err
+	}
+	bs, err := a.Store.ListBackups(ctx, s.UUID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	return &backupListOut{Body: bs}, nil
+}
+
+// createBackup serves POST /servers/{uuid}/backups.
+func (a *App) createBackup(ctx context.Context, in *backupCreateIn) (*backupOut, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsCreate)
+	if err != nil {
+		return nil, err
+	}
+	if !a.Hub.Online(s.NodeID) {
+		return nil, huma.Error503ServiceUnavailable("the node is offline")
+	}
+	b, _, err := a.startBackup(s, in.Body.Name, in.Body.Ignore, false)
+	if err != nil {
+		return nil, userErr(http.StatusConflict, err)
+	}
+	a.audit(ctx, u, "backup.create", s.UUID, b.Name)
+	b.Status = store.BackupRunning
+	return &backupOut{Body: b}, nil
+}
+
+// lockBackup serves PUT /servers/{uuid}/backups/{backup}/lock.
+func (a *App) lockBackup(ctx context.Context, in *backupLockIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsDelete)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Store.SetBackupLocked(ctx, s.UUID, in.Backup, in.Body.Locked); err != nil {
+		return nil, huma.Error404NotFound("backup not found")
+	}
+	action := "backup.unlock"
+	if in.Body.Locked {
+		action = "backup.lock"
+	}
+	a.audit(ctx, u, action, s.UUID, in.Backup)
+	return nil, nil
+}
+
+// deleteBackup serves DELETE /servers/{uuid}/backups/{backup}.
+func (a *App) deleteBackup(ctx context.Context, in *backupIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsDelete)
+	if err != nil {
+		return nil, err
+	}
+	b, err := a.Store.GetBackup(ctx, s.UUID, in.Backup)
+	if err != nil {
+		return nil, huma.Error404NotFound("backup not found")
+	}
+	if b.Locked {
+		return nil, huma.Error409Conflict("backup is locked")
+	}
+	if b.Status == store.BackupRunning {
+		return nil, huma.Error409Conflict("backup is still running")
+	}
+	// File first: if it cannot be removed keep the row so nothing is orphaned.
+	if err := a.removeBackupFile(ctx, s, b); err != nil {
+		return nil, err
+	}
+	if err := a.Store.DeleteBackup(ctx, s.UUID, b.UUID); err != nil {
+		return nil, huma.Error500InternalServerError("the node deleted the file but the panel could not", err)
+	}
+	a.audit(ctx, u, "backup.delete", s.UUID, b.Name)
+	return nil, nil
+}
+
+// restoreBackup serves POST /servers/{uuid}/backups/{backup}/restore.
+func (a *App) restoreBackup(ctx context.Context, in *backupRestoreIn) (*struct{}, error) {
+	u, s, err := a.authorizeP(ctx, in.UUID, PermBackupsRestore)
+	if err != nil {
+		return nil, err
+	}
+	b, err := a.Store.GetBackup(ctx, s.UUID, in.Backup)
+	if err != nil {
+		return nil, huma.Error404NotFound("backup not found")
+	}
+	if b.Status != store.BackupOK {
+		return nil, huma.Error409Conflict("only a completed backup can be restored")
+	}
+	if !a.Hub.Online(s.NodeID) {
+		return nil, huma.Error503ServiceUnavailable("the node is offline")
+	}
+	// Fail fast on the common mistake; the node checks again (and decides).
+	if st := a.Hub.State(s.UUID); st != "offline" && st != "unknown" && st != "install_failed" {
+		return nil, huma.Error409Conflict("stop the server before restoring a backup")
+	}
+	if err := a.startRestore(s, b, in.Body.Truncate); err != nil {
+		if errors.Is(err, store.ErrRestoreRunning) {
+			return nil, userErr(http.StatusConflict, err)
+		}
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
+	a.audit(ctx, u, "backup.restore", s.UUID, fmt.Sprintf("%s truncate=%v", b.Name, in.Body.Truncate))
+	return nil, nil
 }
