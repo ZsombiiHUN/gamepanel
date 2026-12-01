@@ -40,5 +40,7 @@ export function isTypingTarget(el: EventTarget | null): boolean {
   if (!el || !(el instanceof HTMLElement)) return false;
   if (el.isContentEditable) return true;
   const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!el.closest(".cm-editor, .xterm");
+  return (
+    tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!el.closest(".cm-editor, .xterm")
+  );
 }

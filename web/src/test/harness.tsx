@@ -39,7 +39,12 @@ export class FakeApi {
       const req = input instanceof Request ? input : new Request(input, init);
       const url = new URL(req.url);
       const text = req.method === "GET" || req.method === "HEAD" ? "" : await req.text();
-      const call: Call = { method: req.method, path: url.pathname, query: url.searchParams, body: text ? JSON.parse(text) : undefined };
+      const call: Call = {
+        method: req.method,
+        path: url.pathname,
+        query: url.searchParams,
+        body: text ? JSON.parse(text) : undefined,
+      };
       this.calls.push(call);
       const key = `${call.method} ${call.path}`;
       if (!this.routes.has(key)) throw new Error(`FakeApi: no route for ${key}`);
@@ -47,7 +52,10 @@ export class FakeApi {
       const out = typeof reply === "function" ? await (reply as (c: Call) => unknown)(call) : reply;
       if (out instanceof Response) return out;
       if (out === undefined) return new Response(null, { status: 204 });
-      return new Response(JSON.stringify(out), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify(out), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     });
     return this;
   }
@@ -62,7 +70,9 @@ export function problem(status: number, detail: string) {
 
 function newQueryClient() {
   const client = createQueryClient();
-  client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false, refetchInterval: false } });
+  client.setDefaultOptions({
+    queries: { ...client.getDefaultOptions().queries, retry: false, refetchInterval: false },
+  });
   return client;
 }
 

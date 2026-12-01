@@ -4,7 +4,8 @@ import { Ban } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api, call, type components } from "../../api/client";
 import { invalidates, keys } from "../../api/queries";
-import { ErrorBox, Field, FormDialog, Section } from "../../components/ui";
+import { ErrorBox, Field, Section } from "../../components/ui";
+import { FormDialog } from "../../components/dialogs";
 
 type ServerView = components["schemas"]["ServerView"];
 
@@ -26,17 +27,26 @@ export function SuspendSection({ server }: { server: ServerView }) {
     <>
       <Section
         title={t("settingsTab.suspension")}
-        desc={server.suspended ? t("settingsTab.thisServerIsSuspendedLifting") : t("settingsTab.stopsTheServerAndKeeps")}
+        desc={
+          server.suspended
+            ? t("settingsTab.thisServerIsSuspendedLifting")
+            : t("settingsTab.stopsTheServerAndKeeps")
+        }
         footer={
           <>
-            <span>{server.suspended ? t("settingsTab.suspended") : t("settingsTab.billingSystemsDoThisThrough")}</span>
+            <span>
+              {server.suspended
+                ? t("settingsTab.suspended")
+                : t("settingsTab.billingSystemsDoThisThrough")}
+            </span>
             <button
               type="button"
               className={server.suspended ? "btn btn-primary" : "btn"}
               disabled={change.isPending}
               onClick={() => (server.suspended ? change.mutate() : setConfirm(true))}
             >
-              <Ban className="h-4 w-4" aria-hidden /> {server.suspended ? t("settingsTab.liftSuspension") : t("settingsTab.suspendServer")}
+              <Ban className="h-4 w-4" aria-hidden />{" "}
+              {server.suspended ? t("settingsTab.liftSuspension") : t("settingsTab.suspendServer")}
             </button>
           </>
         }

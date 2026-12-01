@@ -13,10 +13,16 @@ vi.mock("@uiw/react-codemirror", () => ({
 }));
 
 // The page needs no live socket here.
-vi.mock("../api/ws", () => ({ useServerSocket: () => ({ status: "open", state: null, stats: null }) }));
+vi.mock("../api/ws", () => ({
+  useServerSocket: () => ({ status: "open", state: null, stats: null }),
+}));
 
 const UUID = "11111111-2222-4333-8444-555555555555";
-const minecraft = { ...server({ name: "Survival" }), uuid: UUID, permissions: ["files.read", "files.write", "console.read"] };
+const minecraft = {
+  ...server({ name: "Survival" }),
+  uuid: UUID,
+  permissions: ["files.read", "files.write", "console.read"],
+};
 interface Entry {
   name: string;
   dir: boolean;
@@ -37,7 +43,8 @@ function fileApi(tree: Record<string, Entry[] | Response>, extra: Record<string,
     ...extra,
   });
 }
-const listings = (api: FakeApi) => api.callsTo(`GET /api/servers/${UUID}/files`).map((c) => c.query.get("path"));
+const listings = (api: FakeApi) =>
+  api.callsTo(`GET /api/servers/${UUID}/files`).map((c) => c.query.get("path"));
 
 const mc = {
   "/": [d("config"), d("plugins"), d("logs"), f("server.properties"), f("ops.json")],
@@ -54,7 +61,11 @@ const names = () =>
     .slice(1)
     .map((r) => within(r).getAllByRole("button")[0]!.textContent.trim());
 
-async function open(tree: Record<string, Entry[] | Response> = mc, extra: Record<string, unknown> = {}, ready = "server.properties") {
+async function open(
+  tree: Record<string, Entry[] | Response> = mc,
+  extra: Record<string, unknown> = {},
+  ready = "server.properties",
+) {
   const api = fileApi(tree, extra);
   const view = renderApp(api, `/servers/${UUID}?tab=files`);
   await screen.findByText(ready);
@@ -70,7 +81,9 @@ describe("Files tab: browsing", () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "plugins" }));
     await screen.findByText("Essentials");
-    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("plugins")).toHaveAttribute("aria-current", "page");
+    expect(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("plugins"),
+    ).toHaveAttribute("aria-current", "page");
     await userEvent.click(screen.getByRole("button", { name: /Parent directory/ }));
     await screen.findByText("server.properties");
   });
@@ -86,7 +99,11 @@ describe("Files tab: search", () => {
     await open();
     await userEvent.type(searchBox(), "config");
     await waitFor(() => expect(screen.getByText(/3 matches/)).toBeInTheDocument());
-    expect(names()).toEqual(["config, in /", "config.yml, in /plugins/Essentials", "config.yml, in /plugins/WorldEdit"]);
+    expect(names()).toEqual([
+      "config, in /",
+      "config.yml, in /plugins/Essentials",
+      "config.yml, in /plugins/WorldEdit",
+    ]);
   });
   it("is case-insensitive", async () => {
     await open();
@@ -98,13 +115,18 @@ describe("Files tab: search", () => {
     await userEvent.type(searchBox(), "config");
     await waitFor(() => expect(screen.getByText(/3 matches/)).toBeInTheDocument());
     // one crawl: each folder listed once beyond the initial root listing (which is cached and reused)
-    const counts = listings(api).reduce<Record<string, number>>((m, p) => ((m[p!] = (m[p!] ?? 0) + 1), m), {});
+    const counts = listings(api).reduce<Record<string, number>>(
+      (m, p) => ((m[p!] = (m[p!] ?? 0) + 1), m),
+      {},
+    );
     expect(Object.values(counts).every((n) => n === 1)).toBe(true);
   });
   it("explains when nothing matches, naming where it looked", async () => {
     await open();
     await userEvent.type(searchBox(), "nope");
-    expect(await screen.findByText(/No files or folders named “nope” in any folder/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/No files or folders named “nope” in any folder/),
+    ).toBeInTheDocument();
   });
   it("searches only inside the current folder when you are in one", async () => {
     const { api } = await open();
@@ -125,12 +147,16 @@ describe("Files tab: search", () => {
     expect(searchBox()).toHaveValue("");
   });
   it("opens a file result in the editor", async () => {
-    const { api } = await open(mc, { [`GET /api/servers/${UUID}/files/content`]: { content: "hello: world\n" } });
+    const { api } = await open(mc, {
+      [`GET /api/servers/${UUID}/files/content`]: { content: "hello: world\n" },
+    });
     await userEvent.type(searchBox(), "latest");
     await userEvent.click(await screen.findByRole("button", { name: /^latest\.log/ }));
     expect(await screen.findByRole("textbox", { name: "editor" })).toHaveValue("hello: world\n");
     expect(screen.getByRole("heading", { name: "/logs/latest.log" })).toBeInTheDocument();
-    expect(api.callsTo(`GET /api/servers/${UUID}/files/content`)[0]!.query.get("path")).toBe("/logs/latest.log");
+    expect(api.callsTo(`GET /api/servers/${UUID}/files/content`)[0]!.query.get("path")).toBe(
+      "/logs/latest.log",
+    );
   });
   it("Escape clears the search and shows the folder again", async () => {
     await open();
@@ -147,11 +173,15 @@ describe("Files tab: search", () => {
     await waitFor(() => expect(screen.getByText(/2 matches/)).toBeInTheDocument());
   });
   it("says when it stopped early because the tree is huge", async () => {
-    const wide: Record<string, Entry[]> = { "/": Array.from({ length: 250 }, (_, i) => d(`dir${i}`)) };
+    const wide: Record<string, Entry[]> = {
+      "/": Array.from({ length: 250 }, (_, i) => d(`dir${i}`)),
+    };
     for (let i = 0; i < 250; i++) wide[`/dir${i}`] = [];
     const { api } = await open(wide, {}, "dir0");
     await userEvent.type(searchBox(), "zzz");
-    expect(await screen.findByText(/stopped early/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText(/stopped early/, undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(listings(api).length).toBeLessThanOrEqual(201);
   });
   it("deletes a result by its full path, and drops it from the results", async () => {
@@ -168,13 +198,22 @@ describe("Files tab: search", () => {
     });
     await userEvent.type(searchBox(), "config.yml");
     await screen.findByText(/2 matches/);
-    await userEvent.click(screen.getByRole("button", { name: "Actions for plugins/WorldEdit/config.yml" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions for plugins/WorldEdit/config.yml" }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(
-      within(screen.getByRole("dialog", { name: /^Delete/, hidden: true })).getByRole("button", { name: "Delete", hidden: true }),
+      within(screen.getByRole("dialog", { name: /^Delete/, hidden: true })).getByRole("button", {
+        name: "Delete",
+        hidden: true,
+      }),
     );
-    await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/files/delete`)).toHaveLength(1));
-    expect(api.callsTo(`POST /api/servers/${UUID}/files/delete`)[0]!.body).toEqual({ paths: ["/plugins/WorldEdit/config.yml"] });
+    await waitFor(() =>
+      expect(api.callsTo(`POST /api/servers/${UUID}/files/delete`)).toHaveLength(1),
+    );
+    expect(api.callsTo(`POST /api/servers/${UUID}/files/delete`)[0]!.body).toEqual({
+      paths: ["/plugins/WorldEdit/config.yml"],
+    });
     await waitFor(() => expect(screen.getByText(/1 match\b/)).toBeInTheDocument());
   });
 });
@@ -190,17 +229,23 @@ describe("Files tab: managing files", () => {
     await userEvent.type(name, "admins.json");
     await userEvent.click(dialog(/^Rename/).getByRole("button", { name: "Rename", hidden: true }));
     await waitFor(() =>
-      expect(api.callsTo(`POST /api/servers/${UUID}/files/move`)[0]?.body).toEqual({ moves: [{ from: "/ops.json", to: "/admins.json" }] }),
+      expect(api.callsTo(`POST /api/servers/${UUID}/files/move`)[0]?.body).toEqual({
+        moves: [{ from: "/ops.json", to: "/admins.json" }],
+      }),
     );
   });
   it("acts on several selected items at once", async () => {
-    const { api } = await open(mc, { [`POST /api/servers/${UUID}/files/compress`]: { path: "/archive.zip" } });
+    const { api } = await open(mc, {
+      [`POST /api/servers/${UUID}/files/compress`]: { path: "/archive.zip" },
+    });
     await userEvent.click(screen.getByRole("checkbox", { name: "Select config" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Select ops.json" }));
     const bar = screen.getByRole("toolbar", { name: "Selected items" });
     expect(within(bar).getByText("2 selected")).toBeInTheDocument();
     await userEvent.click(within(bar).getByRole("button", { name: "Compress" }));
-    await userEvent.click(dialog(/^Compress/).getByRole("button", { name: "Create archive", hidden: true }));
+    await userEvent.click(
+      dialog(/^Compress/).getByRole("button", { name: "Create archive", hidden: true }),
+    );
     await waitFor(() =>
       expect(api.callsTo(`POST /api/servers/${UUID}/files/compress`)[0]?.body).toEqual({
         root: "/",
@@ -226,7 +271,10 @@ describe("Files tab: managing files", () => {
   });
   it("shows no write actions to someone who may only read", async () => {
     const readOnly = { ...minecraft, permissions: ["files.read"] };
-    const api = fileApi(mc, { "GET /api/servers": [readOnly], [`GET /api/servers/${UUID}`]: readOnly });
+    const api = fileApi(mc, {
+      "GET /api/servers": [readOnly],
+      [`GET /api/servers/${UUID}`]: readOnly,
+    });
     renderApp(api, `/servers/${UUID}?tab=files`);
     await screen.findByText("server.properties");
     expect(screen.queryByRole("button", { name: "Upload files" })).toBeNull();
@@ -240,9 +288,18 @@ describe("Files tab: managing files", () => {
   it("creates a folder", async () => {
     const { api } = await open(mc, { [`POST /api/servers/${UUID}/files/folder`]: undefined });
     await userEvent.click(screen.getByRole("button", { name: "New folder" }));
-    await userEvent.type(dialog(/^New folder/).getByRole("textbox", { name: "Name", hidden: true }), "worlds");
-    await userEvent.click(dialog(/^New folder/).getByRole("button", { name: "Create folder", hidden: true }));
-    await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/files/folder`)[0]?.body).toEqual({ path: "/worlds" }));
+    await userEvent.type(
+      dialog(/^New folder/).getByRole("textbox", { name: "Name", hidden: true }),
+      "worlds",
+    );
+    await userEvent.click(
+      dialog(/^New folder/).getByRole("button", { name: "Create folder", hidden: true }),
+    );
+    await waitFor(() =>
+      expect(api.callsTo(`POST /api/servers/${UUID}/files/folder`)[0]?.body).toEqual({
+        path: "/worlds",
+      }),
+    );
   });
 });
 

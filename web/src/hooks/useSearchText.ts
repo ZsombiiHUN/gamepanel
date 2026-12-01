@@ -5,7 +5,11 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
  * dropped while the router updates; the address follows once typing pauses.
  * `fromUrl` seeds the box; `toUrl` is called with the settled text.
  */
-export function useSearchText(fromUrl: string | undefined, toUrl: (text: string) => void, delay = 300) {
+export function useSearchText(
+  fromUrl: string | undefined,
+  toUrl: (text: string) => void,
+  delay = 300,
+) {
   const [text, setText] = useState(fromUrl ?? "");
   const commit = useEffectEvent(toUrl);
   const last = useRef(fromUrl ?? "");

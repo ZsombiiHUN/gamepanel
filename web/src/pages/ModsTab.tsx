@@ -25,7 +25,10 @@ export function ModsTab({ uuid }: { uuid: string }) {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-xl border border-line bg-zinc-900 p-4" aria-label={t("modsTab.findMods")}>
+      <section
+        className="space-y-3 rounded-xl border border-line bg-zinc-900 p-4"
+        aria-label={t("modsTab.findMods")}
+      >
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="mod-type" className="label">
@@ -51,7 +54,12 @@ export function ModsTab({ uuid }: { uuid: string }) {
               <label htmlFor="mod-loader" className="label">
                 {t("modsTab.loader")}
               </label>
-              <select id="mod-loader" className="input" value={loader} onChange={(e) => setLoader(e.target.value)}>
+              <select
+                id="mod-loader"
+                className="input"
+                value={loader}
+                onChange={(e) => setLoader(e.target.value)}
+              >
                 <option value="">{t("modsTab.any")}</option>
                 {LOADERS[type].map((l) => (
                   <option key={l} value={l}>
@@ -89,7 +97,12 @@ export function ModsTab({ uuid }: { uuid: string }) {
             components={{
               modrinth: (
                 // eslint-disable-next-line jsx-a11y/anchor-has-content -- Trans puts the link text inside.
-                <a className="link underline" href="https://modrinth.com" target="_blank" rel="noreferrer" />
+                <a
+                  className="link underline"
+                  href="https://modrinth.com"
+                  target="_blank"
+                  rel="noreferrer"
+                />
               ),
             }}
           />
@@ -111,13 +124,34 @@ export function ModsTab({ uuid }: { uuid: string }) {
   );
 }
 
-function ModRow({ uuid, hit, type, loader, version }: { uuid: string; hit: Hit; type: ModType; loader: string; version: string }) {
+function ModRow({
+  uuid,
+  hit,
+  type,
+  loader,
+  version,
+}: {
+  uuid: string;
+  hit: Hit;
+  type: ModType;
+  loader: string;
+  version: string;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const versions = useQuery({ ...modVersionsQuery(uuid, hit.project_id, loader, version), enabled: open });
+  const versions = useQuery({
+    ...modVersionsQuery(uuid, hit.project_id, loader, version),
+    enabled: open,
+  });
   const [picked, setPicked] = useState("");
   const install = useMutation({
-    mutationFn: (version_id: string) => call(api.POST("/servers/{uuid}/mods", { params: { path: { uuid } }, body: { version_id, type } })),
+    mutationFn: (version_id: string) =>
+      call(
+        api.POST("/servers/{uuid}/mods", {
+          params: { path: { uuid } },
+          body: { version_id, type },
+        }),
+      ),
     meta: invalidates(keys.files(uuid)),
   });
   const list = versions.data ?? [];
@@ -142,10 +176,15 @@ function ModRow({ uuid, hit, type, loader, version }: { uuid: string; hit: Hit; 
         )}
         <div className="min-w-0 flex-1 basis-60">
           <h3 className="font-medium text-zinc-100">
-            {hit.title} <span className="text-sm font-normal text-zinc-500">{t("modsTab.by", { author: hit.author })}</span>
+            {hit.title}{" "}
+            <span className="text-sm font-normal text-zinc-500">
+              {t("modsTab.by", { author: hit.author })}
+            </span>
           </h3>
           <p className="mt-0.5 text-sm text-zinc-400">{hit.description}</p>
-          <p className="mt-1 text-xs text-zinc-500">{t("modsTab.downloads", { n: compactNumber(hit.downloads) })}</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {t("modsTab.downloads", { n: compactNumber(hit.downloads) })}
+          </p>
         </div>
         {!open ? (
           <button type="button" className="btn" onClick={() => setOpen(true)}>
@@ -153,19 +192,35 @@ function ModRow({ uuid, hit, type, loader, version }: { uuid: string; hit: Hit; 
           </button>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            {versions.isPending && <Loader2 className="h-4 w-4 animate-spin text-zinc-400" aria-label={t("modsTab.loadingVersions")} />}
-            {versions.data && list.length === 0 && <span className="text-sm text-zinc-400">{t("modsTab.noVersionMatchesThisLoader")}</span>}
+            {versions.isPending && (
+              <Loader2
+                className="h-4 w-4 animate-spin text-zinc-400"
+                aria-label={t("modsTab.loadingVersions")}
+              />
+            )}
+            {versions.data && list.length === 0 && (
+              <span className="text-sm text-zinc-400">
+                {t("modsTab.noVersionMatchesThisLoader")}
+              </span>
+            )}
             {list.length > 0 && (
               <>
                 <label htmlFor={`v-${hit.project_id}`} className="sr-only">
                   {t("modsTab.versionOf", { title: hit.title })}
                 </label>
-                <select id={`v-${hit.project_id}`} className="input !w-56" value={chosen} onChange={(e) => setPicked(e.target.value)}>
+                <select
+                  id={`v-${hit.project_id}`}
+                  className="input !w-56"
+                  value={chosen}
+                  onChange={(e) => setPicked(e.target.value)}
+                >
                   {list.slice(0, 50).map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.version_number}
-                      {x.version_type !== "release" ? t("modsTab.versionType", { version_type: x.version_type }) : ""} ·{" "}
-                      {(x.game_versions ?? []).slice(-2).join(", ")}
+                      {x.version_type !== "release"
+                        ? t("modsTab.versionType", { version_type: x.version_type })
+                        : ""}{" "}
+                      · {(x.game_versions ?? []).slice(-2).join(", ")}
                     </option>
                   ))}
                 </select>
@@ -191,7 +246,11 @@ function ModRow({ uuid, hit, type, loader, version }: { uuid: string; hit: Hit; 
         <p role="status" className="mt-2 flex items-center gap-1.5 text-sm text-good-text">
           <Check className="h-4 w-4" aria-hidden />{" "}
           <span>
-            <Trans i18nKey="modsTab.installed" values={{ path: install.data.path }} components={{ code: <code className="font-mono" /> }} />
+            <Trans
+              i18nKey="modsTab.installed"
+              values={{ path: install.data.path }}
+              components={{ code: <code className="font-mono" /> }}
+            />
           </span>
         </p>
       )}

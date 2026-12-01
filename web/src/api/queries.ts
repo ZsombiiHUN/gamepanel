@@ -1,4 +1,9 @@
-import { keepPreviousData, queryOptions, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import { api, ApiError, call } from "./client";
 
 /**
@@ -99,12 +104,16 @@ export type MetricRange = "1h" | "6h" | "24h" | "7d" | "30d";
 export const metricsQuery = (uuid: string, range: MetricRange) =>
   queryOptions({
     queryKey: [...keys.metrics(uuid), range] as const,
-    queryFn: () => call(api.GET("/servers/{uuid}/metrics", { params: { path: { uuid }, query: { range } } })),
+    queryFn: () =>
+      call(api.GET("/servers/{uuid}/metrics", { params: { path: { uuid }, query: { range } } })),
     refetchInterval: 60_000,
     placeholderData: keepPreviousData,
   });
 
-export const modSearchQuery = (uuid: string, f: { q: string; type: "mod" | "plugin" | "datapack"; loader: string; version: string }) =>
+export const modSearchQuery = (
+  uuid: string,
+  f: { q: string; type: "mod" | "plugin" | "datapack"; loader: string; version: string },
+) =>
   queryOptions({
     queryKey: [...keys.mods(uuid), "search", f] as const,
     queryFn: () =>
@@ -112,7 +121,12 @@ export const modSearchQuery = (uuid: string, f: { q: string; type: "mod" | "plug
         api.GET("/servers/{uuid}/mods/search", {
           params: {
             path: { uuid },
-            query: { q: f.q, type: f.type, ...(f.loader ? { loader: f.loader } : {}), ...(f.version ? { version: f.version } : {}) },
+            query: {
+              q: f.q,
+              type: f.type,
+              ...(f.loader ? { loader: f.loader } : {}),
+              ...(f.version ? { version: f.version } : {}),
+            },
           },
         }),
       ),
@@ -126,7 +140,10 @@ export const modVersionsQuery = (uuid: string, project: string, loader: string, 
     queryFn: async () =>
       (await call(
         api.GET("/servers/{uuid}/mods/{project}/versions", {
-          params: { path: { uuid, project }, query: { ...(loader ? { loader } : {}), ...(version ? { version } : {}) } },
+          params: {
+            path: { uuid, project },
+            query: { ...(loader ? { loader } : {}), ...(version ? { version } : {}) },
+          },
         }),
       )) ?? [],
     staleTime: 5 * 60_000,
@@ -149,7 +166,8 @@ export const inviteQuery = (token: string) =>
 export const serverInvitesQuery = (uuid: string) =>
   queryOptions({
     queryKey: keys.invites(uuid),
-    queryFn: async () => (await call(api.GET("/servers/{uuid}/invites", { params: { path: { uuid } } }))) ?? [],
+    queryFn: async () =>
+      (await call(api.GET("/servers/{uuid}/invites", { params: { path: { uuid } } }))) ?? [],
   });
 
 export const serversQuery = queryOptions({
@@ -252,20 +270,29 @@ export const backupsQuery = (uuid: string) =>
     queryKey: keys.backups(uuid),
     queryFn: () => call(api.GET("/servers/{uuid}/backups", { params: { path: { uuid } } })),
     // Poll only while a backup or a restore is running.
-    refetchInterval: (q) => (q.state.data?.some((b) => b.status === "running" || b.restore_status === "running") ? 2000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.some((b) => b.status === "running" || b.restore_status === "running")
+        ? 2000
+        : false,
   });
 
 /** One folder. Shared by the file list and the recursive search, so each folder is fetched once. */
 export const dirQuery = (uuid: string, dir: string) =>
   queryOptions({
     queryKey: [...keys.files(uuid), "dir", dir] as const,
-    queryFn: async () => (await call(api.GET("/servers/{uuid}/files", { params: { path: { uuid }, query: { path: dir } } }))) ?? [],
+    queryFn: async () =>
+      (await call(
+        api.GET("/servers/{uuid}/files", { params: { path: { uuid }, query: { path: dir } } }),
+      )) ?? [],
   });
 
 export const fileQuery = (uuid: string, path: string) =>
   queryOptions({
     queryKey: [...keys.files(uuid), "file", path] as const,
-    queryFn: () => call(api.GET("/servers/{uuid}/files/content", { params: { path: { uuid }, query: { path } } })),
+    queryFn: () =>
+      call(
+        api.GET("/servers/{uuid}/files/content", { params: { path: { uuid }, query: { path } } }),
+      ),
     retry: false,
     gcTime: 0,
   });
@@ -278,7 +305,14 @@ export const activityQuery = (uuid: string, term: string, page: number) =>
     queryFn: async () =>
       (await call(
         api.GET("/servers/{uuid}/activity", {
-          params: { path: { uuid }, query: { limit: ACTIVITY_PAGE_SIZE, offset: page * ACTIVITY_PAGE_SIZE, ...(term ? { q: term } : {}) } },
+          params: {
+            path: { uuid },
+            query: {
+              limit: ACTIVITY_PAGE_SIZE,
+              offset: page * ACTIVITY_PAGE_SIZE,
+              ...(term ? { q: term } : {}),
+            },
+          },
         }),
       )) ?? [],
     placeholderData: keepPreviousData,
@@ -291,7 +325,15 @@ export const auditQuery = (term: string, page: number) =>
     queryKey: [...keys.audit, term, page] as const,
     queryFn: async () =>
       (await call(
-        api.GET("/audit", { params: { query: { limit: AUDIT_PAGE_SIZE, offset: page * AUDIT_PAGE_SIZE, ...(term ? { q: term } : {}) } } }),
+        api.GET("/audit", {
+          params: {
+            query: {
+              limit: AUDIT_PAGE_SIZE,
+              offset: page * AUDIT_PAGE_SIZE,
+              ...(term ? { q: term } : {}),
+            },
+          },
+        }),
       )) ?? [],
     placeholderData: keepPreviousData,
   });
@@ -302,7 +344,9 @@ export const serverFileQuery = (uuid: string, path: string, enabled = true) =>
     queryKey: [...keys.files(uuid), "text", path] as const,
     queryFn: async () => {
       try {
-        const r = await call(api.GET("/servers/{uuid}/files/content", { params: { path: { uuid }, query: { path } } }));
+        const r = await call(
+          api.GET("/servers/{uuid}/files/content", { params: { path: { uuid }, query: { path } } }),
+        );
         return r.content;
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) return null;
@@ -317,7 +361,8 @@ export const serverFileQuery = (uuid: string, path: string, enabled = true) =>
 export const minecraftStatusQuery = (uuid: string, enabled: boolean) =>
   queryOptions({
     queryKey: [...keys.minecraft(uuid), "status"] as const,
-    queryFn: () => call(api.GET("/servers/{uuid}/minecraft/status", { params: { path: { uuid } } })),
+    queryFn: () =>
+      call(api.GET("/servers/{uuid}/minecraft/status", { params: { path: { uuid } } })),
     enabled,
     refetchInterval: 10_000,
     retry: false,
@@ -326,6 +371,7 @@ export const minecraftStatusQuery = (uuid: string, enabled: boolean) =>
 export const minecraftVersionsQuery = (uuid: string) =>
   queryOptions({
     queryKey: [...keys.minecraft(uuid), "versions"] as const,
-    queryFn: () => call(api.GET("/servers/{uuid}/minecraft/versions", { params: { path: { uuid } } })),
+    queryFn: () =>
+      call(api.GET("/servers/{uuid}/minecraft/versions", { params: { path: { uuid } } })),
     staleTime: 5 * 60_000,
   });

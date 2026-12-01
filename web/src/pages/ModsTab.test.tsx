@@ -5,10 +5,16 @@ import userEvent from "@testing-library/user-event";
 import { server } from "../test/fixtures";
 import { FakeApi, renderApp } from "../test/harness";
 
-vi.mock("../api/ws", () => ({ useServerSocket: () => ({ status: "open", state: null, stats: null }) }));
+vi.mock("../api/ws", () => ({
+  useServerSocket: () => ({ status: "open", state: null, stats: null }),
+}));
 
 const UUID = "11111111-2222-4333-8444-555555555555";
-const srv = { ...server({ name: "Survival", egg_name: "Paper Minecraft" }), uuid: UUID, permissions: ["files.read", "files.write"] };
+const srv = {
+  ...server({ name: "Survival", egg_name: "Paper Minecraft" }),
+  uuid: UUID,
+  permissions: ["files.read", "files.write"],
+};
 const hit = {
   project_id: "Vebnzrzj",
   slug: "luckperms",
@@ -50,7 +56,12 @@ describe("Mods tab", () => {
     expect(search.query.get("loader")).toBe("paper");
     await userEvent.click(screen.getByRole("button", { name: "Install" }));
     await userEvent.click(await screen.findByRole("button", { name: "Install" }));
-    await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/mods`)[0]?.body).toEqual({ version_id: "v54", type: "plugin" }));
+    await waitFor(() =>
+      expect(api.callsTo(`POST /api/servers/${UUID}/mods`)[0]?.body).toEqual({
+        version_id: "v54",
+        type: "plugin",
+      }),
+    );
     expect(await screen.findByText(/Installed to/)).toBeInTheDocument();
   });
 });

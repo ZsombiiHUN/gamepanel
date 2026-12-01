@@ -11,13 +11,22 @@ async function open(api = new FakeApi({ "GET /api/servers": sampleServers() })) 
   await screen.findByText("Creative Plots", { selector: "a" });
   return { api, ...view };
 }
-const cards = () => screen.getAllByRole("article").map((a) => within(a).getAllByRole("link")[0]!.textContent);
+const cards = () =>
+  screen.getAllByRole("article").map((a) => within(a).getAllByRole("link")[0]!.textContent);
 const filter = () => screen.getByRole("searchbox", { name: "Filter servers" });
 
 describe("Servers page", () => {
   it("lists servers alphabetically with numbers in natural order", async () => {
     await open();
-    expect(cards()).toEqual(["Creative Plots", "Rust Wipe Friday", "Server 2", "Server 10", "Skyblock", "Survival SMP", "Valheim Friends"]);
+    expect(cards()).toEqual([
+      "Creative Plots",
+      "Rust Wipe Friday",
+      "Server 2",
+      "Server 10",
+      "Skyblock",
+      "Survival SMP",
+      "Valheim Friends",
+    ]);
   });
 
   it("does not reorder cards when a server changes state", async () => {
@@ -46,7 +55,9 @@ describe("Servers page", () => {
 
   it("summarizes how many servers are in each state", async () => {
     await open();
-    expect(screen.getByText("1 running, 1 starting or installing, 1 need attention, 4 stopped")).toBeInTheDocument();
+    expect(
+      screen.getByText("1 running, 1 starting or installing, 1 need attention, 4 stopped"),
+    ).toBeInTheDocument();
   });
 
   describe("filter", () => {
@@ -97,7 +108,10 @@ describe("Servers page", () => {
       await open();
       const group = screen.getByRole("group", { name: "Filter by status" });
       const stopped = within(group).getByRole("button", { name: /^Stopped/ });
-      expect(within(group).getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+      expect(within(group).getByRole("button", { name: /^All/ })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
       await userEvent.click(stopped);
       expect(stopped).toHaveAttribute("aria-pressed", "true");
       expect(cards()).toEqual(["Creative Plots", "Rust Wipe Friday", "Server 2", "Skyblock"]);
@@ -107,11 +121,17 @@ describe("Servers page", () => {
       const group = screen.getByRole("group", { name: "Filter by status" });
       expect(within(group).getByRole("button", { name: /^All\s*7/ })).toBeInTheDocument();
       expect(within(group).getByRole("button", { name: /^Running\s*1/ })).toBeInTheDocument();
-      expect(within(group).getByRole("button", { name: /^Needs attention\s*1/ })).toBeInTheDocument();
+      expect(
+        within(group).getByRole("button", { name: /^Needs attention\s*1/ }),
+      ).toBeInTheDocument();
     });
     it("combine with the text filter", async () => {
       await open();
-      await userEvent.click(within(screen.getByRole("group", { name: "Filter by status" })).getByRole("button", { name: /^Stopped/ }));
+      await userEvent.click(
+        within(screen.getByRole("group", { name: "Filter by status" })).getByRole("button", {
+          name: /^Stopped/,
+        }),
+      );
       await userEvent.type(filter(), "terraria");
       expect(cards()).toEqual(["Server 2"]);
     });
@@ -122,7 +142,11 @@ describe("Servers page", () => {
     it("explain an empty result for a status", async () => {
       const api = new FakeApi({ "GET /api/servers": sampleServers() });
       await open(api);
-      await userEvent.click(within(screen.getByRole("group", { name: "Filter by status" })).getByRole("button", { name: /^Running/ }));
+      await userEvent.click(
+        within(screen.getByRole("group", { name: "Filter by status" })).getByRole("button", {
+          name: /^Running/,
+        }),
+      );
       await userEvent.type(filter(), "skyblock");
       expect(screen.getByText("No servers match")).toBeInTheDocument();
     });
@@ -133,7 +157,10 @@ describe("Servers page", () => {
       const api = new FakeApi({ "GET /api/servers": sampleServers() });
       await open(api);
       const card = screen.getByText("Skyblock", { selector: "a" }).closest("article")!;
-      const uuid = (within(card).getAllByRole("link")[0] as HTMLAnchorElement).getAttribute("href")!.split("/servers/")[1]!.split("?")[0]!;
+      const uuid = (within(card).getAllByRole("link")[0] as HTMLAnchorElement)
+        .getAttribute("href")!
+        .split("/servers/")[1]!
+        .split("?")[0]!;
       api.on({ [`POST /api/servers/${uuid}/power`]: undefined });
       await userEvent.click(within(card).getByRole("button", { name: "Start" }));
       await waitFor(() => expect(api.callsTo(`POST /api/servers/${uuid}/power`)).toHaveLength(1));

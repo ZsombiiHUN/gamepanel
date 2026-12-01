@@ -23,7 +23,9 @@ interface Handlers {
 export function useServerSocket(uuid: string, handlers: Handlers) {
   const [status, setStatus] = useState<WsStatus>("connecting");
   // Readings belong to one server; a reading kept from the previous page is never shown for this one.
-  const [live, setLive] = useState<{ uuid: string; state: string | null; stats: LiveStats | null }>({ uuid, state: null, stats: null });
+  const [live, setLive] = useState<{ uuid: string; state: string | null; stats: LiveStats | null }>(
+    { uuid, state: null, stats: null },
+  );
   const update = (patch: { state?: string; stats?: LiveStats }) =>
     setLive((l) => ({ ...(l.uuid === uuid ? l : { state: null, stats: null }), uuid, ...patch }));
   const onConsole = useEffectEvent(handlers.onConsole);
@@ -67,16 +69,29 @@ export function useServerSocket(uuid: string, handlers: Handlers) {
           if (Array.isArray(d.lines)) {
             for (const l of d.lines) if (typeof l === "string") onConsole(l);
           } else if (typeof d.line === "string") onConsole(d.line);
-        } else if (frame.type === "state" && typeof d.state === "string") onLive({ state: d.state });
-        else if (frame.type === "stats" && typeof d.cpu_pct === "number" && typeof d.mem_bytes === "number")
+        } else if (frame.type === "state" && typeof d.state === "string")
+          onLive({ state: d.state });
+        else if (
+          frame.type === "stats" &&
+          typeof d.cpu_pct === "number" &&
+          typeof d.mem_bytes === "number"
+        )
           onLive({
-            stats: { cpu_pct: d.cpu_pct, mem_bytes: d.mem_bytes, disk_bytes: typeof d.disk_bytes === "number" ? d.disk_bytes : 0 },
+            stats: {
+              cpu_pct: d.cpu_pct,
+              mem_bytes: d.mem_bytes,
+              disk_bytes: typeof d.disk_bytes === "number" ? d.disk_bytes : 0,
+            },
           });
       };
       ws.onclose = (ev) => {
         if (stopped) return;
         // Access ended (signed out, permission or server gone): retrying cannot help.
-        if (ev.code === CLOSE_UNAUTHORIZED || ev.code === CLOSE_FORBIDDEN || ev.code === CLOSE_NOT_FOUND) {
+        if (
+          ev.code === CLOSE_UNAUTHORIZED ||
+          ev.code === CLOSE_FORBIDDEN ||
+          ev.code === CLOSE_NOT_FOUND
+        ) {
           stopped = true;
           setStatus("closed");
           if (ev.code === CLOSE_UNAUTHORIZED) notifyUnauthorized();

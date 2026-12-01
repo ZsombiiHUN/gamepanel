@@ -15,7 +15,13 @@ import { useTranslation } from "react-i18next";
 const needsCode = (err: unknown) => err instanceof ApiError && err.detail === "totp_required";
 
 /** "Continue with GitHub" buttons. Plain links: the browser leaves for the provider. */
-export function SSOButtons({ providers, query }: { providers: { id: string; name: string }[]; query?: Record<string, string> }) {
+export function SSOButtons({
+  providers,
+  query,
+}: {
+  providers: { id: string; name: string }[];
+  query?: Record<string, string>;
+}) {
   const { t } = useTranslation();
   if (providers.length === 0) return null;
   return (
@@ -39,7 +45,12 @@ export function LoginPage() {
   const navigate = useNavigate();
   const options = useQuery(authOptionsQuery);
   const login = useMutation({
-    mutationFn: () => call(api.POST("/auth/login", { body: { email, password, ...(needCode ? { totp_code: code } : {}) } })),
+    mutationFn: () =>
+      call(
+        api.POST("/auth/login", {
+          body: { email, password, ...(needCode ? { totp_code: code } : {}) },
+        }),
+      ),
     onError: (err) => {
       // The server answers 401 "totp_required" once the password is right.
       if (needsCode(err)) setNeedCode(true);
@@ -89,7 +100,10 @@ export function LoginPage() {
           }}
         >
           <ErrorBox error={verify.error} />
-          <Field label={t("loginPage.authenticationCode")} hint={t("loginPage.fromYourAuthenticatorAppOr")}>
+          <Field
+            label={t("loginPage.authenticationCode")}
+            hint={t("loginPage.fromYourAuthenticatorAppOr")}
+          >
             {(id) => (
               <input
                 id={id}
@@ -104,7 +118,8 @@ export function LoginPage() {
             )}
           </Field>
           <button type="submit" className="btn btn-primary w-full" disabled={verify.isPending}>
-            {verify.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("loginPage.verifyAndSignIn")}
+            {verify.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+            {t("loginPage.verifyAndSignIn")}
           </button>
           <Link to="/login" className="link block text-center text-sm">
             {t("loginPage.startOver")}
@@ -129,7 +144,10 @@ export function LoginPage() {
     >
       <form onSubmit={submit} className="space-y-6" aria-labelledby="auth-title">
         {ssoMsg && (
-          <p role="alert" className="rounded-lg border border-warn/30 bg-warn-bg px-3 py-2.5 text-sm text-warn-text">
+          <p
+            role="alert"
+            className="rounded-lg border border-warn/30 bg-warn-bg px-3 py-2.5 text-sm text-warn-text"
+          >
             {ssoMsg}
           </p>
         )}
@@ -150,9 +168,17 @@ export function LoginPage() {
               />
             )}
           </Field>
-          <PasswordField label={t("common.password")} value={password} onChange={setPassword} readOnly={totpStep} />
+          <PasswordField
+            label={t("common.password")}
+            value={password}
+            onChange={setPassword}
+            readOnly={totpStep}
+          />
           {totpStep && (
-            <Field label={t("loginPage.authenticationCode")} hint={t("loginPage.fromYourAuthenticatorAppOr")}>
+            <Field
+              label={t("loginPage.authenticationCode")}
+              hint={t("loginPage.fromYourAuthenticatorAppOr")}
+            >
               {(id) => (
                 <input
                   id={id}
@@ -194,7 +220,12 @@ export function LoginPage() {
               <span className="h-px flex-1 bg-zinc-800" />
             </div>
             {offerPasskey && (
-              <button type="button" className="btn w-full" disabled={passkey.isPending} onClick={() => passkey.mutate()}>
+              <button
+                type="button"
+                className="btn w-full"
+                disabled={passkey.isPending}
+                onClick={() => passkey.mutate()}
+              >
                 {passkey.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (

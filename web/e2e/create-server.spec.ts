@@ -1,6 +1,9 @@
 import { expect, test, unique } from "./support";
 
-test("create a server from the form and find it in the list, ready to start", async ({ page, panel }) => {
+test("create a server from the form and find it in the list, ready to start", async ({
+  page,
+  panel,
+}) => {
   const name = unique("Brand new");
   await page.goto("/servers/new");
   await page.getByLabel("Name", { exact: true }).fill(name);
@@ -20,14 +23,18 @@ test("create a server from the form and find it in the list, ready to start", as
   const card = page.getByRole("article").filter({ hasText: name });
   await expect(card).toContainText("Rust · Port ");
   await expect(card.getByRole("button", { name: "Start" })).toBeEnabled();
-  await expect(page.getByRole("navigation", { name: "Servers" }).getByRole("link", { name })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Servers" }).getByRole("link", { name }),
+  ).toBeVisible();
 });
 
 test("the form refuses to submit without a name, node or egg, and says which", async ({ page }) => {
   await page.goto("/servers/new");
   await page.getByRole("button", { name: "Create server" }).click();
   await expect(page).toHaveURL(/\/servers\/new$/);
-  const invalid = await page.locator(":invalid").evaluateAll((els) => els.map((e) => e.getAttribute("name") ?? (e.id || e.tagName)));
+  const invalid = await page
+    .locator(":invalid")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("name") ?? (e.id || e.tagName)));
   expect(invalid.length).toBeGreaterThanOrEqual(1);
   await page.getByLabel("Name", { exact: true }).fill("x");
   await page.getByRole("button", { name: "Create server" }).click();

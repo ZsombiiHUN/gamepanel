@@ -15,7 +15,9 @@ export default defineConfig({
   workers: WORKERS,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never", outputFolder: "e2e/.report" }]] : [["list"]],
+  reporter: process.env.CI
+    ? [["github"], ["html", { open: "never", outputFolder: "e2e/.report" }]]
+    : [["list"]],
   globalSetup: "./e2e/global-setup.ts",
   // baseURL and storageState depend on the worker's panel, so e2e/support.ts sets them.
   use: {
@@ -34,14 +36,29 @@ export default defineConfig({
     stderr: "pipe" as const,
   })),
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
-    { name: "laptop", testMatch: sizes, use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } } },
-    { name: "mobile", testMatch: sizes, use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "laptop",
+      testMatch: sizes,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } },
+    },
+    {
+      name: "mobile",
+      testMatch: sizes,
+      use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } },
+    },
     // The theme follows the system: browsers default to light here, so check the dark theme's contrast too.
     {
       name: "desktop-dark",
       testMatch: /a11y\.spec\.ts$/,
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, colorScheme: "dark" },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+        colorScheme: "dark",
+      },
     },
   ],
 });

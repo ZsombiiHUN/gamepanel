@@ -13,8 +13,12 @@ export function AuditPage() {
   // Changing the term and returning to page one is a single navigation, so paging is never undone by a timer.
   const { q: term = "", page = 0 } = useSearch({ from: "/app/admin/audit" });
   const navigate = useNavigate({ from: "/audit" });
-  const [filter, setFilter] = useSearchText(term, (q) => void navigate({ search: { q: q || undefined }, replace: true }));
-  const goTo = (p: number) => void navigate({ search: (prev) => ({ ...prev, page: p || undefined }) });
+  const [filter, setFilter] = useSearchText(
+    term,
+    (q) => void navigate({ search: { q: q || undefined }, replace: true }),
+  );
+  const goTo = (p: number) =>
+    void navigate({ search: (prev) => ({ ...prev, page: p || undefined }) });
 
   const q = useQuery(auditQuery(term, page));
   const rows = q.data ?? [];
@@ -37,13 +41,21 @@ export function AuditPage() {
       {q.isPending && <Spinner />}
       {q.error && <ErrorBox error={q.error} />}
       {q.data?.length === 0 && page === 0 && !term && (
-        <Empty icon={<ScrollText className="h-5 w-5" aria-hidden />} title={t("auditPage.noEventsYet")}>
+        <Empty
+          icon={<ScrollText className="h-5 w-5" aria-hidden />}
+          title={t("auditPage.noEventsYet")}
+        >
           {t("auditPage.signInsPowerActionsAnd")}
         </Empty>
       )}
       {q.data && (q.data.length > 0 || page > 0 || term) && (
         <div className="overflow-hidden rounded-xl border border-line bg-zinc-900">
-          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("auditPage.auditEvents")}>
+          <div
+            className="relative overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={t("auditPage.auditEvents")}
+          >
             <table className="tbl">
               <caption className="sr-only">{t("auditPage.securityEventsNewestFirst")}</caption>
               <thead>
@@ -60,7 +72,9 @@ export function AuditPage() {
                   const bad = e.action.includes("fail") || e.action.includes("blocked");
                   return (
                     <tr key={e.id}>
-                      <td className="whitespace-nowrap text-zinc-400">{new Date(e.at * 1000).toLocaleString()}</td>
+                      <td className="whitespace-nowrap text-zinc-400">
+                        {new Date(e.at * 1000).toLocaleString()}
+                      </td>
                       <td>
                         {bad ? (
                           <Pill tone="warn">{e.action}</Pill>
@@ -80,7 +94,9 @@ export function AuditPage() {
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={5} className="!py-10 text-center text-zinc-500">
-                      {term ? t("auditPage.noEventsMatchTerm", { term }) : t("auditPage.noMoreEvents")}
+                      {term
+                        ? t("auditPage.noEventsMatchTerm", { term })
+                        : t("auditPage.noMoreEvents")}
                     </td>
                   </tr>
                 )}
@@ -94,10 +110,20 @@ export function AuditPage() {
               {term ? ` ${t("auditPage.matchingTerm", { term })}` : ""}
             </span>
             <div className="flex gap-2">
-              <button type="button" className="btn" disabled={page === 0} onClick={() => goTo(page - 1)}>
+              <button
+                type="button"
+                className="btn"
+                disabled={page === 0}
+                onClick={() => goTo(page - 1)}
+              >
                 <ChevronLeft className="h-4 w-4" aria-hidden /> {t("auditPage.newer")}
               </button>
-              <button type="button" className="btn" disabled={q.data.length < AUDIT_PAGE_SIZE} onClick={() => goTo(page + 1)}>
+              <button
+                type="button"
+                className="btn"
+                disabled={q.data.length < AUDIT_PAGE_SIZE}
+                onClick={() => goTo(page + 1)}
+              >
                 {t("auditPage.older")} <ChevronRight className="h-4 w-4" aria-hidden />
               </button>
             </div>

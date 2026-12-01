@@ -2,7 +2,10 @@ import type { components } from "../api/client";
 import { translated } from "../i18n";
 
 type ServerView = components["schemas"]["ServerView"];
-export type SearchableServer = Pick<ServerView, "name" | "state" | "port"> & { egg_name?: string; node_name?: string };
+export type SearchableServer = Pick<ServerView, "name" | "state" | "port"> & {
+  egg_name?: string;
+  node_name?: string;
+};
 
 export const stateLabel: Record<string, string> = translated({
   running: "servers.state.running",
@@ -17,7 +20,10 @@ export const stateLabel: Record<string, string> = translated({
 });
 
 /** The state to show: a suspension outranks whatever the node reports. */
-export function shownState(s: { state: string; suspended?: boolean }, live?: string | null): string {
+export function shownState(
+  s: { state: string; suspended?: boolean },
+  live?: string | null,
+): string {
   return s.suspended ? "suspended" : (live ?? s.state);
 }
 
@@ -34,7 +40,13 @@ export const groupLabel: Record<Group, string> = translated({
 export function groupOf(state: string): Group {
   if (state === "running") return "running";
   if (state === "starting" || state === "stopping" || state === "installing") return "busy";
-  if (state === "install_failed" || state === "crashed" || state === "unknown" || state === "suspended") return "problem";
+  if (
+    state === "install_failed" ||
+    state === "crashed" ||
+    state === "unknown" ||
+    state === "suspended"
+  )
+    return "problem";
   return "stopped";
 }
 
@@ -45,13 +57,18 @@ export function groupOf(state: string): Group {
 export function matchesServer(s: SearchableServer, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
-  const hay = [s.name, s.egg_name, s.node_name, String(s.port), s.state, stateLabel[s.state]].filter(Boolean).join("\n").toLowerCase();
+  const hay = [s.name, s.egg_name, s.node_name, String(s.port), s.state, stateLabel[s.state]]
+    .filter(Boolean)
+    .join("\n")
+    .toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
 /** Alphabetical, with numbers in order ("Server 2" before "Server 10"). Stable, so cards do not jump when a server starts. */
 export function sortServers<T extends { name: string }>(list: readonly T[]): T[] {
-  return [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  return [...list].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+  );
 }
 
 export function countGroups(list: readonly { state: string }[]): Record<Group, number> {

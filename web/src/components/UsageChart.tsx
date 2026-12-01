@@ -39,13 +39,21 @@ export function UsageChart({
   const { t } = useTranslation();
   const gid = useId();
   const n = values.length;
-  const pts = values.map((v, i) => [n > 1 ? (i * W) / (n - 1) : W, H - (Math.min(v, max) / max) * H] as const);
+  const pts = values.map(
+    (v, i) => [n > 1 ? (i * W) / (n - 1) : W, H - (Math.min(v, max) / max) * H] as const,
+  );
   const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const area = n ? `M0,${H} L${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" L")} L${W},${H} Z` : "";
+  const area = n
+    ? `M0,${H} L${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" L")} L${W},${H} Z`
+    : "";
   const y = (v: number) => H - (v / max) * H;
   return (
     <section
-      className={compact ? "min-w-0 px-4 py-3.5" : "min-w-0 rounded-xl border border-line bg-zinc-900 px-5 pb-4 pt-[18px]"}
+      className={
+        compact
+          ? "min-w-0 px-4 py-3.5"
+          : "min-w-0 rounded-xl border border-line bg-zinc-900 px-5 pb-4 pt-[18px]"
+      }
       aria-label={title}
     >
       {compact ? (
@@ -62,17 +70,26 @@ export function UsageChart({
             <h2 className="text-[13.5px] font-medium text-zinc-400">{title}</h2>
             {action}
           </div>
-          <p className={`h-display mt-2 text-[28px] leading-none ${noteWarn ? "text-warn-text" : ""}`}>
+          <p
+            className={`h-display mt-2 text-[28px] leading-none ${noteWarn ? "text-warn-text" : ""}`}
+          >
             {value}
-            <span className="ml-1.5 font-sans text-[13px] font-normal tracking-normal text-zinc-500">{unit}</span>
+            <span className="ml-1.5 font-sans text-[13px] font-normal tracking-normal text-zinc-500">
+              {unit}
+            </span>
           </p>
         </>
       )}
-      <p className={`${compact ? "mt-0.5 text-right text-[12px]" : "mt-1.5 text-[13px]"} ${noteWarn ? "text-warn-text" : "text-zinc-500"}`}>
+      <p
+        className={`${compact ? "mt-0.5 text-right text-[12px]" : "mt-1.5 text-[13px]"} ${noteWarn ? "text-warn-text" : "text-zinc-500"}`}
+      >
         {note}
       </p>
       <div className={`${compact ? "mt-2" : "mt-3.5"} flex gap-2.5`}>
-        <div className={`relative ${compact ? "h-16 w-10" : "h-[120px] w-12"} shrink-0`} aria-hidden>
+        <div
+          className={`relative ${compact ? "h-16 w-10" : "h-[120px] w-12"} shrink-0`}
+          aria-hidden
+        >
           {ticks.map((tick) => (
             <span
               key={tick.label}
@@ -133,7 +150,10 @@ export function UsageChart({
               />
             )}
           </svg>
-          <div className={`mt-1.5 flex justify-between font-mono ${compact ? "text-[10.5px]" : "text-[11.5px]"} text-zinc-500`} aria-hidden>
+          <div
+            className={`mt-1.5 flex justify-between font-mono ${compact ? "text-[10.5px]" : "text-[11.5px]"} text-zinc-500`}
+            aria-hidden
+          >
             <span>{since}</span>
             <span>{t("usageChart.now")}</span>
           </div>

@@ -58,7 +58,9 @@ describe("SchedulesTab", () => {
 
   it("confirms with a toast when a schedule is started by hand", async () => {
     const api = setup();
-    api.on({ [`POST /api/servers/${srv.uuid}/schedules/7/run`]: () => new Response(null, { status: 204 }) });
+    api.on({
+      [`POST /api/servers/${srv.uuid}/schedules/7/run`]: () => new Response(null, { status: 204 }),
+    });
     await userEvent.click(await screen.findByRole("button", { name: /Run Nightly backup now/ }));
     expect(await screen.findByText("Schedule started")).toBeTruthy();
   });

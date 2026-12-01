@@ -14,7 +14,10 @@ export function sftpLink(host: string, port: number, user: string, password?: st
 }
 
 /** The host SFTP clients should use: the node's, or this panel's when the node has none set. */
-export function sftpHost(nodeHost: string, location: Pick<Location, "hostname"> = window.location): { host: string; guessed: boolean } {
+export function sftpHost(
+  nodeHost: string,
+  location: Pick<Location, "hostname"> = window.location,
+): { host: string; guessed: boolean } {
   if (nodeHost) return { host: nodeHost, guessed: false };
   return { host: location.hostname.replace(/^\[|\]$/g, ""), guessed: true };
 }

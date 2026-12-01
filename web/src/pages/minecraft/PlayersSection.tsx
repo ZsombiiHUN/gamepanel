@@ -10,12 +10,11 @@ import {
   listCommand,
   mcDate,
   parseList,
-  parseProperties,
-  setProperties,
   type BannedIP,
   type ListedPlayer,
   type ListKind,
 } from "../../lib/minecraft";
+import { parseProperties, setProperties } from "../../lib/serverProperties";
 import { refreshSoon, sendCommand, useServerFile, useWriteFile, type Can } from "./shared";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
@@ -23,23 +22,31 @@ import i18n from "../../i18n";
 /** A row of any of the four lists: players have a name and UUID, IP bans an address. */
 type Entry = Partial<ListedPlayer> & Partial<BannedIP>;
 
-const TABS: { id: ListKind; readonly label: string; readonly desc: string }[] = (["whitelist", "ops", "bans", "ipbans"] as const).map(
-  (id) => ({
-    id,
-    get label() {
-      return i18n.t(`playersSection.lists.${id}.label`);
-    },
-    get desc() {
-      return i18n.t(`playersSection.lists.${id}.desc`);
-    },
-  }),
-);
+const TABS: { id: ListKind; readonly label: string; readonly desc: string }[] = (
+  ["whitelist", "ops", "bans", "ipbans"] as const
+).map((id) => ({
+  id,
+  get label() {
+    return i18n.t(`playersSection.lists.${id}.label`);
+  },
+  get desc() {
+    return i18n.t(`playersSection.lists.${id}.desc`);
+  },
+}));
 
 /**
  * Whitelist, operators and bans. While the server runs they change through its own commands (it would
  * overwrite edited files); while it is stopped the panel edits the JSON files, looking up UUIDs itself.
  */
-export function PlayersSection({ uuid, running, can }: { uuid: string; running: boolean; can: Can }) {
+export function PlayersSection({
+  uuid,
+  running,
+  can,
+}: {
+  uuid: string;
+  running: boolean;
+  can: Can;
+}) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<ListKind>("whitelist");
   const qc = useQueryClient();
@@ -64,12 +71,20 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
       const list = parseList<Entry>(file.data ?? "");
       let next: unknown[];
       if (action === "remove") {
-        next = list.filter((e) => (kind === "ipbans" ? e.ip !== target : e.name?.toLowerCase() !== target.toLowerCase()));
+        next = list.filter((e) =>
+          kind === "ipbans" ? e.ip !== target : e.name?.toLowerCase() !== target.toLowerCase(),
+        );
       } else if (kind === "ipbans") {
         if (list.some((e) => e.ip === target)) return;
         next = [
           ...list,
-          { ip: target, created: mcDate(), source: "GamePanel", expires: "forever", reason: reason.trim() || "Banned by an operator." },
+          {
+            ip: target,
+            created: mcDate(),
+            source: "GamePanel",
+            expires: "forever",
+            reason: reason.trim() || "Banned by an operator.",
+          },
         ];
       } else {
         if (list.some((e) => e.name?.toLowerCase() === target.toLowerCase())) return;
@@ -83,11 +98,20 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
           kind === "ops"
             ? { ...base, level: 4, bypassesPlayerLimit: false }
             : kind === "bans"
-              ? { ...base, created: mcDate(), source: "GamePanel", expires: "forever", reason: reason.trim() || "Banned by an operator." }
+              ? {
+                  ...base,
+                  created: mcDate(),
+                  source: "GamePanel",
+                  expires: "forever",
+                  reason: reason.trim() || "Banned by an operator.",
+                }
               : base;
         next = [...list, entry];
       }
-      await write.mutateAsync({ path: LIST_FILES[kind], content: JSON.stringify(next, null, 2) + "\n" });
+      await write.mutateAsync({
+        path: LIST_FILES[kind],
+        content: JSON.stringify(next, null, 2) + "\n",
+      });
     },
     onSuccess: (_, v) => {
       if (v.action === "add") {
@@ -104,7 +128,10 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
         refreshSoon(qc, uuid);
         return;
       }
-      await write.mutateAsync({ path: "/server.properties", content: setProperties(propsFile.data ?? "", { "white-list": String(on) }) });
+      await write.mutateAsync({
+        path: "/server.properties",
+        content: setProperties(propsFile.data ?? "", { "white-list": String(on) }),
+      });
     },
   });
 
@@ -119,12 +146,21 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
   return (
     <Section
       title={t("playersSection.players")}
-      desc={running ? t("playersSection.changesGoThroughTheServer") : t("playersSection.theServerIsStoppedSo")}
+      desc={
+        running
+          ? t("playersSection.changesGoThroughTheServer")
+          : t("playersSection.theServerIsStoppedSo")
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={t("playersSection.list")} className="seg">
           {TABS.map((info) => (
-            <button key={info.id} type="button" aria-pressed={kind === info.id} onClick={() => setKind(info.id)}>
+            <button
+              key={info.id}
+              type="button"
+              aria-pressed={kind === info.id}
+              onClick={() => setKind(info.id)}
+            >
               {info.label}
             </button>
           ))}
@@ -141,7 +177,9 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
                 disabled={toggleWhitelist.isPending}
                 onClick={() => toggleWhitelist.mutate(!whitelistOn)}
               >
-                {toggleWhitelist.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {toggleWhitelist.isPending && (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                )}
                 {whitelistOn ? t("playersSection.turnOff") : t("playersSection.turnOn")}
               </button>
             )}
@@ -163,7 +201,11 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
             <input
               id="mc-who"
               className="input"
-              placeholder={kind === "ipbans" ? t("playersSection.ipAddressSuchAs203") : t("playersSection.playerName")}
+              placeholder={
+                kind === "ipbans"
+                  ? t("playersSection.ipAddressSuchAs203")
+                  : t("playersSection.playerName")
+              }
               value={who}
               maxLength={kind === "ipbans" ? 45 : 16}
               autoComplete="off"
@@ -198,11 +240,15 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
       )}
       {!canEdit && (
         <p className="mt-3 text-[13px] text-zinc-500">
-          {running ? t("playersSection.changingListsWhileTheServer") : t("playersSection.changingListsNeedsPermissionTo")}
+          {running
+            ? t("playersSection.changingListsWhileTheServer")
+            : t("playersSection.changingListsNeedsPermissionTo")}
         </p>
       )}
       {kind !== "ipbans" && !onlineMode && !viaCommand && canEdit && (
-        <p className="mt-2 text-[12.5px] text-zinc-500">{t("playersSection.thisServerRunsInOffline")}</p>
+        <p className="mt-2 text-[12.5px] text-zinc-500">
+          {t("playersSection.thisServerRunsInOffline")}
+        </p>
       )}
 
       <div className="mt-4">
@@ -212,16 +258,27 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
           <ErrorBox error={file.error} />
         ) : list.length === 0 ? (
           <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-[13px] text-zinc-500">
-            {file.data === null ? t("playersSection.theServerCreatesThisList") : t("playersSection.noOneYet")}
+            {file.data === null
+              ? t("playersSection.theServerCreatesThisList")
+              : t("playersSection.noOneYet")}
           </p>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line" aria-label={tab.label}>
+          <ul
+            className="divide-y divide-line overflow-hidden rounded-lg border border-line"
+            aria-label={tab.label}
+          >
             {list.map((e) => {
               const id = kind === "ipbans" ? e.ip : e.name;
               return (
-                <li key={`${id ?? ""}${e.uuid ?? ""}`} className="flex items-center gap-3 px-3 py-2">
+                <li
+                  key={`${id ?? ""}${e.uuid ?? ""}`}
+                  className="flex items-center gap-3 px-3 py-2"
+                >
                   {kind === "ipbans" ? (
-                    <span className="grid h-7 w-7 place-content-center rounded-[7px] bg-row-active text-zinc-400" aria-hidden>
+                    <span
+                      className="grid h-7 w-7 place-content-center rounded-[7px] bg-row-active text-zinc-400"
+                      aria-hidden
+                    >
                       <UserX className="h-4 w-4" />
                     </span>
                   ) : (
@@ -232,13 +289,19 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
                       {id}
                       {kind === "ops" && e.level !== undefined && (
                         <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-zinc-500">
-                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> {t("playersSection.level", { level: e.level })}
+                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden />{" "}
+                          {t("playersSection.level", { level: e.level })}
                         </span>
                       )}
                     </p>
                     <p className="truncate font-mono text-[11.5px] text-zinc-500">
                       {kind === "bans" || kind === "ipbans"
-                        ? [e.reason, e.expires && e.expires !== "forever" ? t("playersSection.until", { when: e.expires }) : ""]
+                        ? [
+                            e.reason,
+                            e.expires && e.expires !== "forever"
+                              ? t("playersSection.until", { when: e.expires })
+                              : "",
+                          ]
                             .filter(Boolean)
                             .join(" · ")
                         : e.uuid}
@@ -249,7 +312,11 @@ export function PlayersSection({ uuid, running, can }: { uuid: string; running: 
                       type="button"
                       className="btn btn-ghost !min-h-8 !px-2"
                       aria-label={t("playersSection.removeId", { id })}
-                      title={kind === "bans" || kind === "ipbans" ? t("playersSection.unban") : t("common.remove")}
+                      title={
+                        kind === "bans" || kind === "ipbans"
+                          ? t("playersSection.unban")
+                          : t("common.remove")
+                      }
                       disabled={change.isPending}
                       onClick={() => change.mutate({ action: "remove", target: id })}
                     >

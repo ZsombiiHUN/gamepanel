@@ -16,9 +16,20 @@ interface TaskDraft {
   continue_on_failure: boolean;
 }
 
-const blankTask = (): TaskDraft => ({ action: "command", payload: "", offset_seconds: 0, continue_on_failure: false });
+const blankTask = (): TaskDraft => ({
+  action: "command",
+  payload: "",
+  offset_seconds: 0,
+  continue_on_failure: false,
+});
 const when = (secs: number) =>
-  secs ? new Date(secs * 1000).toLocaleString(undefined, { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "-";
+  secs
+    ? new Date(secs * 1000).toLocaleString(undefined, {
+        timeZone: "UTC",
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    : "-";
 /**
  * A cron expression in plain words ("At 04:00"), or null when it does not parse.
  * cronstrue's English is the default; register its locale files here when the panel gains other languages.
@@ -41,7 +52,8 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
   const [cron, setCron] = useState("0 4 * * *");
   const [onlyOnline, setOnlyOnline] = useState(false);
   const [tasks, setTasks] = useState<TaskDraft[]>([{ ...blankTask(), action: "backup" }]);
-  const patch = (i: number, p: Partial<TaskDraft>) => setTasks((ts) => ts.map((task, j) => (j === i ? { ...task, ...p } : task)));
+  const patch = (i: number, p: Partial<TaskDraft>) =>
+    setTasks((ts) => ts.map((task, j) => (j === i ? { ...task, ...p } : task)));
 
   const create = useMutation({
     mutationFn: () =>
@@ -73,12 +85,14 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
     onSuccess: () => setName(""),
   });
   const remove = useMutation({
-    mutationFn: (id: number) => call(api.DELETE("/servers/{uuid}/schedules/{id}", { params: { path: { uuid, id } } })),
+    mutationFn: (id: number) =>
+      call(api.DELETE("/servers/{uuid}/schedules/{id}", { params: { path: { uuid, id } } })),
     meta,
     onSuccess: () => toast.success(t("toast.scheduleDeleted")),
   });
   const run = useMutation({
-    mutationFn: (id: number) => call(api.POST("/servers/{uuid}/schedules/{id}/run", { params: { path: { uuid, id } } })),
+    mutationFn: (id: number) =>
+      call(api.POST("/servers/{uuid}/schedules/{id}/run", { params: { path: { uuid, id } } })),
     // Tasks run in the background; look again shortly for the result.
     onSuccess: () => {
       toast.success(t("toast.scheduleRunning"));
@@ -117,10 +131,15 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
 
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-xl border border-line bg-zinc-900" aria-labelledby="sc-list">
+      <section
+        className="overflow-hidden rounded-xl border border-line bg-zinc-900"
+        aria-labelledby="sc-list"
+      >
         <div className="flex items-center justify-between px-5 py-4">
           <h2 id="sc-list" className="text-[15px] font-semibold">
-            {list.data ? t("schedulesTab.count", { count: list.data.length }) : t("schedulesTab.schedules")}
+            {list.data
+              ? t("schedulesTab.count", { count: list.data.length })
+              : t("schedulesTab.schedules")}
           </h2>
           <span className="text-[13px] text-zinc-500">{t("schedulesTab.allTimesAreUtc")}</span>
         </div>
@@ -128,11 +147,16 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
           <ErrorBox error={list.error ?? remove.error ?? run.error ?? toggle.error} />
         </div>
         {list.data?.length === 0 && (
-          <p className="border-t border-line px-5 py-5 text-sm text-zinc-400">{t("schedulesTab.noSchedulesYetAddOne")}</p>
+          <p className="border-t border-line px-5 py-5 text-sm text-zinc-400">
+            {t("schedulesTab.noSchedulesYetAddOne")}
+          </p>
         )}
         <ul>
           {list.data?.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-4 hover:bg-row-hover">
+            <li
+              key={s.id}
+              className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-4 hover:bg-row-hover"
+            >
               <button
                 type="button"
                 role="switch"
@@ -153,7 +177,10 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
                   {s.only_when_online && ` · ${t("schedulesTab.onlyWhileRunning")}`}
                 </div>
               </div>
-              <ol className="flex flex-wrap items-center gap-1.5" aria-label={t("schedulesTab.tasks")}>
+              <ol
+                className="flex flex-wrap items-center gap-1.5"
+                aria-label={t("schedulesTab.tasks")}
+              >
                 {s.tasks.map((task) => (
                   <li
                     key={task.id}
@@ -172,14 +199,18 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
                         ? t("schedulesTab.taskPower", { action: task.payload })
                         : t("schedulesTab.taskCommand", { command: task.payload })}
                     {task.offset_seconds > 0 && (
-                      <span className="text-zinc-500">{t("schedulesTab.afterSeconds", { seconds: task.offset_seconds })}</span>
+                      <span className="text-zinc-500">
+                        {t("schedulesTab.afterSeconds", { seconds: task.offset_seconds })}
+                      </span>
                     )}
                   </li>
                 ))}
               </ol>
               <div className="min-w-32 text-right text-[12.5px] text-zinc-500">
                 <div>{t("schedulesTab.nextRun")}</div>
-                <div className="mt-0.5 font-mono text-[13px] text-zinc-100">{s.enabled ? when(s.next_run) : t("schedulesTab.paused")}</div>
+                <div className="mt-0.5 font-mono text-[13px] text-zinc-100">
+                  {s.enabled ? when(s.next_run) : t("schedulesTab.paused")}
+                </div>
                 {s.last_run > 0 && (
                   <div className="mt-0.5">
                     {t("schedulesTab.lastRun", { when: when(s.last_run) })}
@@ -200,7 +231,10 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
                 <button
                   type="button"
                   className={`${ghost} hover:!text-bad-text`}
-                  onClick={() => window.confirm(t("schedulesTab.confirmDelete", { name: s.name })) && remove.mutate(s.id)}
+                  onClick={() =>
+                    window.confirm(t("schedulesTab.confirmDelete", { name: s.name })) &&
+                    remove.mutate(s.id)
+                  }
                   aria-label={t("schedulesTab.deleteName", { name: s.name })}
                   title={t("common.delete")}
                 >
@@ -217,20 +251,47 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
         <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-indigo-500 [&::-webkit-details-marker]:hidden">
           <Plus className="h-4 w-4" aria-hidden /> {t("schedulesTab.newSchedule")}
         </summary>
-        <form onSubmit={submit} className="space-y-3 border-t border-line p-5" aria-label={t("schedulesTab.newSchedule")}>
+        <form
+          onSubmit={submit}
+          className="space-y-3 border-t border-line p-5"
+          aria-label={t("schedulesTab.newSchedule")}
+        >
           <div className="flex flex-wrap items-end gap-3">
             <Field label={t("common.name")}>
-              {(id) => <input id={id} className="input" required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />}
+              {(id) => (
+                <input
+                  id={id}
+                  className="input"
+                  required
+                  maxLength={64}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              )}
             </Field>
             <Field label={t("schedulesTab.cronUtc")} hint={t("schedulesTab.minuteHourDayOfMonth")}>
-              {(id) => <input id={id} className="input font-mono" required value={cron} onChange={(e) => setCron(e.target.value)} />}
+              {(id) => (
+                <input
+                  id={id}
+                  className="input font-mono"
+                  required
+                  value={cron}
+                  onChange={(e) => setCron(e.target.value)}
+                />
+              )}
             </Field>
           </div>
           <p className="text-[13px] text-zinc-400" aria-live="polite">
-            {describeCron(cron) ?? <span className="text-warn-text">{t("schedulesTab.invalidCron")}</span>}
+            {describeCron(cron) ?? (
+              <span className="text-warn-text">{t("schedulesTab.invalidCron")}</span>
+            )}
           </p>
           <label className="flex items-center gap-2 text-sm text-zinc-300">
-            <input type="checkbox" checked={onlyOnline} onChange={(e) => setOnlyOnline(e.target.checked)} />{" "}
+            <input
+              type="checkbox"
+              checked={onlyOnline}
+              onChange={(e) => setOnlyOnline(e.target.checked)}
+            />{" "}
             {t("schedulesTab.onlyRunWhileTheServer")}
           </label>
           <fieldset className="space-y-2">
@@ -243,7 +304,12 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
                       id={id}
                       className="input"
                       value={task.action}
-                      onChange={(e) => patch(i, { action: e.target.value as Action, payload: e.target.value === "power" ? "restart" : "" })}
+                      onChange={(e) =>
+                        patch(i, {
+                          action: e.target.value as Action,
+                          payload: e.target.value === "power" ? "restart" : "",
+                        })
+                      }
                     >
                       <option value="command">{t("schedulesTab.actionCommand")}</option>
                       <option value="power">{t("schedulesTab.actionPower")}</option>
@@ -254,7 +320,12 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
                 {task.action === "power" ? (
                   <Field label={t("schedulesTab.actionPower")}>
                     {(id) => (
-                      <select id={id} className="input" value={task.payload} onChange={(e) => patch(i, { payload: e.target.value })}>
+                      <select
+                        id={id}
+                        className="input"
+                        value={task.payload}
+                        onChange={(e) => patch(i, { payload: e.target.value })}
+                      >
                         {(["start", "stop", "restart", "kill"] as const).map((a) => (
                           <option key={a} value={a}>
                             {t(`schedulesTab.power.${a}`)}
@@ -264,7 +335,13 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
                     )}
                   </Field>
                 ) : (
-                  <Field label={task.action === "command" ? t("schedulesTab.command") : t("schedulesTab.leaveOut")}>
+                  <Field
+                    label={
+                      task.action === "command"
+                        ? t("schedulesTab.command")
+                        : t("schedulesTab.leaveOut")
+                    }
+                  >
                     {(id) => (
                       <input
                         id={id}
@@ -309,13 +386,19 @@ export function SchedulesTab({ uuid }: { uuid: string }) {
                 </button>
               </div>
             ))}
-            <button type="button" className="btn" onClick={() => setTasks((ts) => [...ts, blankTask()])} disabled={tasks.length >= 20}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setTasks((ts) => [...ts, blankTask()])}
+              disabled={tasks.length >= 20}
+            >
               <Plus className="h-4 w-4" aria-hidden /> {t("schedulesTab.addTask")}
             </button>
           </fieldset>
           <ErrorBox error={create.error} />
           <button type="submit" className="btn btn-primary" disabled={create.isPending}>
-            {create.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("schedulesTab.createSchedule")}
+            {create.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+            {t("schedulesTab.createSchedule")}
           </button>
         </form>
       </details>

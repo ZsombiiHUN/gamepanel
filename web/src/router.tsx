@@ -11,7 +11,16 @@ import {
 } from "@tanstack/react-router";
 import { AlertTriangle, Compass, Lock } from "lucide-react";
 import { ApiError } from "./api/client";
-import { authOptionsQuery, auditQuery, databaseHostsQuery, eggsQuery, meQuery, nodesQuery, serverQuery, serversQuery } from "./api/queries";
+import {
+  authOptionsQuery,
+  auditQuery,
+  databaseHostsQuery,
+  eggsQuery,
+  meQuery,
+  nodesQuery,
+  serverQuery,
+  serversQuery,
+} from "./api/queries";
 import { Empty } from "./components/ui";
 import { errorText } from "./lib/problem";
 import { GROUPS } from "./lib/servers";
@@ -54,7 +63,10 @@ function AppError({ error }: ErrorComponentProps) {
   const { t } = useTranslation();
   return (
     <div role="alert" className="mx-auto max-w-md px-6 pt-24">
-      <Empty icon={<AlertTriangle className="h-5 w-5" aria-hidden />} title={t("router.thisPageCouldNotBe")}>
+      <Empty
+        icon={<AlertTriangle className="h-5 w-5" aria-hidden />}
+        title={t("router.thisPageCouldNotBe")}
+      >
         {errorText(error)}{" "}
         <button type="button" className="link" onClick={() => window.location.reload()}>
           {t("router.reload")}
@@ -97,7 +109,11 @@ async function setupOpen(queryClient: QueryClient) {
   }
 }
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet, notFoundComponent: NotFound, errorComponent: AppError });
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+  notFoundComponent: NotFound,
+  errorComponent: AppError,
+});
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -114,14 +130,27 @@ const loginRoute = createRoute({
   },
 });
 
-const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: "/setup", component: SetupPage });
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/setup",
+  component: SetupPage,
+});
 
 // Pages for people who are not signed in. Signed-in visitors skip forgot and sign-up.
 const skipWhenSignedIn = async ({ context }: { context: RouterContext }) => {
   if (await currentUser(context.queryClient)) throw redirect({ to: "/" });
 };
-const forgotRoute = createRoute({ getParentRoute: () => rootRoute, path: "/forgot", component: ForgotPage, beforeLoad: skipWhenSignedIn });
-const resetRoute = createRoute({ getParentRoute: () => rootRoute, path: "/reset", component: ResetPage });
+const forgotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot",
+  component: ForgotPage,
+  beforeLoad: skipWhenSignedIn,
+});
+const resetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset",
+  component: ResetPage,
+});
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/register",
@@ -152,7 +181,9 @@ const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/",
   component: ServersPage,
-  validateSearch: (s: Record<string, unknown>): { q?: string; status?: (typeof GROUPS)[number] } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { q?: string; status?: (typeof GROUPS)[number] } => ({
     q: text(s.q),
     status: oneOf(s.status, GROUPS),
   }),
@@ -162,12 +193,15 @@ const serverRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/servers/$uuid",
   component: ServerDetailPage,
-  validateSearch: (s: Record<string, unknown>): { tab: (typeof TABS)[number]; dir?: string; q?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab: (typeof TABS)[number]; dir?: string; q?: string } => ({
     tab: oneOf(s.tab, TABS) ?? "console",
     dir: text(s.dir),
     q: text(s.q),
   }),
-  loader: ({ context, params }) => void context.queryClient.query(serverQuery(params.uuid)).catch(noop),
+  loader: ({ context, params }) =>
+    void context.queryClient.query(serverQuery(params.uuid)).catch(noop),
 });
 
 /**
@@ -183,7 +217,12 @@ const pteroServerRoute = createRoute({
     const servers = await context.queryClient.query(serversQuery).catch(() => []);
     const hits = /^[0-9a-f-]{8,36}$/.test(id) ? servers.filter((s) => s.uuid.startsWith(id)) : [];
     const [only, ...more] = hits;
-    if (only && more.length === 0) throw redirect({ to: "/servers/$uuid", params: { uuid: only.uuid }, search: { tab: "console" } });
+    if (only && more.length === 0)
+      throw redirect({
+        to: "/servers/$uuid",
+        params: { uuid: only.uuid },
+        search: { tab: "console" },
+      });
     throw redirect({ to: "/", search: { q: params.identifier } });
   },
 });
@@ -242,9 +281,13 @@ const auditRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/audit",
   component: AuditPage,
-  validateSearch: (s: Record<string, unknown>): { q?: string; page?: number } => ({ q: text(s.q), page: page(s.page) }),
+  validateSearch: (s: Record<string, unknown>): { q?: string; page?: number } => ({
+    q: text(s.q),
+    page: page(s.page),
+  }),
   loaderDeps: ({ search }) => ({ q: search.q ?? "", page: search.page ?? 0 }),
-  loader: ({ context, deps }) => void context.queryClient.query(auditQuery(deps.q, deps.page)).catch(noop),
+  loader: ({ context, deps }) =>
+    void context.queryClient.query(auditQuery(deps.q, deps.page)).catch(noop),
 });
 
 const routeTree = rootRoute.addChildren([

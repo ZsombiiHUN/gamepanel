@@ -34,14 +34,19 @@ describe("sign-in gate", () => {
   it("shows a real error, not the sign-in page, when the session check itself fails", async () => {
     const api = new FakeApi({ "GET /api/auth/me": () => problem(500, "db is down") });
     renderApp(api, "/");
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "Welcome back" })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Welcome back" })).not.toBeInTheDocument(),
+    );
     expect(await screen.findByText(/db is down/i)).toBeInTheDocument();
   });
 
   it("says the panel is not responding when a proxy answers instead, without showing its page", async () => {
     const api = new FakeApi({
       "GET /api/auth/me": () =>
-        new Response("<html><h1>502 Bad Gateway</h1>nginx/1.27.0</html>", { status: 502, headers: { "content-type": "text/html" } }),
+        new Response("<html><h1>502 Bad Gateway</h1>nginx/1.27.0</html>", {
+          status: 502,
+          headers: { "content-type": "text/html" },
+        }),
     });
     renderApp(api, "/");
     expect(await screen.findByText(/not responding/i, {}, { timeout: 8000 })).toBeInTheDocument();
@@ -73,14 +78,20 @@ describe("state in the address", () => {
   it("opens the servers page already filtered by what the link says", async () => {
     renderApp(new FakeApi(base()), "/?q=server&status=stopped");
     expect(await screen.findByRole("searchbox", { name: "Filter servers" })).toHaveValue("server");
-    expect(screen.getByRole("button", { name: /^Stopped/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Stopped/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(await page().findByRole("link", { name: "Server 2" })).toBeInTheDocument();
     expect(page().queryByRole("link", { name: "Skyblock" })).not.toBeInTheDocument();
   });
 
   it("ignores a status it does not know", async () => {
     renderApp(new FakeApi(base()), "/?status=bogus");
-    expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("writes the filter to the address once typing pauses, and the status chip at once", async () => {
@@ -89,7 +100,9 @@ describe("state in the address", () => {
     expect(await page().findByRole("link", { name: "Skyblock" })).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.search).toMatchObject({ q: "sky" }));
     await userEvent.click(screen.getByRole("button", { name: /^Stopped/ }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ q: "sky", status: "stopped" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ q: "sky", status: "stopped" }),
+    );
   });
 
   it("Clear filter empties both the box and the address", async () => {
@@ -114,7 +127,9 @@ describe("state in the address", () => {
       ...base(),
       [`GET /api/servers/${uuid}`]: sampleServers()[0]!,
       [`GET /api/servers/${uuid}/files`]: (c: { query: URLSearchParams }) =>
-        c.query.get("path") === "/plugins" ? [{ name: "Essentials.jar", dir: false, size: 5, mod_unix: 1 }] : [],
+        c.query.get("path") === "/plugins"
+          ? [{ name: "Essentials.jar", dir: false, size: 5, mod_unix: 1 }]
+          : [],
     });
     renderApp(api, `/servers/${uuid}?tab=files&dir=/plugins`);
     expect(await screen.findByText("Essentials.jar")).toBeInTheDocument();
@@ -129,7 +144,11 @@ describe("state in the address", () => {
   });
 
   it("moves a subuser off a tab they may not open, instead of showing its permission errors", async () => {
-    const viewer = { ...sampleServers()[0]!, owner: false, permissions: ["console.read", "activity.read"] };
+    const viewer = {
+      ...sampleServers()[0]!,
+      owner: false,
+      permissions: ["console.read", "activity.read"],
+    };
     const api = new FakeApi({ ...base(), [`GET /api/servers/${viewer.uuid}`]: viewer });
     const { router } = renderApp(api, `/servers/${viewer.uuid}?tab=files`);
     await screen.findByRole("region", { name: "Console" });
@@ -146,12 +165,20 @@ describe("Pterodactyl server links", () => {
   ];
 
   it("opens the server the identifier names", async () => {
-    const { router } = renderApp(new FakeApi({ "GET /api/servers": servers() }), "/server/9F8E7D6C");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/servers/9f8e7d6c-0000-4000-8000-000000000002"));
+    const { router } = renderApp(
+      new FakeApi({ "GET /api/servers": servers() }),
+      "/server/9F8E7D6C",
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/servers/9f8e7d6c-0000-4000-8000-000000000002"),
+    );
   });
 
   it("falls back to the server list, searched, when it names no server", async () => {
-    const { router } = renderApp(new FakeApi({ "GET /api/servers": servers() }), "/server/deadbeef");
+    const { router } = renderApp(
+      new FakeApi({ "GET /api/servers": servers() }),
+      "/server/deadbeef",
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(router.state.location.search).toMatchObject({ q: "deadbeef" });
   });

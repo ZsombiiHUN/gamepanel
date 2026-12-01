@@ -18,7 +18,14 @@ import type { components } from "../api/client";
 import { SearchInput } from "../components/SearchInput";
 import { Empty, ErrorBox, Spinner } from "../components/ui";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
-import { ACTIVITY_FILTERS, activityKind, describeAction, groupByDay, relativeTime, type ActivityKind } from "../lib/activity";
+import {
+  ACTIVITY_FILTERS,
+  activityKind,
+  describeAction,
+  groupByDay,
+  relativeTime,
+  type ActivityKind,
+} from "../lib/activity";
 import { useTranslation } from "react-i18next";
 
 type Entry = components["schemas"]["AuditEntry"];
@@ -36,12 +43,17 @@ const ICONS: Record<ActivityKind, ReactNode> = {
 
 /** Removals and kills read red, power and access changes stand out; the rest stays quiet. */
 function tone(e: Entry) {
-  if (/\.(delete|remove)$/.test(e.action) || e.action === "server.crash" || (e.action === "server.power" && e.detail === "kill"))
+  if (
+    /\.(delete|remove)$/.test(e.action) ||
+    e.action === "server.crash" ||
+    (e.action === "server.power" && e.detail === "kill")
+  )
     return "bg-bad-bg text-bad-text";
   const k = activityKind(e.action);
   if (k === "power") return "bg-warn-bg text-warn-text";
   if (k === "access") return "bg-indigo-500/15 text-indigo-300";
-  if (e.action.endsWith(".create") || e.action === "backup.restore") return "bg-good-bg text-good-text";
+  if (e.action.endsWith(".create") || e.action === "backup.restore")
+    return "bg-good-bg text-good-text";
   return "bg-chip text-zinc-400";
 }
 
@@ -57,7 +69,8 @@ function Detail({ e }: { e: Entry }) {
   return <p className="mt-1 break-all font-mono text-xs text-zinc-500">{e.detail}</p>;
 }
 
-const clock = (unix: number) => new Date(unix * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+const clock = (unix: number) =>
+  new Date(unix * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 export function ActivityTab({ uuid }: { uuid: string }) {
   const { t } = useTranslation();
@@ -79,14 +92,19 @@ export function ActivityTab({ uuid }: { uuid: string }) {
     setPage(0);
   };
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-zinc-900" aria-labelledby="activity-title">
+    <section
+      className="overflow-hidden rounded-xl border border-line bg-zinc-900"
+      aria-labelledby="activity-title"
+    >
       <div className="space-y-3 px-5 pb-3 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="activity-title" className="text-[15px] font-semibold">
               {t("activityTab.activity")}
             </h2>
-            <p className="mt-0.5 text-sm text-zinc-400">{t("activityTab.everythingPeopleDidOnThis")}</p>
+            <p className="mt-0.5 text-sm text-zinc-400">
+              {t("activityTab.everythingPeopleDidOnThis")}
+            </p>
           </div>
           <SearchInput
             label={t("activityTab.searchActivity")}
@@ -103,7 +121,12 @@ export function ActivityTab({ uuid }: { uuid: string }) {
             {t("activityTab.all")}
           </button>
           {ACTIVITY_FILTERS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={kind === f.id} onClick={() => choose(kind === f.id ? null : f.id)}>
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={kind === f.id}
+              onClick={() => choose(kind === f.id ? null : f.id)}
+            >
               {f.label}
             </button>
           ))}
@@ -155,8 +178,13 @@ export function ActivityTab({ uuid }: { uuid: string }) {
             </h3>
             <ol>
               {g.rows.map((e) => (
-                <li key={e.id} className="flex items-start gap-3 border-b border-line px-5 py-3 last:border-b-0 hover:bg-row-hover">
-                  <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-content-center rounded-lg ${tone(e)}`}>
+                <li
+                  key={e.id}
+                  className="flex items-start gap-3 border-b border-line px-5 py-3 last:border-b-0 hover:bg-row-hover"
+                >
+                  <span
+                    className={`mt-0.5 grid h-8 w-8 shrink-0 place-content-center rounded-lg ${tone(e)}`}
+                  >
                     {ICONS[activityKind(e.action)]}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -165,7 +193,9 @@ export function ActivityTab({ uuid }: { uuid: string }) {
                         <button
                           type="button"
                           className="font-medium text-zinc-100 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500"
-                          title={t("activityTab.onlyShowActorEmail", { actor_email: e.actor_email })}
+                          title={t("activityTab.onlyShowActorEmail", {
+                            actor_email: e.actor_email,
+                          })}
                           onClick={() => {
                             setFilter(e.actor_email);
                             setPage(0);
@@ -175,7 +205,9 @@ export function ActivityTab({ uuid }: { uuid: string }) {
                         </button>
                       ) : (
                         <span className="font-medium text-zinc-100">
-                          {e.action === "server.crash" ? t("activityTab.theServer") : t("activityTab.someone")}
+                          {e.action === "server.crash"
+                            ? t("activityTab.theServer")
+                            : t("activityTab.someone")}
                         </span>
                       )}{" "}
                       {describeAction(e.action, e.detail)}
@@ -209,11 +241,21 @@ export function ActivityTab({ uuid }: { uuid: string }) {
           aria-label={t("activityTab.pages")}
           className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-zinc-500"
         >
-          <button type="button" className="btn btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
             <ChevronLeft className="h-4 w-4" aria-hidden /> {t("activityTab.newer")}
           </button>
           <span>{t("common.page", { page: page + 1 })}</span>
-          <button type="button" className="btn btn-ghost" disabled={!more} onClick={() => setPage(page + 1)}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!more}
+            onClick={() => setPage(page + 1)}
+          >
             {t("activityTab.older")} <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
         </nav>

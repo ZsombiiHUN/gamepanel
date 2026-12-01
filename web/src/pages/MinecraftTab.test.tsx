@@ -30,7 +30,12 @@ const ALL = [
   "startup.docker-image",
   "settings.reinstall",
 ];
-const mc = { ...server({ name: "Survival" }), uuid: UUID, features: ["eula", "java_version", "pid_limit", "minecraft"], permissions: ALL };
+const mc = {
+  ...server({ name: "Survival" }),
+  uuid: UUID,
+  features: ["eula", "java_version", "pid_limit", "minecraft"],
+  permissions: ALL,
+};
 
 const PROPS =
   "#Minecraft server properties\nmotd=A Minecraft Server\nmax-players=20\npvp=true\nwhite-list=false\nonline-mode=true\nserver-port=25565\nlevel-name=world\n";
@@ -86,7 +91,10 @@ function open(tab: string, extra: Record<string, unknown> = {}, srv: object = mc
     "GET /api/servers": [srv],
     [`GET /api/servers/${UUID}`]: srv,
     [`GET /api/servers/${UUID}/startup`]: startup(),
-    [`GET /api/servers/${UUID}/files/content`]: files({ "/server.properties": PROPS, "/whitelist.json": "[]" }),
+    [`GET /api/servers/${UUID}/files/content`]: files({
+      "/server.properties": PROPS,
+      "/whitelist.json": "[]",
+    }),
     [`GET /api/servers/${UUID}/files`]: [
       { name: "world", dir: true, size: 0, mode: 493, mod_unix: 0 },
       { name: "plugins", dir: true, size: 0, mode: 493, mod_unix: 0 },
@@ -112,11 +120,20 @@ beforeEach(() => {
 
 describe("Minecraft console notices", () => {
   it("offers to accept the EULA and start", async () => {
-    live.lines = ["[gamepanel] accept the Minecraft EULA (https://aka.ms/MinecraftEULA) first: set it under Startup."];
-    const api = open("console", { [`PUT /api/servers/${UUID}/startup`]: startup(), [`POST /api/servers/${UUID}/power`]: undefined });
-    await userEvent.click(await screen.findByRole("button", { name: "I accept, start the server" }));
+    live.lines = [
+      "[gamepanel] accept the Minecraft EULA (https://aka.ms/MinecraftEULA) first: set it under Startup.",
+    ];
+    const api = open("console", {
+      [`PUT /api/servers/${UUID}/startup`]: startup(),
+      [`POST /api/servers/${UUID}/power`]: undefined,
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "I accept, start the server" }),
+    );
     await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/power`)).toHaveLength(1));
-    expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]?.body).toEqual({ env: { EULA: "true" } });
+    expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]?.body).toEqual({
+      env: { EULA: "true" },
+    });
     expect(api.callsTo(`POST /api/servers/${UUID}/power`)[0]?.body).toEqual({ action: "start" });
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
@@ -125,10 +142,15 @@ describe("Minecraft console notices", () => {
     live.lines = [
       "[gamepanel] this server needs Java 21 or newer but the image has Java 17. Pick the Java 21 image under Startup, then start again.",
     ];
-    const api = open("console", { [`PUT /api/servers/${UUID}/startup`]: startup(), [`POST /api/servers/${UUID}/power`]: undefined });
+    const api = open("console", {
+      [`PUT /api/servers/${UUID}/startup`]: startup(),
+      [`POST /api/servers/${UUID}/power`]: undefined,
+    });
     await userEvent.click(await screen.findByRole("button", { name: "Use Java 21 and start" }));
     await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/power`)).toHaveLength(1));
-    expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]?.body).toEqual({ image: "ghcr.io/zsombiihun/gamepanel-java:21" });
+    expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]?.body).toEqual({
+      image: "ghcr.io/zsombiihun/gamepanel-java:21",
+    });
   });
 
   it("forgets a problem from an earlier run", async () => {
@@ -168,11 +190,20 @@ describe("Minecraft tab", () => {
     await userEvent.click(screen.getByRole("switch", { name: "PvP" }));
     expect(screen.getByText("2 unsaved changes")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(api.callsTo(`PUT /api/servers/${UUID}/files/content`)).toHaveLength(1));
-    const body = api.callsTo(`PUT /api/servers/${UUID}/files/content`)[0]?.body as { path: string; content: string };
+    await waitFor(() =>
+      expect(api.callsTo(`PUT /api/servers/${UUID}/files/content`)).toHaveLength(1),
+    );
+    const body = api.callsTo(`PUT /api/servers/${UUID}/files/content`)[0]?.body as {
+      path: string;
+      content: string;
+    };
     expect(body.path).toBe("/server.properties");
-    expect(body.content).toBe(PROPS.replace("max-players=20", "max-players=50").replace("pvp=true", "pvp=false"));
-    expect(await screen.findByText(/Saved\. They apply when the server starts/)).toBeInTheDocument();
+    expect(body.content).toBe(
+      PROPS.replace("max-players=20", "max-players=50").replace("pvp=true", "pvp=false"),
+    );
+    expect(
+      await screen.findByText(/Saved\. They apply when the server starts/),
+    ).toBeInTheDocument();
   });
 
   it("checks numbers before saving", async () => {
@@ -186,16 +217,27 @@ describe("Minecraft tab", () => {
 
   it("edits the whitelist file while the server is stopped", async () => {
     const api = open("minecraft", {
-      [`GET /api/servers/${UUID}/minecraft/players/Alex`]: { name: "Alex", uuid: "6ab43178-89fd-4905-97f6-0f67d9d76fd9", offline: false },
+      [`GET /api/servers/${UUID}/minecraft/players/Alex`]: {
+        name: "Alex",
+        uuid: "6ab43178-89fd-4905-97f6-0f67d9d76fd9",
+        offline: false,
+      },
       [`PUT /api/servers/${UUID}/files/content`]: undefined,
     });
     const players = await screen.findByRole("region", { name: "Players" });
     await userEvent.type(within(players).getByLabelText("Player name"), "Alex");
     await userEvent.click(within(players).getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(api.callsTo(`PUT /api/servers/${UUID}/files/content`)).toHaveLength(1));
-    const body = api.callsTo(`PUT /api/servers/${UUID}/files/content`)[0]?.body as { path: string; content: string };
+    await waitFor(() =>
+      expect(api.callsTo(`PUT /api/servers/${UUID}/files/content`)).toHaveLength(1),
+    );
+    const body = api.callsTo(`PUT /api/servers/${UUID}/files/content`)[0]?.body as {
+      path: string;
+      content: string;
+    };
     expect(body.path).toBe("/whitelist.json");
-    expect(JSON.parse(body.content)).toEqual([{ uuid: "6ab43178-89fd-4905-97f6-0f67d9d76fd9", name: "Alex" }]);
+    expect(JSON.parse(body.content)).toEqual([
+      { uuid: "6ab43178-89fd-4905-97f6-0f67d9d76fd9", name: "Alex" },
+    ]);
   });
 
   it("uses commands while the server runs", async () => {
@@ -214,17 +256,28 @@ describe("Minecraft tab", () => {
     });
     expect(await screen.findByText("Welcome")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Kick Steve" }));
-    await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/command`)[0]?.body).toEqual({ command: "kick Steve" }));
+    await waitFor(() =>
+      expect(api.callsTo(`POST /api/servers/${UUID}/command`)[0]?.body).toEqual({
+        command: "kick Steve",
+      }),
+    );
 
     const players = screen.getByRole("region", { name: "Players" });
     await userEvent.type(within(players).getByLabelText("Player name"), "Alex");
     await userEvent.click(within(players).getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(api.callsTo(`POST /api/servers/${UUID}/command`)[1]?.body).toEqual({ command: "whitelist add Alex" }));
+    await waitFor(() =>
+      expect(api.callsTo(`POST /api/servers/${UUID}/command`)[1]?.body).toEqual({
+        command: "whitelist add Alex",
+      }),
+    );
     expect(api.callsTo(`PUT /api/servers/${UUID}/files/content`)).toHaveLength(0);
   });
 
   it("switches version and reinstalls", async () => {
-    const api = open("minecraft", { [`PUT /api/servers/${UUID}/startup`]: startup(), [`POST /api/servers/${UUID}/reinstall`]: undefined });
+    const api = open("minecraft", {
+      [`PUT /api/servers/${UUID}/startup`]: startup(),
+      [`POST /api/servers/${UUID}/reinstall`]: undefined,
+    });
     await userEvent.selectOptions(await screen.findByLabelText("Switch to"), "26.3");
     await userEvent.click(screen.getByRole("button", { name: "Switch version" }));
     await userEvent.click(await screen.findByRole("button", { name: "Switch and reinstall" }));

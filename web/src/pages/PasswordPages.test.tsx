@@ -16,13 +16,21 @@ describe("sign-in page links", () => {
       "GET /api/auth/options": { password_reset: true, signup: "open", sso: [], passkeys: false },
     });
     renderApp(api, "/login");
-    expect(await screen.findByRole("link", { name: "Forgot your password?" })).toHaveAttribute("href", "/forgot");
+    expect(await screen.findByRole("link", { name: "Forgot your password?" })).toHaveAttribute(
+      "href",
+      "/forgot",
+    );
     expect(screen.getByRole("link", { name: "Create an account" })).toBeInTheDocument();
   });
   it("hides them otherwise", async () => {
     const api = new FakeApi({
       "GET /api/auth/me": signedOut,
-      "GET /api/auth/options": { password_reset: false, signup: "invite", sso: [], passkeys: false },
+      "GET /api/auth/options": {
+        password_reset: false,
+        signup: "invite",
+        sso: [],
+        passkeys: false,
+      },
     });
     renderApp(api, "/login");
     await screen.findByRole("heading", { name: "Welcome back" });
@@ -57,7 +65,9 @@ describe("forgot and reset", () => {
   });
   it("explains a link without a token", async () => {
     renderApp(new FakeApi({}), "/reset");
-    expect(await screen.findByRole("heading", { name: "This link is incomplete" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "This link is incomplete" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -78,12 +88,17 @@ describe("register", () => {
       "POST /api/auth/register": { id: 3, email: "carol@example.com", is_admin: false },
     });
     renderApp(api, "/register");
-    expect(await screen.findByText("You were invited to the game server Survival.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("You were invited to the game server Survival."),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveValue("carol@example.com");
     expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
     await userEvent.type(screen.getByLabelText("New password"), "carols-long-passphrase");
     await userEvent.type(screen.getByLabelText("Repeat it"), "carols-long-passphrase");
-    api.on({ "GET /api/auth/me": { id: 3, email: "carol@example.com", is_admin: false }, "GET /api/servers": [] });
+    api.on({
+      "GET /api/auth/me": { id: 3, email: "carol@example.com", is_admin: false },
+      "GET /api/servers": [],
+    });
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() =>
       expect(api.callsTo("POST /api/auth/register")[0]?.body).toEqual({
@@ -97,7 +112,8 @@ describe("register", () => {
     renderApp(
       new FakeApi({
         "GET /api/auth/me": signedOut,
-        "POST /api/auth/invite": () => problem(404, "this link is invalid or has expired; ask for a new one"),
+        "POST /api/auth/invite": () =>
+          problem(404, "this link is invalid or has expired; ask for a new one"),
       }),
       "/register",
     );

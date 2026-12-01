@@ -4,19 +4,27 @@ import { invalidates, keys, refreshLater, serverFileQuery } from "../../api/quer
 import { motdLines } from "../../lib/minecraft";
 
 /** One file of the server, as text; a file that does not exist reads as null. */
-export const useServerFile = (uuid: string, path: string, enabled = true) => useQuery(serverFileQuery(uuid, path, enabled));
+export const useServerFile = (uuid: string, path: string, enabled = true) =>
+  useQuery(serverFileQuery(uuid, path, enabled));
 
 /** Writes a text file and refreshes everything that shows the server's files. */
 export function useWriteFile(uuid: string) {
   return useMutation({
     mutationFn: ({ path, content }: { path: string; content: string }) =>
-      call(api.PUT("/servers/{uuid}/files/content", { params: { path: { uuid } }, body: { path, content } })),
+      call(
+        api.PUT("/servers/{uuid}/files/content", {
+          params: { path: { uuid } },
+          body: { path, content },
+        }),
+      ),
     meta: invalidates(keys.files(uuid)),
   });
 }
 
 export function sendCommand(uuid: string, command: string) {
-  return call(api.POST("/servers/{uuid}/command", { params: { path: { uuid } }, body: { command } }));
+  return call(
+    api.POST("/servers/{uuid}/command", { params: { path: { uuid } }, body: { command } }),
+  );
 }
 
 /** The server rewrites its files a moment after a command; read them again then. */
@@ -37,7 +45,10 @@ export function Motd({ text, className = "" }: { text: string; className?: strin
                 color: s.color,
                 fontWeight: s.bold ? 700 : undefined,
                 fontStyle: s.italic ? "italic" : undefined,
-                textDecoration: [s.underline && "underline", s.strike && "line-through"].filter(Boolean).join(" ") || undefined,
+                textDecoration:
+                  [s.underline && "underline", s.strike && "line-through"]
+                    .filter(Boolean)
+                    .join(" ") || undefined,
               }}
               className={s.obfuscated ? "blur-[2px]" : undefined}
             >

@@ -10,7 +10,9 @@ afterEach(() => vi.useRealTimers());
 
 describe("useDebouncedValue", () => {
   it("follows the value only after it stops changing", () => {
-    const { result, rerender } = renderHook(({ v }) => useDebouncedValue(v, 200), { initialProps: { v: "a" } });
+    const { result, rerender } = renderHook(({ v }) => useDebouncedValue(v, 200), {
+      initialProps: { v: "a" },
+    });
     rerender({ v: "ab" });
     act(() => void vi.advanceTimersByTime(150));
     rerender({ v: "abc" });
@@ -59,7 +61,9 @@ describe("useRollingSamples", () => {
   it("collects one value per new sample, ignoring a repeat of the same one", () => {
     const a = { n: 1 },
       b = { n: 2 };
-    const { result, rerender } = renderHook(({ s }) => useRollingSamples(s, pick, 5), { initialProps: { s: a } });
+    const { result, rerender } = renderHook(({ s }) => useRollingSamples(s, pick, 5), {
+      initialProps: { s: a },
+    });
     rerender({ s: a });
     rerender({ s: b });
     rerender({ s: b });
@@ -73,9 +77,12 @@ describe("useRollingSamples", () => {
     expect(result.current).toEqual([3, 4, 5]);
   });
   it("skips gaps where nothing is reported", () => {
-    const { result, rerender } = renderHook<number[], { s: { n: number } | null }>(({ s }) => useRollingSamples(s, pick, 5), {
-      initialProps: { s: { n: 1 } },
-    });
+    const { result, rerender } = renderHook<number[], { s: { n: number } | null }>(
+      ({ s }) => useRollingSamples(s, pick, 5),
+      {
+        initialProps: { s: { n: 1 } },
+      },
+    );
     rerender({ s: null });
     rerender({ s: { n: 2 } });
     expect(result.current).toEqual([1, 2]);

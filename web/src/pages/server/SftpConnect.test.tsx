@@ -5,10 +5,19 @@ import userEvent from "@testing-library/user-event";
 import { admin, bob, server } from "../../test/fixtures";
 import { FakeApi, renderApp } from "../../test/harness";
 
-vi.mock("../../api/ws", () => ({ useServerSocket: () => ({ status: "open", state: null, stats: null }) }));
+vi.mock("../../api/ws", () => ({
+  useServerSocket: () => ({ status: "open", state: null, stats: null }),
+}));
 
 const UUID = "abcdef12-2222-4333-8444-555555555555";
-const ready = { host: "node1.example.com", port: 2022, username: "bob@example.com.abcdef12", status: "ready", read: true, write: true };
+const ready = {
+  host: "node1.example.com",
+  port: 2022,
+  username: "bob@example.com.abcdef12",
+  status: "ready",
+  read: true,
+  write: true,
+};
 
 function setup(info: object, me = bob, perms = ["files.read", "files.write"]) {
   const srv = { ...server({ name: "Survival" }), uuid: UUID, owner: false, permissions: perms };
@@ -26,7 +35,9 @@ describe("SFTP connect", () => {
   it("opens the client with one click", async () => {
     renderApp(setup(ready), `/servers/${UUID}?tab=settings`);
     const open = await screen.findByRole("link", { name: "Open in SFTP client" });
-    expect(open.getAttribute("href")).toBe("sftp://bob%40example.com.abcdef12@node1.example.com:2022/");
+    expect(open.getAttribute("href")).toBe(
+      "sftp://bob%40example.com.abcdef12@node1.example.com:2022/",
+    );
     expect(screen.getByText("Ready")).toBeTruthy();
     expect(screen.getByText("Read and write")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy username" })).toBeTruthy();
@@ -35,7 +46,9 @@ describe("SFTP connect", () => {
   it("falls back to the panel's host and says so", async () => {
     renderApp(setup({ ...ready, host: "" }), `/servers/${UUID}?tab=settings`);
     const open = await screen.findByRole("link", { name: "Open in SFTP client" });
-    expect(open.getAttribute("href")).toBe(`sftp://bob%40example.com.abcdef12@${window.location.hostname}:2022/`);
+    expect(open.getAttribute("href")).toBe(
+      `sftp://bob%40example.com.abcdef12@${window.location.hostname}:2022/`,
+    );
     expect(screen.getByText("Same as this panel.")).toBeTruthy();
   });
 
@@ -45,9 +58,14 @@ describe("SFTP connect", () => {
   });
 
   it("cannot connect while the node is offline or SFTP is off", async () => {
-    const { unmount } = renderApp(setup({ ...ready, status: "offline", port: 0 }), `/servers/${UUID}?tab=settings`);
+    const { unmount } = renderApp(
+      setup({ ...ready, status: "offline", port: 0 }),
+      `/servers/${UUID}?tab=settings`,
+    );
     expect(await screen.findByText("Node offline")).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Open in SFTP client" }).disabled).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Open in SFTP client" }).disabled,
+    ).toBe(true);
     expect(screen.queryByRole("link", { name: "Open in SFTP client" })).toBeNull();
     unmount();
     renderApp(setup({ ...ready, status: "off" }), `/servers/${UUID}?tab=settings`);
@@ -55,7 +73,10 @@ describe("SFTP connect", () => {
   });
 
   it("makes a key, shows it once and signs the client in with it", async () => {
-    const api = setup(ready).on({ "POST /api/auth/keys": { token: "gp_secret/1", key: { id: 9 } }, "GET /api/auth/keys": [] });
+    const api = setup(ready).on({
+      "POST /api/auth/keys": { token: "gp_secret/1", key: { id: 9 } },
+      "GET /api/auth/keys": [],
+    });
     renderApp(api, `/servers/${UUID}?tab=settings`);
     await userEvent.click(await screen.findByRole("button", { name: "Create one" }));
     await userEvent.type(screen.getByLabelText("Your account password"), "another-long-password");
@@ -68,7 +89,9 @@ describe("SFTP connect", () => {
       }),
     );
     const open = await screen.findByRole("link", { name: "Open and sign in" });
-    expect(open.getAttribute("href")).toBe("sftp://bob%40example.com.abcdef12:gp_secret%2F1@node1.example.com:2022/");
+    expect(open.getAttribute("href")).toBe(
+      "sftp://bob%40example.com.abcdef12:gp_secret%2F1@node1.example.com:2022/",
+    );
     expect(within(screen.getByRole("status")).getByText("gp_secret/1")).toBeTruthy();
   });
 

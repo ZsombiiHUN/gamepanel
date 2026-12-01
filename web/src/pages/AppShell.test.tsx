@@ -14,7 +14,8 @@ async function open(path = "/", over: Record<string, unknown> = {}) {
   return { api, servers, ...view };
 }
 // A closed <dialog> has no accessible name, so find it directly.
-const palette = () => document.querySelector<HTMLDialogElement>('dialog[aria-label="Quick switcher"]')!;
+const palette = () =>
+  document.querySelector<HTMLDialogElement>('dialog[aria-label="Quick switcher"]')!;
 /** Titles of the visible options, in order. */
 const options = () =>
   within(screen.getByRole("listbox", { name: "Results", hidden: true }))
@@ -45,7 +46,15 @@ describe("sidebar", () => {
       .getAllByRole("link")
       .map((l) => l.textContent.trim())
       .filter((t) => t !== "" && !/All servers|New server/.test(t)); // the "+" for a new server is an icon link
-    expect(names).toEqual(["Creative Plots", "Rust Wipe Friday", "Server 2", "Server 10", "Skyblock", "Survival SMP", "Valheim Friends"]);
+    expect(names).toEqual([
+      "Creative Plots",
+      "Rust Wipe Friday",
+      "Server 2",
+      "Server 10",
+      "Skyblock",
+      "Survival SMP",
+      "Valheim Friends",
+    ]);
   });
 
   it("shows admin links to admins only", async () => {
@@ -158,7 +167,10 @@ describe("quick switcher", () => {
     await userEvent.keyboard("{ArrowUp}");
     expect(first).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getAllByRole("option", { hidden: true })[1]).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("option", { hidden: true })[1]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await userEvent.keyboard("{End}");
     const all = screen.getAllByRole("option", { hidden: true });
     expect(all.at(-1)).toHaveAttribute("aria-selected", "true");

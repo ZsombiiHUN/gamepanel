@@ -5,13 +5,20 @@ import userEvent from "@testing-library/user-event";
 import { admin, bob, server } from "../test/fixtures";
 import { FakeApi, renderApp } from "../test/harness";
 
-vi.mock("../api/ws", () => ({ useServerSocket: () => ({ status: "open", state: null, stats: null }) }));
+vi.mock("../api/ws", () => ({
+  useServerSocket: () => ({ status: "open", state: null, stats: null }),
+}));
 
 const UUID = "11111111-2222-4333-8444-555555555555";
 
 describe("Settings tab: name", () => {
   it("renames the server", async () => {
-    const srv = { ...server({ name: "Survival" }), uuid: UUID, owner: false, permissions: ["settings.rename"] };
+    const srv = {
+      ...server({ name: "Survival" }),
+      uuid: UUID,
+      owner: false,
+      permissions: ["settings.rename"],
+    };
     const api = new FakeApi({
       "GET /api/auth/me": bob,
       "GET /api/servers": [srv],
@@ -23,11 +30,25 @@ describe("Settings tab: name", () => {
     await userEvent.clear(name);
     await userEvent.type(name, "Survival S3");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(api.callsTo(`PUT /api/servers/${UUID}/details`)[0]?.body).toEqual({ name: "Survival S3", description: "" }));
+    await waitFor(() =>
+      expect(api.callsTo(`PUT /api/servers/${UUID}/details`)[0]?.body).toEqual({
+        name: "Survival S3",
+        description: "",
+      }),
+    );
   });
   it("hides renaming without the permission", async () => {
-    const srv = { ...server({ name: "Survival" }), uuid: UUID, owner: false, permissions: ["console.read"] };
-    const api = new FakeApi({ "GET /api/auth/me": bob, "GET /api/servers": [srv], [`GET /api/servers/${UUID}`]: srv });
+    const srv = {
+      ...server({ name: "Survival" }),
+      uuid: UUID,
+      owner: false,
+      permissions: ["console.read"],
+    };
+    const api = new FakeApi({
+      "GET /api/auth/me": bob,
+      "GET /api/servers": [srv],
+      [`GET /api/servers/${UUID}`]: srv,
+    });
     renderApp(api, `/servers/${UUID}?tab=settings`);
     await screen.findByText("Details");
     expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
@@ -67,6 +88,8 @@ describe("Settings tab: delete", () => {
     expect(within(dialog).getByText(/node is offline/)).toBeTruthy();
     await userEvent.type(within(dialog).getByRole("textbox"), "Survival");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete server" }));
-    await waitFor(() => expect(api.callsTo(`DELETE /api/servers/${UUID}`)[0]?.query.get("force")).toBe("true"));
+    await waitFor(() =>
+      expect(api.callsTo(`DELETE /api/servers/${UUID}`)[0]?.query.get("force")).toBe("true"),
+    );
   });
 });

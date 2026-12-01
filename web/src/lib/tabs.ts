@@ -21,7 +21,13 @@ export type Tab = (typeof TABS)[number];
  * Every server tab, in sidebar order. `need` is a permission the viewer must
  * hold, or "owner" for sections only the owner and admins see.
  */
-export const TAB_INFO: { id: Tab; label: string; need?: string; keywords?: string; minecraft?: boolean }[] = [
+export const TAB_INFO: {
+  id: Tab;
+  label: string;
+  need?: string;
+  keywords?: string;
+  minecraft?: boolean;
+}[] = [
   {
     id: "console",
     get label() {

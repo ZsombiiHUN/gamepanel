@@ -33,13 +33,27 @@ function sources(dir: string): string[] {
 
 /** Text written straight into JSX, which a translation would never reach. */
 function untranslated(file: string): string[] {
-  const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const sf = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
   const found: string[] = [];
-  const where = (n: ts.Node) => `${relative(SRC, file)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+  const where = (n: ts.Node) =>
+    `${relative(SRC, file)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
   const visit = (n: ts.Node) => {
-    if (ts.isJsxText(n) && /[A-Za-z]{2,}/.test(n.text.replace(/&#?\w+;/g, ""))) found.push(`${where(n)} ${n.text.trim()}`);
-    if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && TEXT_PROPS.has(n.name.getText())) {
-      if (/[A-Za-z]{2,}/.test(n.initializer.text)) found.push(`${where(n)} ${n.name.getText()}="${n.initializer.text}"`);
+    if (ts.isJsxText(n) && /[A-Za-z]{2,}/.test(n.text.replace(/&#?\w+;/g, "")))
+      found.push(`${where(n)} ${n.text.trim()}`);
+    if (
+      ts.isJsxAttribute(n) &&
+      n.initializer &&
+      ts.isStringLiteral(n.initializer) &&
+      TEXT_PROPS.has(n.name.getText())
+    ) {
+      if (/[A-Za-z]{2,}/.test(n.initializer.text))
+        found.push(`${where(n)} ${n.name.getText()}="${n.initializer.text}"`);
     }
     ts.forEachChild(n, visit);
   };
@@ -49,7 +63,9 @@ function untranslated(file: string): string[] {
 
 /** Every leaf key, with plural suffixes folded into their base key. */
 function leaves(obj: object, prefix = ""): string[] {
-  return Object.entries(obj).flatMap(([k, v]) => (typeof v === "string" ? [prefix + k] : leaves(v as object, `${prefix}${k}.`)));
+  return Object.entries(obj).flatMap(([k, v]) =>
+    typeof v === "string" ? [prefix + k] : leaves(v as object, `${prefix}${k}.`),
+  );
 }
 
 describe("translations", () => {
@@ -65,7 +81,9 @@ describe("translations", () => {
       .map((f) => readFileSync(f, "utf8"))
       .join("\n");
     // Keys built at runtime (`tabs.${id}`) are found by their prefix.
-    const dynamic = [...code.matchAll(/[`"]([a-zA-Z]+(?:\.[a-zA-Z]+)*)\.\$\{/g)].map((m) => `${m[1] ?? ""}.`);
+    const dynamic = [...code.matchAll(/[`"]([a-zA-Z]+(?:\.[a-zA-Z]+)*)\.\$\{/g)].map(
+      (m) => `${m[1] ?? ""}.`,
+    );
     const unused = leaves(en)
       .map((k) => k.replace(/_(one|other)$/, ""))
       .filter((k) => !code.includes(`"${k}"`) && !dynamic.some((d) => k.startsWith(d)));

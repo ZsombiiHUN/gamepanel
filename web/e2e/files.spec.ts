@@ -10,7 +10,8 @@ async function serverWithFiles(panel: import("./support").Panel) {
   await panel.writeFile(s.uuid, "logs/latest.log", "started\n");
   return s;
 }
-const search = (page: import("@playwright/test").Page) => page.getByRole("searchbox", { name: "Search files" });
+const search = (page: import("@playwright/test").Page) =>
+  page.getByRole("searchbox", { name: "Search files" });
 const rows = (page: import("@playwright/test").Page) => page.getByRole("table").getByRole("row");
 
 test("search finds files in every subfolder and shows where they are", async ({ page, panel }) => {
@@ -24,7 +25,10 @@ test("search finds files in every subfolder and shows where they are", async ({ 
   await expect(page.getByRole("button", { name: "server.properties", exact: true })).toHaveCount(0);
 });
 
-test("opening a result goes to the file; opening a folder result goes into the folder", async ({ page, panel }) => {
+test("opening a result goes to the file; opening a folder result goes into the folder", async ({
+  page,
+  panel,
+}) => {
   const s = await serverWithFiles(panel);
   await page.goto(`/servers/${s.uuid}?tab=files`);
   await search(page).fill("Essentials");
@@ -53,7 +57,9 @@ test("no match says where it looked, and Escape clears the search", async ({ pag
   const s = await serverWithFiles(panel);
   await page.goto(`/servers/${s.uuid}?tab=files`);
   await search(page).fill("nothing-like-this");
-  await expect(page.getByText(/No files or folders named “nothing-like-this” in any folder/)).toBeVisible();
+  await expect(
+    page.getByText(/No files or folders named “nothing-like-this” in any folder/),
+  ).toBeVisible();
   await search(page).press("Escape");
   await expect(page.getByRole("button", { name: "server.properties", exact: true })).toBeVisible();
 });
@@ -74,7 +80,10 @@ test("edit a file, save it, and the change is really on disk", async ({ page, pa
   expect(await panel.readFile(s.uuid, "server.properties")).toContain("max-players=20");
 });
 
-test("leaving with unsaved changes asks first, and Cancel keeps you in the editor", async ({ page, panel }) => {
+test("leaving with unsaved changes asks first, and Cancel keeps you in the editor", async ({
+  page,
+  panel,
+}) => {
   const s = await serverWithFiles(panel);
   await page.goto(`/servers/${s.uuid}?tab=files`);
   await page.getByRole("button", { name: "ops.json", exact: true }).click();
@@ -93,7 +102,10 @@ test("leaving with unsaved changes asks first, and Cancel keeps you in the edito
   await expect(page.getByRole("button", { name: "ops.json", exact: true })).toBeVisible();
 });
 
-test("deleting a search result removes that file only, after confirming", async ({ page, panel }) => {
+test("deleting a search result removes that file only, after confirming", async ({
+  page,
+  panel,
+}) => {
   const s = await serverWithFiles(panel);
   await page.goto(`/servers/${s.uuid}?tab=files`);
   await search(page).fill("config.yml");
@@ -122,7 +134,11 @@ test("uploading with the file picker streams the file to the server", async ({ p
   await page.goto(`/servers/${s.uuid}?tab=files&dir=/plugins`);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload files" }).click();
-  await (await chooser).setFiles([{ name: "hello.txt", mimeType: "text/plain", buffer: Buffer.from("uploaded from a browser") }]);
+  await (
+    await chooser
+  ).setFiles([
+    { name: "hello.txt", mimeType: "text/plain", buffer: Buffer.from("uploaded from a browser") },
+  ]);
   await expect(page.getByRole("heading", { name: /Uploads finished/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "hello.txt", exact: true })).toBeVisible();
   expect(await panel.readFile(s.uuid, "plugins/hello.txt")).toBe("uploaded from a browser");
@@ -133,7 +149,9 @@ test("renaming from the row menu", async ({ page, panel }) => {
   await page.goto(`/servers/${s.uuid}?tab=files`);
   await page.getByRole("button", { name: "Actions for ops.json" }).click();
   await page.getByRole("menuitem", { name: "Rename" }).click();
-  const name = page.getByRole("dialog", { name: /^Rename/ }).getByRole("textbox", { name: "New name" });
+  const name = page
+    .getByRole("dialog", { name: /^Rename/ })
+    .getByRole("textbox", { name: "New name" });
   await name.fill("admins.json");
   await name.press("Enter");
   await expect(page.getByRole("button", { name: "admins.json", exact: true })).toBeVisible();

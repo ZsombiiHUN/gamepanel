@@ -1,6 +1,7 @@
 import { expect, test, unique } from "./support";
 
-const term = (page: import("@playwright/test").Page) => page.getByRole("log", { name: "Server console output" });
+const term = (page: import("@playwright/test").Page) =>
+  page.getByRole("log", { name: "Server console output" });
 
 test("start a server, watch it boot, send a command, and stop it", async ({ page, panel }) => {
   const s = await panel.createServer(unique("Console test"));
@@ -40,7 +41,11 @@ test("the log stays when you switch tabs and come back", async ({ page, panel })
   await panel.power(s.uuid, "kill");
 });
 
-test("Clear empties the log and Copy puts it on the clipboard", async ({ page, panel, context }) => {
+test("Clear empties the log and Copy puts it on the clipboard", async ({
+  page,
+  panel,
+  context,
+}) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const s = await panel.createServer(unique("Clear test"));
   await panel.power(s.uuid, "start");
@@ -48,13 +53,18 @@ test("Clear empties the log and Copy puts it on the clipboard", async ({ page, p
   await page.goto(`/servers/${s.uuid}?tab=console`);
   await expect(term(page)).toContainText("[fake] ready", { timeout: 15_000 });
   await page.getByRole("button", { name: "Copy log" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("[fake] ready");
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain("[fake] ready");
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(term(page)).not.toContainText("[fake] ready");
   await panel.power(s.uuid, "kill");
 });
 
-test("the Kill option is under More actions and stops a running server at once", async ({ page, panel }) => {
+test("the Kill option is under More actions and stops a running server at once", async ({
+  page,
+  panel,
+}) => {
   const s = await panel.createServer(unique("Kill test"));
   await panel.power(s.uuid, "start");
   await panel.waitFor(s.uuid, "running");

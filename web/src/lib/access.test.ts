@@ -39,7 +39,9 @@ describe("access", () => {
       "backups.delete",
       "backups.download",
     ]);
-    expect(setArea(["console.read", "console.send", "power"], "console", false, known)).toEqual(["power"]);
+    expect(setArea(["console.read", "console.send", "power"], "console", false, known)).toEqual([
+      "power",
+    ]);
   });
   it("recognises roles", () => {
     for (const r of ROLES) expect(roleOf(r.perms(known), known)?.id).toBe(r.id);

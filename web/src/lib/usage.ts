@@ -35,11 +35,14 @@ const CALM = "var(--color-chart-calm)";
 /** Whole numbers from 10 up, one decimal below. */
 export const gb = (n: number) => (n >= 10 ? n.toFixed(0) : n.toFixed(1));
 
-const ticksOf = (max: number, label: (n: number) => string) => [0, max / 2, max].map((at) => ({ at, label: at === 0 ? "0" : label(at) }));
+const ticksOf = (max: number, label: (n: number) => string) =>
+  [0, max / 2, max].map((at) => ({ at, label: at === 0 ? "0" : label(at) }));
 
 /** MB for scales under a gigabyte (a 128 MB server is not "0.1 GB"), GB from there. */
 function sizeUnit(scaleBytes: number) {
-  return scaleBytes < GB ? { name: "MB", per: MB, fmt: (n: number) => n.toFixed(0) } : { name: "GB", per: GB, fmt: gb };
+  return scaleBytes < GB
+    ? { name: "MB", per: MB, fmt: (n: number) => n.toFixed(0) }
+    : { name: "GB", per: GB, fmt: gb };
 }
 
 /**
@@ -57,9 +60,14 @@ export function describeUsage(
   const cpu: ChartSpec = {
     title: i18n.t("usage.cpu"),
     value: cpuNow === null ? "-" : `${cpuNow.toFixed(0)}%`,
-    unit: limits.cpuPct ? i18n.t("usage.ofLimit", { limit: limits.cpuPct }) : i18n.t("usage.noLimit"),
+    unit: limits.cpuPct
+      ? i18n.t("usage.ofLimit", { limit: limits.cpuPct })
+      : i18n.t("usage.noLimit"),
     note: limits.cpuPct
-      ? i18n.t("usage.cores", { used: ((cpuNow ?? 0) / 100).toFixed(1), total: limits.cpuPct / 100 })
+      ? i18n.t("usage.cores", {
+          used: ((cpuNow ?? 0) / 100).toFixed(1),
+          total: limits.cpuPct / 100,
+        })
       : i18n.t("usage.oneCore"),
     noteWarn: false,
     max: cpuMax,
@@ -73,7 +81,8 @@ export function describeUsage(
   const memNowBytes = running ? running.mem_bytes : null;
   const memMaxBytes = memLimitBytes || Math.max(512 * MB, (memNowBytes ?? 0) * 1.25);
   const mu = sizeUnit(memMaxBytes);
-  const memWarn = memLimitBytes > 0 && memNowBytes !== null && memNowBytes / memLimitBytes >= WARN_AT;
+  const memWarn =
+    memLimitBytes > 0 && memNowBytes !== null && memNowBytes / memLimitBytes >= WARN_AT;
   const memory: ChartSpec = {
     title: i18n.t("usage.memory"),
     value: memNowBytes === null ? "-" : mu.fmt(memNowBytes / mu.per),
@@ -96,9 +105,11 @@ export function describeUsage(
 
   const diskLimitBytes = Math.max(limits.diskMb, 0) * MB;
   const diskNowBytes = disk ? disk.disk_bytes : null;
-  const diskMaxBytes = diskLimitBytes || Math.max(1, Math.ceil(((diskNowBytes ?? 0) / GB) * 1.25)) * GB;
+  const diskMaxBytes =
+    diskLimitBytes || Math.max(1, Math.ceil(((diskNowBytes ?? 0) / GB) * 1.25)) * GB;
   const du = sizeUnit(diskMaxBytes);
-  const diskFull = diskLimitBytes > 0 && diskNowBytes !== null && diskNowBytes / diskLimitBytes >= WARN_AT;
+  const diskFull =
+    diskLimitBytes > 0 && diskNowBytes !== null && diskNowBytes / diskLimitBytes >= WARN_AT;
   const storage: ChartSpec = {
     title: i18n.t("usage.storage"),
     value: diskNowBytes === null ? "-" : du.fmt(diskNowBytes / du.per),
@@ -108,7 +119,9 @@ export function describeUsage(
     note: diskFull
       ? i18n.t("usage.almostFull")
       : diskLimitBytes
-        ? i18n.t("usage.percentUsed", { pct: Math.round(((diskNowBytes ?? 0) / diskLimitBytes) * 100) })
+        ? i18n.t("usage.percentUsed", {
+            pct: Math.round(((diskNowBytes ?? 0) / diskLimitBytes) * 100),
+          })
         : i18n.t("usage.noQuota"),
     noteWarn: diskFull,
     max: diskMaxBytes / du.per,

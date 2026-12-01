@@ -41,7 +41,9 @@ interface FsEntry {
   isDirectory: boolean;
   name: string;
   file?: (ok: (f: File) => void, err: (e: unknown) => void) => void;
-  createReader?: () => { readEntries: (ok: (e: FsEntry[]) => void, err: (e: unknown) => void) => void };
+  createReader?: () => {
+    readEntries: (ok: (e: FsEntry[]) => void, err: (e: unknown) => void) => void;
+  };
 }
 
 async function readEntry(entry: FsEntry, prefix: string, out: DroppedFile[]) {
@@ -81,5 +83,8 @@ export async function droppedFiles(dt: DataTransfer): Promise<DroppedFile[]> {
 
 /** Files from an <input type="file">, keeping folder structure when a folder was picked. */
 export function pickedFiles(list: FileList): DroppedFile[] {
-  return [...list].map((file) => ({ file, rel: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name }));
+  return [...list].map((file) => ({
+    file,
+    rel: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
+  }));
 }

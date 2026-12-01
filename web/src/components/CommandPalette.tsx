@@ -15,7 +15,15 @@ type Item = PaletteItem & { go: () => void; state?: string };
 const MAX_SHOWN = 100;
 
 /** Quick switcher: jump to any server, a tab of the current server, or an admin page. Opened with Ctrl/Cmd+K. */
-export function CommandPalette({ open, onClose, currentServer }: { open: boolean; onClose: () => void; currentServer?: string }) {
+export function CommandPalette({
+  open,
+  onClose,
+  currentServer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  currentServer?: string;
+}) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -50,7 +58,8 @@ export function CommandPalette({ open, onClose, currentServer }: { open: boolean
           group: t("commandPalette.thisServer", { name: cur.name }),
           label,
           keywords: `${cur.name} tab ${keywords ?? ""}`,
-          go: () => void navigate({ to: "/servers/$uuid", params: { uuid: cur.uuid }, search: { tab } }),
+          go: () =>
+            void navigate({ to: "/servers/$uuid", params: { uuid: cur.uuid }, search: { tab } }),
         });
       }
     }
@@ -59,9 +68,16 @@ export function CommandPalette({ open, onClose, currentServer }: { open: boolean
         id: `server:${s.uuid}`,
         group: t("nav.servers"),
         label: s.name,
-        keywords: [s.egg_name, s.node_name, String(s.port), s.state, stateLabel[s.state]].filter(Boolean).join(" "),
+        keywords: [s.egg_name, s.node_name, String(s.port), s.state, stateLabel[s.state]]
+          .filter(Boolean)
+          .join(" "),
         state: s.state,
-        go: () => void navigate({ to: "/servers/$uuid", params: { uuid: s.uuid }, search: { tab: "console" } }),
+        go: () =>
+          void navigate({
+            to: "/servers/$uuid",
+            params: { uuid: s.uuid },
+            search: { tab: "console" },
+          }),
       });
     }
     const pages: [string, string, string][] = [
@@ -77,7 +93,13 @@ export function CommandPalette({ open, onClose, currentServer }: { open: boolean
         ["/audit", t("nav.audit"), "events security history"],
       );
     for (const [to, label, keywords] of pages)
-      out.push({ id: `page:${to}`, group: t("commandPalette.pages"), label, keywords, go: () => void navigate({ to }) });
+      out.push({
+        id: `page:${to}`,
+        group: t("commandPalette.pages"),
+        label,
+        keywords,
+        go: () => void navigate({ to }),
+      });
     return out;
   }, [servers.data, me.data, currentServer, navigate, t]);
 
@@ -139,11 +161,19 @@ export function CommandPalette({ open, onClose, currentServer }: { open: boolean
             }
           }}
         />
-        <kbd className="rounded border border-zinc-700 px-1.5 font-mono text-[11px] text-zinc-500" aria-hidden>
+        <kbd
+          className="rounded border border-zinc-700 px-1.5 font-mono text-[11px] text-zinc-500"
+          aria-hidden
+        >
           {t("commandPalette.esc")}
         </kbd>
       </div>
-      <ul id={listId} role="listbox" aria-label={t("commandPalette.results")} className="max-h-[50vh] overflow-y-auto p-1.5">
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label={t("commandPalette.results")}
+        className="max-h-[50vh] overflow-y-auto p-1.5"
+      >
         {shown.length === 0 && (
           <li role="presentation" className="px-3 py-6 text-center text-sm text-zinc-500">
             {t("commandPalette.nothingMatches", { q: q.trim() })}
@@ -151,7 +181,9 @@ export function CommandPalette({ open, onClose, currentServer }: { open: boolean
         )}
         {shown.map((it, i) => (
           <li key={it.id} role="presentation">
-            {(i === 0 || shown[i - 1]?.group !== it.group) && <div className="px-3 pb-1 pt-2.5 text-xs text-zinc-500">{it.group}</div>}
+            {(i === 0 || shown[i - 1]?.group !== it.group) && (
+              <div className="px-3 pb-1 pt-2.5 text-xs text-zinc-500">{it.group}</div>
+            )}
             {/* Options are reached with the arrow keys from the search box (aria-activedescendant), so they take no focus. */}
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- see above */}
             <div
@@ -165,7 +197,9 @@ export function CommandPalette({ open, onClose, currentServer }: { open: boolean
               {it.state && <StateMark state={it.state} />}
               <span className="flex-1 truncate">{it.label}</span>
               {it.state && it.keywords && (
-                <span className="hidden truncate text-xs text-zinc-500 sm:inline">{it.keywords.split(" ").slice(0, 2).join(" · ")}</span>
+                <span className="hidden truncate text-xs text-zinc-500 sm:inline">
+                  {it.keywords.split(" ").slice(0, 2).join(" · ")}
+                </span>
               )}
               {i === idx && <CornerDownLeft className="h-3.5 w-3.5 text-zinc-500" aria-hidden />}
             </div>

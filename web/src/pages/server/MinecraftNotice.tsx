@@ -23,16 +23,28 @@ export function MinecraftNotice({
 }) {
   const { t } = useTranslation();
   const startup = useQuery({ ...startupQuery(uuid), enabled: can("startup.read") });
-  const start = () => call(api.POST("/servers/{uuid}/power", { params: { path: { uuid } }, body: { action: "start" } }));
+  const start = () =>
+    call(
+      api.POST("/servers/{uuid}/power", { params: { path: { uuid } }, body: { action: "start" } }),
+    );
 
   const eulaVar = startup.data?.variables.find((v) => v.env === "EULA" && v.editable);
   const acceptEula = useMutation({
     mutationFn: async () => {
       // Our eggs read the EULA variable; any egg's server reads eula.txt.
-      if (eulaVar) await call(api.PUT("/servers/{uuid}/startup", { params: { path: { uuid } }, body: { env: { EULA: "true" } } }));
+      if (eulaVar)
+        await call(
+          api.PUT("/servers/{uuid}/startup", {
+            params: { path: { uuid } },
+            body: { env: { EULA: "true" } },
+          }),
+        );
       else
         await call(
-          api.PUT("/servers/{uuid}/files/content", { params: { path: { uuid } }, body: { path: "/eula.txt", content: "eula=true\n" } }),
+          api.PUT("/servers/{uuid}/files/content", {
+            params: { path: { uuid } },
+            body: { path: "/eula.txt", content: "eula=true\n" },
+          }),
         );
       if (can("power")) await start();
     },
@@ -40,10 +52,15 @@ export function MinecraftNotice({
     onSuccess: onDone,
   });
 
-  const target = problem.kind === "java" && startup.data ? pickJavaImage(startup.data.images, problem.need) : null;
+  const target =
+    problem.kind === "java" && startup.data
+      ? pickJavaImage(startup.data.images, problem.need)
+      : null;
   const switchJava = useMutation({
     mutationFn: async (image: string) => {
-      await call(api.PUT("/servers/{uuid}/startup", { params: { path: { uuid } }, body: { image } }));
+      await call(
+        api.PUT("/servers/{uuid}/startup", { params: { path: { uuid } }, body: { image } }),
+      );
       if (can("power")) await start();
     },
     meta: invalidates(keys.startup(uuid), keys.server(uuid)),
@@ -54,7 +71,10 @@ export function MinecraftNotice({
   const m = problem.kind === "eula" ? acceptEula : switchJava;
 
   return (
-    <div role="alert" className="rounded-xl border border-warn/30 bg-warn-bg p-4 text-sm text-warn-text shadow-panel">
+    <div
+      role="alert"
+      className="rounded-xl border border-warn/30 bg-warn-bg p-4 text-sm text-warn-text shadow-panel"
+    >
       <div className="flex items-start gap-3">
         {problem.kind === "eula" ? (
           <FileCheck2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
@@ -64,7 +84,9 @@ export function MinecraftNotice({
         <div className="min-w-0 flex-1 space-y-2">
           {problem.kind === "eula" ? (
             <>
-              <p className="font-medium text-zinc-100">{t("minecraftNotice.acceptTheMinecraftEulaTo")}</p>
+              <p className="font-medium text-zinc-100">
+                {t("minecraftNotice.acceptTheMinecraftEulaTo")}
+              </p>
               <p className="text-zinc-300">
                 {t("minecraftNotice.eulaRequired")}{" "}
                 <a
@@ -73,7 +95,8 @@ export function MinecraftNotice({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {t("minecraftNotice.readTheEula")} <ExternalLink className="h-3 w-3" aria-hidden />
+                  {t("minecraftNotice.readTheEula")}{" "}
+                  <ExternalLink className="h-3 w-3" aria-hidden />
                 </a>
               </p>
             </>
@@ -85,7 +108,9 @@ export function MinecraftNotice({
                   : t("minecraftNotice.needsJava", { need: problem.need })}
               </p>
               <p className="text-zinc-300">
-                {target ? t("minecraftNotice.switchTheImageToLabel", { label: target.label }) : t("minecraftNotice.noneOfThisEggS")}
+                {target
+                  ? t("minecraftNotice.switchTheImageToLabel", { label: target.label })
+                  : t("minecraftNotice.noneOfThisEggS")}
               </p>
             </>
           )}
@@ -98,7 +123,9 @@ export function MinecraftNotice({
                 onClick={() => acceptEula.mutate()}
               >
                 {acceptEula.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                {can("power") ? t("minecraftNotice.iAcceptStartTheServer") : t("minecraftNotice.iAccept")}
+                {can("power")
+                  ? t("minecraftNotice.iAcceptStartTheServer")
+                  : t("minecraftNotice.iAccept")}
               </button>
             )}
             {problem.kind === "java" && target && can("startup.docker-image") && (
@@ -114,7 +141,8 @@ export function MinecraftNotice({
                   : t("minecraftNotice.use", { image: target.label })}
               </button>
             )}
-            {((problem.kind === "eula" && !canAccept) || (problem.kind === "java" && target && !can("startup.docker-image"))) && (
+            {((problem.kind === "eula" && !canAccept) ||
+              (problem.kind === "java" && target && !can("startup.docker-image"))) && (
               <p className="text-zinc-400">{t("minecraftNotice.youDoNotHavePermission")}</p>
             )}
           </div>
