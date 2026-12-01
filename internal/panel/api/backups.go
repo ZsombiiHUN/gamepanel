@@ -90,7 +90,9 @@ func (a *App) startBackup(s store.Server, name, ignore string, rotate bool) (sto
 			// The node may still have written (part of) the archive, e.g. when
 			// the wait timed out: remove it so no file outlives its record.
 			rm, cancel := context.WithTimeout(ctx, time.Minute)
-			_, _ = a.Hub.Request(rm, s.NodeID, proto.ReqBackupDelete, proto.BackupReq{UUID: s.UUID, BackupID: b.UUID})
+			if _, derr := a.Hub.Request(rm, s.NodeID, proto.ReqBackupDelete, proto.BackupReq{UUID: s.UUID, BackupID: b.UUID}); derr != nil {
+				a.Log.Warn("could not remove a failed backup's archive", "server", s.UUID, "backup", b.UUID, "err", derr)
+			}
 			cancel()
 			done <- err
 			return

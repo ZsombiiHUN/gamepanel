@@ -144,7 +144,9 @@ func (a *App) updatePort(ctx context.Context, in *portUpdateIn) (*networkOut, er
 		}
 		a.audit(ctx, u, "server.port.primary", s.UUID, strconv.Itoa(in.Port))
 	}
-	s, _ = a.Store.GetServer(ctx, s.UUID)
+	if s, err = a.Store.GetServer(ctx, s.UUID); err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	return a.networkFor(ctx, u, s, pending)
 }
 
@@ -154,7 +156,10 @@ func (a *App) removePort(ctx context.Context, in *portIn) (*networkOut, error) {
 	if err != nil {
 		return nil, err
 	}
-	ports, _ := a.Store.ListPorts(ctx, s.UUID)
+	ports, err := a.Store.ListPorts(ctx, s.UUID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	var notes string
 	for _, p := range ports {
 		if p.Port == in.Port {

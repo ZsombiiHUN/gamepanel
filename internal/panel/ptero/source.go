@@ -230,7 +230,9 @@ func Read(ctx context.Context, db *sql.DB) (*Source, error) {
 	}
 	if hasNests == 0 {
 		var hasEggs int
-		_ = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='eggs'`).Scan(&hasEggs)
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='eggs'`).Scan(&hasEggs); err != nil {
+			return nil, err
+		}
 		if hasEggs > 0 {
 			return nil, ErrPelican
 		}

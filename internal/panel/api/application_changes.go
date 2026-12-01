@@ -134,7 +134,10 @@ func (a *App) appDetails(w http.ResponseWriter, r *http.Request, u store.User) e
 		}
 		a.audit(ctx, u, "server.owner", s.UUID, owner.Email)
 	}
-	s, _ = a.Store.GetServer(ctx, s.UUID)
+	s, err = a.Store.GetServer(ctx, s.UUID)
+	if err != nil {
+		return err
+	}
 	return a.writeAppServer(w, r, http.StatusOK, s)
 }
 
@@ -184,7 +187,10 @@ func (a *App) appBuild(w http.ResponseWriter, r *http.Request, u store.User) err
 			return err
 		}
 	}
-	s, _ = a.Store.GetServer(ctx, s.UUID)
+	s, err = a.Store.GetServer(ctx, s.UUID)
+	if err != nil {
+		return err
+	}
 	return a.writeAppServer(w, r, http.StatusOK, s)
 }
 
@@ -315,6 +321,9 @@ func (a *App) appStartup(w http.ResponseWriter, r *http.Request, u store.User) e
 			return err
 		}
 	}
-	s, _ = a.Store.GetServer(ctx, s.UUID)
+	s, err = a.Store.GetServer(ctx, s.UUID)
+	if err != nil {
+		return err
+	}
 	return a.writeAppServer(w, r, http.StatusOK, s)
 }

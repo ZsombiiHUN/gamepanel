@@ -69,7 +69,7 @@ func (a *App) onHello(ctx context.Context, nodeID int64, h proto.Hello) {
 	if pending, err := a.Store.NodeCleanup(ctx, nodeID); err == nil {
 		for _, id := range pending {
 			if known[id] { // never remove a server the panel still has
-				_ = a.Store.NodeCleanupDone(ctx, nodeID, id)
+				a.cleanupDone(ctx, nodeID, id)
 				continue
 			}
 			if _, err := a.Hub.Request(ctx, nodeID, proto.ReqServerDelete, proto.UUIDOnly{UUID: id}); err != nil {
@@ -77,7 +77,7 @@ func (a *App) onHello(ctx context.Context, nodeID int64, h proto.Hello) {
 				continue
 			}
 			removed[id] = true
-			_ = a.Store.NodeCleanupDone(ctx, nodeID, id)
+			a.cleanupDone(ctx, nodeID, id)
 			a.Log.Info("removed a server deleted while its node was offline", "node", nodeID, "server", id)
 		}
 	}
@@ -218,4 +218,12 @@ func nodeErr(err error) error {
 // forgetUnknown drops one server from a node's unknown list once removed.
 func (a *App) forgetUnknown(nodeID int64, uuid string) {
 	a.unknown.Store(nodeID, slices.DeleteFunc(slices.Clone(a.unknownOn(nodeID)), func(id string) bool { return id == uuid }))
+}
+
+// cleanupDone forgets a pending node cleanup. If that fails the cleanup is
+// only retried on the next connect, so a log line is enough.
+func (a *App) cleanupDone(ctx context.Context, nodeID int64, uuid string) {
+	if err := a.Store.NodeCleanupDone(ctx, nodeID, uuid); err != nil {
+		a.Log.WarnContext(ctx, "could not clear a node cleanup", "node", nodeID, "server", uuid, "err", err)
+	}
 }

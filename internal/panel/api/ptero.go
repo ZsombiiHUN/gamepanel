@@ -60,8 +60,11 @@ func (a *App) pteroServer(ctx context.Context, id, perm string) (store.User, sto
 	return a.authorizeP(ctx, uuid, perm)
 }
 
-func (a *App) pteroServerAttrs(ctx context.Context, u store.User, s store.Server) map[string]any {
-	ports, _ := a.Store.ListPorts(ctx, s.UUID)
+func (a *App) pteroServerAttrs(ctx context.Context, u store.User, s store.Server) (map[string]any, error) {
+	ports, err := a.Store.ListPorts(ctx, s.UUID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	allocs := []any{}
 	for _, p := range ports {
 		allocs = append(allocs, pteroObj{"allocation", map[string]any{"ip": "0.0.0.0", "ip_alias": nil, "port": p.Port, "notes": nullable(p.Notes), "is_default": p.Primary}})
@@ -77,7 +80,7 @@ func (a *App) pteroServerAttrs(ctx context.Context, u store.User, s store.Server
 		"feature_limits": map[string]any{"databases": s.DatabaseLimit, "allocations": s.PortLimit + 1, "backups": s.BackupLimit},
 		"is_suspended":   s.Suspended, "is_installing": a.Hub.State(s.UUID) == "installing",
 		"relationships": map[string]any{"allocations": map[string]any{"object": "list", "data": allocs}},
-	}
+	}, nil
 }
 
 func nullable(s string) any {
@@ -149,7 +152,11 @@ func (a *App) clientListServers(w http.ResponseWriter, r *http.Request) error {
 	}
 	data := []any{}
 	for _, s := range ss {
-		data = append(data, pteroObj{"server", a.pteroServerAttrs(ctx, u, s)})
+		attrs, err := a.pteroServerAttrs(ctx, u, s)
+		if err != nil {
+			return err
+		}
+		data = append(data, pteroObj{"server", attrs})
 	}
 	pteroJSON(w, 200, map[string]any{
 		"object": "list", "data": data,
@@ -164,7 +171,11 @@ func (a *App) clientGetServer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	pteroJSON(w, 200, pteroObj{"server", a.pteroServerAttrs(r.Context(), u, s)})
+	attrs, err := a.pteroServerAttrs(r.Context(), u, s)
+	if err != nil {
+		return err
+	}
+	pteroJSON(w, 200, pteroObj{"server", attrs})
 	return nil
 }
 

@@ -61,7 +61,10 @@ func (a *App) label(ctx context.Context, vs ...*serverView) {
 	if err != nil {
 		return
 	}
-	feats, _ := a.Store.EggFeatures(ctx)
+	feats, err := a.Store.EggFeatures(ctx)
+	if err != nil {
+		a.Log.WarnContext(ctx, "could not load egg features", "err", err)
+	}
 	for _, v := range vs {
 		v.EggName, v.NodeName = eggs[v.EggID], nodes[v.NodeID]
 		if f, ok := feats[v.EggID]; ok {
@@ -605,7 +608,9 @@ func (a *App) renameServer(ctx context.Context, in *renameIn) (*serverOut, error
 	if name != s.Name {
 		a.audit(ctx, u, "server.rename", s.UUID, s.Name+" -> "+name)
 	}
-	s, _ = a.Store.GetServer(ctx, s.UUID)
+	if s, err = a.Store.GetServer(ctx, s.UUID); err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	v := a.viewFor(ctx, u, s)
 	a.label(ctx, &v)
 	return &serverOut{Body: v}, nil
@@ -626,7 +631,9 @@ func (a *App) setServerOwner(ctx context.Context, in *ownerIn) (*serverOut, erro
 		return nil, userErr(http.StatusUnprocessableEntity, err)
 	}
 	a.audit(ctx, u, "server.owner", s.UUID, owner.Email)
-	s, _ = a.Store.GetServer(ctx, s.UUID)
+	if s, err = a.Store.GetServer(ctx, s.UUID); err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	v := a.viewFor(ctx, u, s)
 	a.label(ctx, &v)
 	return &serverOut{Body: v}, nil

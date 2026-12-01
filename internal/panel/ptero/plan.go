@@ -396,7 +396,9 @@ func (b *builder) planEggs() {
 		j.Description = e.Description.String
 		img := strings.TrimSpace(e.DockerImages.String)
 		if strings.HasPrefix(img, "[") {
-			_ = json.Unmarshal([]byte(img), &j.Images)
+			if err := json.Unmarshal([]byte(img), &j.Images); err != nil {
+				b.p.note(Changed, quote("egg", e.Name), "its docker_images could not be read (%v); set an image on the egg after the import", err)
+			}
 		} else if img != "" {
 			j.DockerImages = json.RawMessage(img)
 		}

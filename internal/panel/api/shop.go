@@ -181,7 +181,10 @@ func (a *App) setServerExternalID(ctx context.Context, in *externalIDIn) (*serve
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
 	a.audit(ctx, u, "server.external_id", in.UUID, id)
-	s, _ := a.Store.GetServer(ctx, in.UUID)
+	s, err := a.Store.GetServer(ctx, in.UUID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	v := a.viewFor(ctx, u, s)
 	a.label(ctx, &v)
 	return &serverOut{Body: v}, nil

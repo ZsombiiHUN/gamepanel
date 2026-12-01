@@ -140,7 +140,10 @@ func (l *appLookups) appServer(s store.Server, m store.ServerMeta, inc map[strin
 	if inc["allocations"] {
 		var allocs []any
 		if n, ok := l.node(s.NodeID); ok {
-			ports, _ := l.a.Store.ListPorts(l.ctx, s.UUID)
+			ports, err := l.a.Store.ListPorts(l.ctx, s.UUID)
+			if err != nil {
+				l.a.Log.WarnContext(l.ctx, "could not list a server's ports", "server", s.UUID, "err", err)
+			}
 			for _, p := range ports {
 				allocs = append(allocs, pteroObj{"allocation", l.a.appAllocation(n, p.Port, p.Notes, true)})
 			}
@@ -167,12 +170,8 @@ func (a *App) appServerByID(r *http.Request) (store.Server, store.ServerMeta, er
 	if err != nil {
 		return s, store.ServerMeta{}, notFound()
 	}
-	return s, store.ServerMeta{ID: id, CreatedAt: a.createdAt(r.Context(), s.UUID)}, nil
-}
-
-func (a *App) createdAt(ctx context.Context, uuid string) int64 {
-	m, _ := a.Store.GetServerMeta(ctx, uuid)
-	return m.CreatedAt
+	m, err := a.Store.GetServerMeta(r.Context(), s.UUID)
+	return s, m, err
 }
 
 // writeAppServer answers with one server.

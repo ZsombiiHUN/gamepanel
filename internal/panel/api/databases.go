@@ -240,7 +240,9 @@ func (a *App) createDatabase(ctx context.Context, in *databaseCreateIn) (*databa
 		return nil, dbErr("creating a database failed", err)
 	}
 	a.audit(ctx, u, "database.create", s.UUID, d.Name)
-	d, _ = a.Store.GetServerDatabase(ctx, s.UUID, d.ID)
+	if d, err = a.Store.GetServerDatabase(ctx, s.UUID, d.ID); err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	return &databaseSecretOut{Body: databaseSecret{ServerDatabase: d, Password: password}}, nil
 }
 
@@ -342,7 +344,10 @@ func (a *App) databasesFor(ctx context.Context, u store.User, s store.Server) (*
 	if err != nil {
 		return nil, huma.Error500InternalServerError("db error", err)
 	}
-	hosts, _ := a.Store.ListDatabaseHosts(ctx)
+	hosts, err := a.Store.ListDatabaseHosts(ctx)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("db error", err)
+	}
 	perms, _, _ := a.access(ctx, u, s)
 	return &databasesOut{Body: databasesView{Databases: ds, Limit: s.DatabaseLimit, CanManage: has(perms, PermDatabasesManage), Available: len(hosts) > 0}}, nil
 }
