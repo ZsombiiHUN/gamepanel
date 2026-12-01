@@ -26,7 +26,8 @@ export function blockIcon(name: string): BlockIcon {
       const v = next();
       if (v % 100 >= 56) continue;
       const fill = v % 2 ? `hsl(${hue} 70% 72%)` : `hsl(${(hue + 28) % 360} 62% 55%)`;
-      for (const cc of new Set([c, 4 - c])) blocks.push({ key: `${r}-${cc}`, x: 3 + cc * 7, y: 3 + r * 7, fill });
+      for (const cc of new Set([c, 4 - c]))
+        blocks.push({ key: `${r}-${cc}`, x: 3 + cc * 7, y: 3 + r * 7, fill });
     }
   }
   return { hue, blocks };

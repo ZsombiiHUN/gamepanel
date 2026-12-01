@@ -59,7 +59,9 @@ export async function searchFiles(
       batch.forEach((dir, k) => {
         const entries = listed[k];
         if (!entries) return;
-        for (const e of [...entries].sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))) {
+        for (const e of [...entries].sort(
+          (a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name),
+        )) {
           const path = joinPath(dir, e.name);
           if (e.name.toLowerCase().includes(needle)) {
             if (result.hits.length >= maxHits) {

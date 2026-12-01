@@ -6,7 +6,16 @@ import { plugin as shadcn } from "@shadcn/lint";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-	{ ignores: ["dist", "src/api/schema.d.ts", "e2e/.state", "e2e/.results", "e2e/.report", "node_modules"] },
+	{
+		ignores: [
+			"dist",
+			"src/api/schema.d.ts",
+			"e2e/.state",
+			"e2e/.results",
+			"e2e/.report",
+			"node_modules",
+		],
+	},
 	js.configs.recommended,
 	...tseslint.configs.strictTypeChecked,
 	...tseslint.configs.stylisticTypeChecked,
@@ -24,16 +33,33 @@ export default tseslint.config(
 		linterOptions: { reportUnusedDisableDirectives: "error" },
 		rules: {
 			// Exhaustive deps stay errors. A disable comment needs a reason.
-			"@typescript-eslint/ban-ts-comment": ["error", { "ts-ignore": true, "ts-expect-error": "allow-with-description" }],
-			"@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+			"@typescript-eslint/ban-ts-comment": [
+				"error",
+				{ "ts-ignore": true, "ts-expect-error": "allow-with-description" },
+			],
+			"@typescript-eslint/no-unused-vars": [
+				"error",
+				{ argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+			],
 			// Numbers and booleans read fine in template strings; objects and undefined do not.
-			"@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true, allowBoolean: true }],
+			"@typescript-eslint/restrict-template-expressions": [
+				"error",
+				{ allowNumber: true, allowBoolean: true },
+			],
 			// `onClick={() => setOpen(false)}` is the normal React idiom.
 			"@typescript-eslint/no-confusing-void-expression": ["error", { ignoreArrowShorthand: true }],
 			// TanStack Router signals redirects by throwing them.
 			"@typescript-eslint/only-throw-error": [
 				"error",
-				{ allow: [{ from: "package", package: "@tanstack/router-core", name: ["Redirect", "NotFoundError"] }] },
+				{
+					allow: [
+						{
+							from: "package",
+							package: "@tanstack/router-core",
+							name: ["Redirect", "NotFoundError"],
+						},
+					],
+				},
 			],
 			// Dialogs and single-purpose forms move focus to their first field on open, as the WAI-ARIA dialog pattern asks.
 			"jsx-a11y/no-autofocus": "off",
@@ -42,7 +68,10 @@ export default tseslint.config(
 			// Checkbox labels nest their text a few spans deep.
 			"jsx-a11y/label-has-associated-control": ["error", { depth: 3 }],
 			// `a || b` on strings and booleans means "empty or false falls back", which `??` would not do.
-			"@typescript-eslint/prefer-nullish-coalescing": ["error", { ignorePrimitives: { string: true, boolean: true } }],
+			"@typescript-eslint/prefer-nullish-coalescing": [
+				"error",
+				{ ignorePrimitives: { string: true, boolean: true } },
+			],
 			"max-lines": ["error", { max: 500, skipBlankLines: true, skipComments: true }],
 		},
 	},
@@ -89,11 +118,13 @@ export default tseslint.config(
 				"error",
 				{
 					selector: "Property[key.name='queryKey'][value.type='ArrayExpression']",
-					message: "Use a query from api/queries.ts (or keys.* with invalidates()) instead of writing a queryKey by hand.",
+					message:
+						"Use a query from api/queries.ts (or keys.* with invalidates()) instead of writing a queryKey by hand.",
 				},
 				{
 					selector: "CallExpression[callee.property.name='invalidateQueries']",
-					message: "Declare what a mutation refreshes with `meta: invalidates(keys.x)`; the query client applies it.",
+					message:
+						"Declare what a mutation refreshes with `meta: invalidates(keys.x)`; the query client applies it.",
 				},
 			],
 		},

@@ -26,11 +26,20 @@ export function NodeLocationForm({ node }: { node: { id: number; location_id: nu
   const [draft, setDraft] = useState({ short: "", long: "" });
 
   const save = useMutation({
-    mutationFn: () => call(api.PUT("/nodes/{id}/location", { params: { path: { id: node.id } }, body: { location_id: location } })),
+    mutationFn: () =>
+      call(
+        api.PUT("/nodes/{id}/location", {
+          params: { path: { id: node.id } },
+          body: { location_id: location },
+        }),
+      ),
     meta: invalidates(keys.nodes, keys.locations),
   });
   const add = useMutation({
-    mutationFn: () => call(api.POST("/locations", { body: { short: draft.short.trim(), long: draft.long.trim() } })),
+    mutationFn: () =>
+      call(
+        api.POST("/locations", { body: { short: draft.short.trim(), long: draft.long.trim() } }),
+      ),
     meta: invalidates(keys.locations),
     onSuccess: (l) => {
       setDraft({ short: "", long: "" });
@@ -48,7 +57,12 @@ export function NodeLocationForm({ node }: { node: { id: number; location_id: nu
     >
       <Field label={t("nodesPage.location")} hint={t("nodesPage.locationHint")}>
         {(id) => (
-          <select id={id} className="input sm:max-w-md" value={location} onChange={(e) => setLocation(Number(e.target.value))}>
+          <select
+            id={id}
+            className="input sm:max-w-md"
+            value={location}
+            onChange={(e) => setLocation(Number(e.target.value))}
+          >
             <option value={0}>{t("nodesPage.noLocation")}</option>
             {(locations.data ?? []).map((l) => (
               <option key={l.id} value={l.id}>
@@ -82,7 +96,12 @@ export function NodeLocationForm({ node }: { node: { id: number; location_id: nu
             />
           )}
         </Field>
-        <button type="button" className="btn btn-ghost" disabled={!draft.short.trim() || add.isPending} onClick={() => add.mutate()}>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={!draft.short.trim() || add.isPending}
+          onClick={() => add.mutate()}
+        >
           <Plus className="h-4 w-4" aria-hidden /> {t("nodesPage.addLocation")}
         </button>
       </fieldset>

@@ -19,7 +19,10 @@ export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
   const msg = errorText(error);
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-bg px-3 py-2.5 text-[13px] text-bad-text">
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-bg px-3 py-2.5 text-[13px] text-bad-text"
+    >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <span className="break-words">{msg}</span>
     </div>
@@ -50,14 +53,28 @@ export function StateMark({ state }: { state: string }) {
   const tone = stateTone[state] ?? "off";
   if (tone === "ok")
     return (
-      <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full bg-good shadow-[0_0_0_3px_rgb(92_201_138/0.18)]" aria-hidden />
+      <span
+        className="inline-block h-[7px] w-[7px] shrink-0 rounded-full bg-good shadow-[0_0_0_3px_rgb(92_201_138/0.18)]"
+        aria-hidden
+      />
     );
-  if (tone === "warn") return <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-[2px] bg-warn" aria-hidden />;
+  if (tone === "warn")
+    return (
+      <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-[2px] bg-warn" aria-hidden />
+    );
   if (tone === "bad")
     return (
-      <span className="inline-block h-0 w-0 shrink-0 border-x-[4.5px] border-b-[8px] border-x-transparent border-b-bad-text" aria-hidden />
+      <span
+        className="inline-block h-0 w-0 shrink-0 border-x-[4.5px] border-b-[8px] border-x-transparent border-b-bad-text"
+        aria-hidden
+      />
     );
-  return <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px] border-zinc-500" aria-hidden />;
+  return (
+    <span
+      className="inline-block h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px] border-zinc-500"
+      aria-hidden
+    />
+  );
 }
 
 export function StateBadge({ state }: { state: string }) {
@@ -108,7 +125,15 @@ export function OnlineDot({ online, label }: { online: boolean; label: string })
   );
 }
 
-export function Field({ label, children, hint }: { label: string; children: (id: string) => ReactNode; hint?: string }) {
+export function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: string;
+  children: (id: string) => ReactNode;
+  hint?: string;
+}) {
   const id = useId();
   return (
     <div>
@@ -272,7 +297,11 @@ export function FormDialog({
             <button type="button" className="btn" onClick={onClose}>
               {t("common.cancel")}
             </button>
-            <button type="submit" className={`btn ${danger ? "btn-danger" : "btn-primary"}`} disabled={pending || disabled}>
+            <button
+              type="submit"
+              className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
+              disabled={pending || disabled}
+            >
               {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {submitLabel}
             </button>
@@ -284,7 +313,17 @@ export function FormDialog({
 }
 
 /** Labelled thin bar. Turns amber when `pct` is at or above `warnAt`. */
-export function Meter({ label, text, pct, warnAt = 85 }: { label: string; text: string; pct: number | null; warnAt?: number }) {
+export function Meter({
+  label,
+  text,
+  pct,
+  warnAt = 85,
+}: {
+  label: string;
+  text: string;
+  pct: number | null;
+  warnAt?: number;
+}) {
   const warn = pct !== null && pct >= warnAt;
   const w = pct === null ? 0 : Math.max(0, Math.min(100, pct));
   return (
@@ -292,7 +331,11 @@ export function Meter({ label, text, pct, warnAt = 85 }: { label: string; text: 
       {/* A value too long for the line wraps under the label instead of being cut off. */}
       <div className="flex flex-wrap justify-between gap-x-2 text-[12.5px]">
         <span className="text-zinc-500">{label}</span>
-        <span className={`ml-auto max-w-full truncate font-mono text-xs ${warn ? "text-warn-text" : "text-zinc-200"}`}>{text}</span>
+        <span
+          className={`ml-auto max-w-full truncate font-mono text-xs ${warn ? "text-warn-text" : "text-zinc-200"}`}
+        >
+          {text}
+        </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-[3px] bg-line" role="presentation">
         <div
@@ -305,7 +348,15 @@ export function Meter({ label, text, pct, warnAt = 85 }: { label: string; text: 
 }
 
 /** Page title with an optional line under it and actions on the right. */
-export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  sub,
+  actions,
+}: {
+  title: string;
+  sub?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
@@ -343,7 +394,10 @@ export function Section({
       className={`scroll-mt-20 overflow-hidden rounded-xl border bg-zinc-900 ${danger ? "border-bad/30" : "border-line"}`}
     >
       <div className="p-5">
-        <h2 id={hid} className={`text-[15px] font-semibold tracking-tight ${danger ? "text-bad-text" : "text-zinc-100"}`}>
+        <h2
+          id={hid}
+          className={`text-[15px] font-semibold tracking-tight ${danger ? "text-bad-text" : "text-zinc-100"}`}
+        >
           {title}
         </h2>
         {desc && <p className="mt-1 max-w-2xl text-[13.5px] text-zinc-400">{desc}</p>}
@@ -359,13 +413,24 @@ export function Section({
 }
 
 /** Label / value list with hairline dividers. Values are monospace unless `plain`. */
-export function InfoList({ rows }: { rows: { label: string; value: ReactNode; plain?: boolean }[] }) {
+export function InfoList({
+  rows,
+}: {
+  rows: { label: string; value: ReactNode; plain?: boolean }[];
+}) {
   return (
     <dl className="divide-y divide-line text-[13px]">
       {rows.map((r) => (
-        <div key={r.label} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-2.5 first:pt-0 last:pb-0">
+        <div
+          key={r.label}
+          className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-2.5 first:pt-0 last:pb-0"
+        >
           <dt className="text-zinc-500">{r.label}</dt>
-          <dd className={`min-w-0 break-all text-right text-zinc-200 ${r.plain ? "" : "font-mono text-[13px]"}`}>{r.value}</dd>
+          <dd
+            className={`min-w-0 break-all text-right text-zinc-200 ${r.plain ? "" : "font-mono text-[13px]"}`}
+          >
+            {r.value}
+          </dd>
         </div>
       ))}
     </dl>
@@ -373,7 +438,13 @@ export function InfoList({ rows }: { rows: { label: string; value: ReactNode; pl
 }
 
 /** Small rounded tag for roles, counts and states that have no dot. */
-export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "good" | "warn" | "bad" }) {
+export function Pill({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "good" | "warn" | "bad";
+}) {
   const c = {
     neutral: "border-line-strong bg-zinc-900 text-zinc-300",
     good: "border-good/25 bg-good-bg text-good-text",
@@ -381,14 +452,24 @@ export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone
     bad: "border-bad/30 bg-bad-bg text-bad-text",
   }[tone];
   return (
-    <span className={`inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs font-medium ${c}`}>
+    <span
+      className={`inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs font-medium ${c}`}
+    >
       {children}
     </span>
   );
 }
 
 /** Empty state for lists. */
-export function Empty({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
+export function Empty({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong px-6 py-12 text-center">
       <div className="mb-3 grid h-10 w-10 place-content-center rounded-[10px] border border-line-strong bg-zinc-900 text-zinc-400 shadow-btn">
@@ -447,7 +528,9 @@ export function SectionsWithNav({ children, label }: { children: ReactNode; labe
     if (typeof IntersectionObserver === "undefined" || items.length === 0) return;
     const io = new IntersectionObserver(
       (entries) => {
-        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        const top = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (top) setActive(top.target.getAttribute("aria-labelledby"));
       },
       { rootMargin: "-80px 0px -55% 0px" },
@@ -471,7 +554,10 @@ export function SectionsWithNav({ children, label }: { children: ReactNode; labe
                   aria-current={active === it.id ? "location" : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    document.getElementById(it.id)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    document
+                      .getElementById(it.id)
+                      ?.closest("section")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
                     setActive(it.id);
                   }}
                   className="flex min-h-8 items-center rounded-md px-2.5 text-[13px] text-zinc-400 hover:bg-row-hover hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500 aria-[current=location]:bg-row-active aria-[current=location]:font-medium aria-[current=location]:text-zinc-100"
@@ -511,10 +597,14 @@ export function Stat({
     <div className="min-w-0 rounded-xl border border-line bg-zinc-900 px-4 py-3.5">
       <dt className="text-[13px] text-zinc-400">{label}</dt>
       <dd className="mt-1.5">
-        <span className={`text-[22px] font-semibold leading-none tracking-tight ${toneClass}`}>{value}</span>
+        <span className={`text-[22px] font-semibold leading-none tracking-tight ${toneClass}`}>
+          {value}
+        </span>
         {unit && <span className="ml-1.5 text-[13px] text-zinc-500">{unit}</span>}
         {children && <div className="mt-3">{children}</div>}
-        {hint && <p className={`mt-2 truncate text-[12.5px] ${toneClass || "text-zinc-500"}`}>{hint}</p>}
+        {hint && (
+          <p className={`mt-2 truncate text-[12.5px] ${toneClass || "text-zinc-500"}`}>{hint}</p>
+        )}
       </dd>
     </div>
   );
@@ -522,7 +612,10 @@ export function Stat({
 
 export function StatRow({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <dl aria-label={label} className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
+    <dl
+      aria-label={label}
+      className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]"
+    >
       {children}
     </dl>
   );

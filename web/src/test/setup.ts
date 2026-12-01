@@ -41,7 +41,9 @@ if (typeof document !== "undefined") {
 // delegating versions up front; tests swap the implementation with `setFetch`.
 type FetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 let impl: FetchFn = async (input) => {
-  throw new Error(`Unexpected network request: ${String(input instanceof Request ? input.url : input)}`);
+  throw new Error(
+    `Unexpected network request: ${String(input instanceof Request ? input.url : input)}`,
+  );
 };
 export function setFetch(fn: FetchFn) {
   impl = fn;
@@ -51,7 +53,10 @@ if (typeof document !== "undefined") {
   // Node's Request rejects relative URLs; the app calls "/api/...".
   globalThis.Request = class extends Orig {
     constructor(input: RequestInfo | URL, init?: RequestInit) {
-      super(typeof input === "string" && input.startsWith("/") ? "http://localhost" + input : input, init);
+      super(
+        typeof input === "string" && input.startsWith("/") ? "http://localhost" + input : input,
+        init,
+      );
     }
   };
   globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => impl(input, init);

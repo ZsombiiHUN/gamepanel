@@ -10,7 +10,13 @@ import { useTranslation } from "react-i18next";
 
 const MAX_POINTS = 30;
 type Range = "live" | MetricRange;
-const RANGES: { id: Range }[] = [{ id: "live" }, { id: "1h" }, { id: "24h" }, { id: "7d" }, { id: "30d" }];
+const RANGES: { id: Range }[] = [
+  { id: "live" },
+  { id: "1h" },
+  { id: "24h" },
+  { id: "7d" },
+  { id: "30d" },
+];
 
 /** CPU, memory and disk: live readings, or the panel's history for a range. */
 export function UsageRow({
@@ -33,7 +39,10 @@ export function UsageRow({
   // Raw bytes; each chart converts to its own unit (MB or GB, chosen from the limit).
   const liveMem = useRollingSamples(running, (s) => s.mem_bytes, MAX_POINTS);
   const liveDisk = useRollingSamples(latest, (s) => s.disk_bytes, MAX_POINTS);
-  const history = useQuery({ ...metricsQuery(uuid, range === "live" ? "1h" : range), enabled: range !== "live" });
+  const history = useQuery({
+    ...metricsQuery(uuid, range === "live" ? "1h" : range),
+    enabled: range !== "live",
+  });
 
   const pts = range === "live" ? [] : (history.data?.points ?? []);
   const cpu = range === "live" ? liveCpu : pts.map((p) => (p.running ? p.cpu_avg : 0));
@@ -55,13 +64,20 @@ export function UsageRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label={t("usageRow.timeRange")} className="seg">
           {RANGES.map((r) => (
-            <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
+            <button
+              key={r.id}
+              type="button"
+              aria-pressed={range === r.id}
+              onClick={() => setRange(r.id)}
+            >
               {t(`usageRow.range.${r.id}`)}
             </button>
           ))}
         </div>
         {range !== "live" && history.data && pts.length > 0 && (
-          <p className="text-[12.5px] text-zinc-500">{t("usageRow.peaks", { cpu: peakCpu.toFixed(0), memory: formatBytes(peakMem) })}</p>
+          <p className="text-[12.5px] text-zinc-500">
+            {t("usageRow.peaks", { cpu: peakCpu.toFixed(0), memory: formatBytes(peakMem) })}
+          </p>
         )}
       </div>
       <div
@@ -72,8 +88,18 @@ export function UsageRow({
         }
       >
         <UsageChart {...cpuChart} values={cpu} since={since} compact={rail} />
-        <UsageChart {...memChart} values={mem.map((b) => b / memChart.per)} since={since} compact={rail} />
-        <UsageChart {...diskChart} values={disk.map((b) => b / diskChart.per)} since={since} compact={rail} />
+        <UsageChart
+          {...memChart}
+          values={mem.map((b) => b / memChart.per)}
+          since={since}
+          compact={rail}
+        />
+        <UsageChart
+          {...diskChart}
+          values={disk.map((b) => b / diskChart.per)}
+          since={since}
+          compact={rail}
+        />
       </div>
       <p className="text-[12.5px] text-zinc-500" aria-live="polite">
         {range === "live"
@@ -83,7 +109,10 @@ export function UsageRow({
             : pts.length === 0
               ? t("usageRow.noHistoryForThisRange")
               : t("usageRow.averages", {
-                  step: step >= 3600 ? t("usageRow.hours", { n: step / 3600 }) : t("usageRow.minutes", { n: step / 60 }),
+                  step:
+                    step >= 3600
+                      ? t("usageRow.hours", { n: step / 3600 })
+                      : t("usageRow.minutes", { n: step / 60 }),
                 })}
       </p>
     </section>

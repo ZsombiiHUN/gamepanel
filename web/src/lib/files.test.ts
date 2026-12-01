@@ -3,7 +3,8 @@ import { isArchive, modeString, moveTarget, nameProblem, octal } from "./files";
 
 describe("file helpers", () => {
   it("recognises archives the panel can extract", () => {
-    for (const n of ["a.zip", "w.tar.gz", "w.TGZ", "x.tar", "y.tar.bz2", "log.gz"]) expect(isArchive(n)).toBe(true);
+    for (const n of ["a.zip", "w.tar.gz", "w.TGZ", "x.tar", "y.tar.bz2", "log.gz"])
+      expect(isArchive(n)).toBe(true);
     for (const n of ["a.jar", "x.rar", "y.7z", "tar"]) expect(isArchive(n)).toBe(false);
   });
   it("formats permissions", () => {

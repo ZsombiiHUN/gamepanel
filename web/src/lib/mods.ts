@@ -16,4 +16,5 @@ export function guessFromEgg(egg: string): { type: ModType; loader: string } {
   return { type: "mod", loader: "" };
 }
 
-export const compactNumber = (n: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+export const compactNumber = (n: number) =>
+  new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);

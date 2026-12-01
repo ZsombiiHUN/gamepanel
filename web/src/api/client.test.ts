@@ -20,7 +20,9 @@ describe("call", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("turns a failed reply into an ApiError with a readable message and the raw detail", async () => {
-    const err = await failure(Promise.resolve(reply(401, '{"status":401,"detail":"totp_required"}')));
+    const err = await failure(
+      Promise.resolve(reply(401, '{"status":401,"detail":"totp_required"}')),
+    );
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(401);
     expect(err.detail).toBe("totp_required");
@@ -28,7 +30,9 @@ describe("call", () => {
 
   it("reports an unreachable panel in plain words, not the browser's fetch error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const err = await failure(Promise.reject(new TypeError("NetworkError when attempting to fetch resource.")));
+    const err = await failure(
+      Promise.reject(new TypeError("NetworkError when attempting to fetch resource.")),
+    );
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(0);
     expect(err.message).toMatch(/Can't reach the panel/);
@@ -36,7 +40,9 @@ describe("call", () => {
   });
 
   it("does not show an HTML error page", async () => {
-    const err = await failure(Promise.resolve(reply(502, "<h1>502 Bad Gateway</h1>nginx", "text/html")));
+    const err = await failure(
+      Promise.resolve(reply(502, "<h1>502 Bad Gateway</h1>nginx", "text/html")),
+    );
     expect(err.message).toMatch(/not responding/);
     expect(err.message).not.toMatch(/nginx|<h1>/);
   });

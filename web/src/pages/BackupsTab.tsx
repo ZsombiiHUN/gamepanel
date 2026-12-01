@@ -1,7 +1,17 @@
 import { useState, type SubmitEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, Cloud, Download, Loader2, Lock, LockOpen, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  Archive,
+  Cloud,
+  Download,
+  Loader2,
+  Lock,
+  LockOpen,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { api, call } from "../api/client";
 import { backupsQuery, invalidates, keys, serverQuery } from "../api/queries";
 import { ErrorBox, Field, Stat, StatRow } from "../components/ui";
@@ -22,7 +32,10 @@ export function BackupsTab({ uuid }: { uuid: string }) {
   const { ref: formRef, close: closeForm } = useDetailsPopover();
 
   const create = useMutation({
-    mutationFn: () => call(api.POST("/servers/{uuid}/backups", { params: { path: { uuid } }, body: { name, ignore } })),
+    mutationFn: () =>
+      call(
+        api.POST("/servers/{uuid}/backups", { params: { path: { uuid } }, body: { name, ignore } }),
+      ),
     meta,
     onSuccess: () => {
       setName("");
@@ -31,19 +44,30 @@ export function BackupsTab({ uuid }: { uuid: string }) {
     },
   });
   const remove = useMutation({
-    mutationFn: (backup: string) => call(api.DELETE("/servers/{uuid}/backups/{backup}", { params: { path: { uuid, backup } } })),
+    mutationFn: (backup: string) =>
+      call(api.DELETE("/servers/{uuid}/backups/{backup}", { params: { path: { uuid, backup } } })),
     meta,
     onSuccess: () => toast.success(t("toast.backupDeleted")),
   });
   const lock = useMutation({
     mutationFn: (v: { backup: string; locked: boolean }) =>
-      call(api.PUT("/servers/{uuid}/backups/{backup}/lock", { params: { path: { uuid, backup: v.backup } }, body: { locked: v.locked } })),
+      call(
+        api.PUT("/servers/{uuid}/backups/{backup}/lock", {
+          params: { path: { uuid, backup: v.backup } },
+          body: { locked: v.locked },
+        }),
+      ),
     meta,
   });
   // Restores run in the background; the list shows progress and the outcome.
   const restore = useMutation({
     mutationFn: (backup: string) =>
-      call(api.POST("/servers/{uuid}/backups/{backup}/restore", { params: { path: { uuid, backup } }, body: { truncate } })),
+      call(
+        api.POST("/servers/{uuid}/backups/{backup}/restore", {
+          params: { path: { uuid, backup } },
+          body: { truncate },
+        }),
+      ),
     meta,
     onSuccess: () => toast.success(t("toast.restoreStarted")),
   });
@@ -54,7 +78,9 @@ export function BackupsTab({ uuid }: { uuid: string }) {
     create.mutate();
   };
   const doRestore = (id: string, n: string) => {
-    const warn = truncate ? t("backupsTab.confirmRestoreClean", { name: n }) : t("backupsTab.confirmRestore", { name: n });
+    const warn = truncate
+      ? t("backupsTab.confirmRestoreClean", { name: n })
+      : t("backupsTab.confirmRestore", { name: n });
     if (window.confirm(warn)) restore.mutate(id);
   };
 
@@ -98,7 +124,11 @@ export function BackupsTab({ uuid }: { uuid: string }) {
           value={latest ? relativeTime(latest.created_at) : t("backupsTab.noneYet")}
           hint={latest ? latest.name : t("backupsTab.createOneBeforeYouTry")}
         />
-        <Stat label={t("backupsTab.locked")} value={locked} hint={t("backupsTab.neverDeletedAutomatically")} />
+        <Stat
+          label={t("backupsTab.locked")}
+          value={locked}
+          hint={t("backupsTab.neverDeletedAutomatically")}
+        />
       </StatRow>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -113,7 +143,15 @@ export function BackupsTab({ uuid }: { uuid: string }) {
             aria-label={t("backupsTab.newBackup")}
           >
             <Field label={t("backupsTab.nameOptional")}>
-              {(id) => <input id={id} className="input" maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />}
+              {(id) => (
+                <input
+                  id={id}
+                  className="input"
+                  maxLength={64}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              )}
             </Field>
             <Field label={t("backupsTab.leaveOut")} hint={t("backupsTab.onePatternPerLineE")}>
               {(id) => (
@@ -128,7 +166,8 @@ export function BackupsTab({ uuid }: { uuid: string }) {
             </Field>
             <ErrorBox error={create.error} />
             <button type="submit" className="btn btn-primary w-full" disabled={create.isPending}>
-              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("backupsTab.createBackup")}
+              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+              {t("backupsTab.createBackup")}
             </button>
           </form>
         </details>
@@ -136,11 +175,19 @@ export function BackupsTab({ uuid }: { uuid: string }) {
 
       <ErrorBox error={list.error ?? remove.error ?? lock.error ?? restore.error} />
 
-      <section className="overflow-hidden rounded-xl border border-line bg-zinc-900" aria-label={t("backupsTab.yourBackups")}>
-        {list.data?.length === 0 && <p className="px-5 py-6 text-sm text-zinc-400">{t("backupsTab.noBackupsYetCreateOne")}</p>}
+      <section
+        className="overflow-hidden rounded-xl border border-line bg-zinc-900"
+        aria-label={t("backupsTab.yourBackups")}
+      >
+        {list.data?.length === 0 && (
+          <p className="px-5 py-6 text-sm text-zinc-400">{t("backupsTab.noBackupsYetCreateOne")}</p>
+        )}
         <ul>
           {list.data?.map((b) => (
-            <li key={b.uuid} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 hover:bg-row-hover">
+            <li
+              key={b.uuid}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 hover:bg-row-hover"
+            >
               <span
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-thead text-zinc-400"
                 aria-hidden
@@ -171,33 +218,47 @@ export function BackupsTab({ uuid }: { uuid: string }) {
                       {t("backupsTab.running")}
                     </span>
                   )}
-                  {b.status !== "ok" && b.status !== "running" && <span className="text-xs text-bad-text">{b.status}</span>}
+                  {b.status !== "ok" && b.status !== "running" && (
+                    <span className="text-xs text-bad-text">{b.status}</span>
+                  )}
                   {b.restore_status === "running" && (
-                    <span role="status" className="inline-flex items-center gap-1.5 text-xs text-warn-text">
+                    <span
+                      role="status"
+                      className="inline-flex items-center gap-1.5 text-xs text-warn-text"
+                    >
                       <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
                       {t("backupsTab.restoring")}
                     </span>
                   )}
                   {b.restore_status === "ok" && (
                     <span role="status" className="text-xs text-good-text">
-                      {t("backupsTab.restored", { when: new Date(b.restored_at * 1000).toLocaleString() })}
+                      {t("backupsTab.restored", {
+                        when: new Date(b.restored_at * 1000).toLocaleString(),
+                      })}
                     </span>
                   )}
                 </div>
                 <div className="mt-0.5 text-[12.5px] text-zinc-500">
                   {new Date(b.created_at * 1000).toLocaleString()}
                   {b.status === "ok" && (
-                    <span className="ml-2 font-mono text-xs text-zinc-500" title={t("backupsTab.sha256")}>
+                    <span
+                      className="ml-2 font-mono text-xs text-zinc-500"
+                      title={t("backupsTab.sha256")}
+                    >
                       {b.sha256.slice(0, 12)}
                     </span>
                   )}
                 </div>
                 {b.error && <div className="mt-0.5 text-xs text-bad-text">{b.error}</div>}
                 {b.restore_status === "failed" && (
-                  <div className="mt-0.5 text-xs text-bad-text">{t("backupsTab.restoreFailed", { error: b.restore_error })}</div>
+                  <div className="mt-0.5 text-xs text-bad-text">
+                    {t("backupsTab.restoreFailed", { error: b.restore_error })}
+                  </div>
                 )}
               </div>
-              <div className="w-20 text-right font-mono text-[13px] text-zinc-300">{b.status === "ok" ? formatBytes(b.size) : "-"}</div>
+              <div className="w-20 text-right font-mono text-[13px] text-zinc-300">
+                {b.status === "ok" ? formatBytes(b.size) : "-"}
+              </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -223,11 +284,19 @@ export function BackupsTab({ uuid }: { uuid: string }) {
                 <button
                   type="button"
                   className={iconBtn}
-                  aria-label={b.locked ? t("backupsTab.unlockName", { name: b.name }) : t("backupsTab.lockName", { name: b.name })}
+                  aria-label={
+                    b.locked
+                      ? t("backupsTab.unlockName", { name: b.name })
+                      : t("backupsTab.lockName", { name: b.name })
+                  }
                   title={b.locked ? t("backupsTab.lockedCannotBeDeleted") : t("backupsTab.lock")}
                   onClick={() => lock.mutate({ backup: b.uuid, locked: !b.locked })}
                 >
-                  {b.locked ? <Lock className="h-4 w-4" aria-hidden /> : <LockOpen className="h-4 w-4" aria-hidden />}
+                  {b.locked ? (
+                    <Lock className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <LockOpen className="h-4 w-4" aria-hidden />
+                  )}
                 </button>
                 <button
                   type="button"
@@ -235,7 +304,10 @@ export function BackupsTab({ uuid }: { uuid: string }) {
                   aria-label={t("backupsTab.deleteName", { name: b.name })}
                   title={t("common.delete")}
                   disabled={b.locked || b.status === "running" || remove.isPending}
-                  onClick={() => window.confirm(t("backupsTab.confirmDelete", { name: b.name })) && remove.mutate(b.uuid)}
+                  onClick={() =>
+                    window.confirm(t("backupsTab.confirmDelete", { name: b.name })) &&
+                    remove.mutate(b.uuid)
+                  }
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
@@ -244,7 +316,11 @@ export function BackupsTab({ uuid }: { uuid: string }) {
           ))}
         </ul>
         <label className="flex items-center gap-2 bg-thead px-4 py-2.5 text-[13px] text-zinc-400">
-          <input type="checkbox" checked={truncate} onChange={(e) => setTruncate(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={truncate}
+            onChange={(e) => setTruncate(e.target.checked)}
+          />
           {t("backupsTab.whenRestoringDeleteAllCurrent")}
         </label>
       </section>

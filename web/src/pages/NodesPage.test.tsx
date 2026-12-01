@@ -32,7 +32,12 @@ describe("Node locations", () => {
       "GET /api/nodes": [node({ location_id: 1 })],
       "GET /api/locations": () => locations,
       "POST /api/locations": (c) => {
-        const l = { id: 2, nodes: 0, created_at: 0, ...(c.body as { short: string; long: string }) };
+        const l = {
+          id: 2,
+          nodes: 0,
+          created_at: 0,
+          ...(c.body as { short: string; long: string }),
+        };
         locations = [...locations, l];
         return l;
       },
@@ -44,11 +49,20 @@ describe("Node locations", () => {
     await userEvent.click(screen.getByRole("button", { name: "Settings of fra-1" }));
     const select = screen.getByRole("combobox", { name: "Location" });
     expect(select).toHaveValue("1");
-    await userEvent.type(screen.getByRole("textbox", { name: "Short code, e.g. eu-west" }), "us-east");
-    await userEvent.type(screen.getByRole("textbox", { name: "Description, e.g. Frankfurt" }), "Virginia");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Short code, e.g. eu-west" }),
+      "us-east",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Description, e.g. Frankfurt" }),
+      "Virginia",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Add location" }));
     await waitFor(() => expect(select).toHaveValue("2"));
-    expect(api.callsTo("POST /api/locations")[0]?.body).toEqual({ short: "us-east", long: "Virginia" });
+    expect(api.callsTo("POST /api/locations")[0]?.body).toEqual({
+      short: "us-east",
+      long: "Virginia",
+    });
 
     await userEvent.click(screen.getByRole("button", { name: "Save location" }));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
@@ -64,9 +78,14 @@ describe("Node locations", () => {
     });
     renderApp(api, "/nodes");
     await userEvent.click(await screen.findByRole("button", { name: "Settings of fra-1" }));
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Location" }), "No location");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Location" }),
+      "No location",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Save location" }));
-    await waitFor(() => expect(api.callsTo("PUT /api/nodes/1/location")[0]?.body).toEqual({ location_id: 0 }));
+    await waitFor(() =>
+      expect(api.callsTo("PUT /api/nodes/1/location")[0]?.body).toEqual({ location_id: 0 }),
+    );
   });
 });
 

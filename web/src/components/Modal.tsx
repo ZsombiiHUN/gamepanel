@@ -33,7 +33,12 @@ export function Modal({
             <h2 id={titleId} className="text-lg font-semibold">
               {title}
             </h2>
-            <button type="button" className="btn btn-ghost -mr-2 -mt-1 !px-2" aria-label={t("common.close")} onClick={onClose}>
+            <button
+              type="button"
+              className="btn btn-ghost -mr-2 -mt-1 !px-2"
+              aria-label={t("common.close")}
+              onClick={onClose}
+            >
               <X className="h-4 w-4" aria-hidden />
             </button>
           </div>

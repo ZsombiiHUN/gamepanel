@@ -30,7 +30,14 @@ export function useVirtualRows(count: number, estimate = 45) {
     scrollMargin: margin,
     enabled,
   });
-  if (!enabled) return { anchor, indexes: Array.from({ length: count }, (_, i) => i), top: 0, bottom: 0, measure: undefined };
+  if (!enabled)
+    return {
+      anchor,
+      indexes: Array.from({ length: count }, (_, i) => i),
+      top: 0,
+      bottom: 0,
+      measure: undefined,
+    };
   const items = v.getVirtualItems();
   const first = items[0];
   const last = items.at(-1);

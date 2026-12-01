@@ -14,7 +14,9 @@ const out = process.argv[2];
 const base = process.env.GP_URL ?? "http://localhost:5173";
 const { GP_EMAIL: email, GP_PASSWORD: password, GP_SERVER: server } = process.env;
 if (!out || !email || !password || !server) {
-	console.error("usage: GP_EMAIL=... GP_PASSWORD=... GP_SERVER=<uuid> node scripts/docs-screenshots.mjs <out dir>");
+	console.error(
+		"usage: GP_EMAIL=... GP_PASSWORD=... GP_SERVER=<uuid> node scripts/docs-screenshots.mjs <out dir>",
+	);
 	process.exit(2);
 }
 

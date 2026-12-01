@@ -77,12 +77,34 @@ export const formToLimits = (f: LimitsForm): LimitsValue => ({
 /** One input per limit. Zero generally means "unlimited" or "default"; the hints say which. */
 type NumField = Exclude<keyof LimitsForm, "cpuset">;
 
-export function LimitsFields({ value, onChange }: { value: LimitsForm; onChange: (v: LimitsForm) => void }) {
+export function LimitsFields({
+  value,
+  onChange,
+}: {
+  value: LimitsForm;
+  onChange: (v: LimitsForm) => void;
+}) {
   const { t } = useTranslation();
-  const set = (k: keyof LimitsForm) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
+  const set = (k: keyof LimitsForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    onChange({ ...value, [k]: e.target.value });
   const num = (k: NumField, min: number, max: number, required = false) => (
-    <Field label={t(`limitsFields.fields.${k}.label`)} hint={t(`limitsFields.fields.${k}.hint`)} key={k}>
-      {(id) => <input id={id} className="input" type="number" min={min} max={max} required={required} value={value[k]} onChange={set(k)} />}
+    <Field
+      label={t(`limitsFields.fields.${k}.label`)}
+      hint={t(`limitsFields.fields.${k}.hint`)}
+      key={k}
+    >
+      {(id) => (
+        <input
+          id={id}
+          className="input"
+          type="number"
+          min={min}
+          max={max}
+          required={required}
+          value={value[k]}
+          onChange={set(k)}
+        />
+      )}
     </Field>
   );
   return (
@@ -92,7 +114,13 @@ export function LimitsFields({ value, onChange }: { value: LimitsForm; onChange:
       {num("cpu_pct", 0, 6400)}
       <Field label={t("limitsFields.cpuCores")} hint={t("limitsFields.pinToSpecificCoresE")}>
         {(id) => (
-          <input id={id} className="input font-mono" pattern="[0-9]+([\-,][0-9]+)*|" value={value.cpuset} onChange={set("cpuset")} />
+          <input
+            id={id}
+            className="input font-mono"
+            pattern="[0-9]+([\-,][0-9]+)*|"
+            value={value.cpuset}
+            onChange={set("cpuset")}
+          />
         )}
       </Field>
       {num("disk_mb", 0, 104857600)}

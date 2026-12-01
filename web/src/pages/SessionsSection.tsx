@@ -14,7 +14,8 @@ export function SessionsSection() {
   const { t } = useTranslation();
   const list = useQuery({ ...sessionsQuery, refetchInterval: 60_000 });
   const revoke = useMutation({
-    mutationFn: (id: string) => call(api.DELETE("/auth/sessions/{id}", { params: { path: { id } } })),
+    mutationFn: (id: string) =>
+      call(api.DELETE("/auth/sessions/{id}", { params: { path: { id } } })),
     meta: invalidates(keys.sessions),
   });
   const revokeOthers = useMutation({
@@ -30,19 +31,35 @@ export function SessionsSection() {
       desc={t("sessionsSection.browsersAndDevicesSignedIn")}
       footer={
         <>
-          <span className={revokeOthers.isSuccess ? "text-good-text" : ""} role={revokeOthers.isSuccess ? "status" : undefined}>
+          <span
+            className={revokeOthers.isSuccess ? "text-good-text" : ""}
+            role={revokeOthers.isSuccess ? "status" : undefined}
+          >
             {revokeOthers.isSuccess ? t("sessionsSection.otherSessionsSignedOut") : ""}
           </span>
-          <button type="button" className="btn" onClick={() => revokeOthers.mutate()} disabled={revokeOthers.isPending || others === 0}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => revokeOthers.mutate()}
+            disabled={revokeOthers.isPending || others === 0}
+          >
             {revokeOthers.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
             {t("sessionsSection.signOutAllOtherSessions")}
           </button>
         </>
       }
     >
-      {list.isPending && <Loader2 className="h-4 w-4 animate-spin text-zinc-500" aria-label={t("sessionsSection.loadingSessions")} />}
+      {list.isPending && (
+        <Loader2
+          className="h-4 w-4 animate-spin text-zinc-500"
+          aria-label={t("sessionsSection.loadingSessions")}
+        />
+      )}
       {list.data && (
-        <ul className="divide-y divide-line rounded-xl border border-line" aria-label={t("sessionsSection.signedInSessions")}>
+        <ul
+          className="divide-y divide-line rounded-xl border border-line"
+          aria-label={t("sessionsSection.signedInSessions")}
+        >
           {list.data.map((s) => {
             const Icon = mobile(s.user_agent) ? Smartphone : Monitor;
             const name = describeUserAgent(s.user_agent);
@@ -71,7 +88,9 @@ export function SessionsSection() {
                           />
                         </span>
                       ),
-                      s.current ? t("sessionsSection.activeNow") : t("sessionsSection.active", { when: relativeTime(s.last_seen_at) }),
+                      s.current
+                        ? t("sessionsSection.activeNow")
+                        : t("sessionsSection.active", { when: relativeTime(s.last_seen_at) }),
                       s.created_at > 0 && (
                         <span key="at" title={new Date(s.created_at * 1000).toLocaleString()}>
                           {t("sessionsSection.signedIn", { when: relativeTime(s.created_at) })}
@@ -92,7 +111,11 @@ export function SessionsSection() {
                   <button
                     type="button"
                     className="btn btn-ghost !px-2.5 text-zinc-500 hover:text-bad-text"
-                    aria-label={where ? t("sessionsSection.signOutAt", { name, where }) : t("sessionsSection.signOut", { name })}
+                    aria-label={
+                      where
+                        ? t("sessionsSection.signOutAt", { name, where })
+                        : t("sessionsSection.signOut", { name })
+                    }
                     title={t("common.signOut")}
                     disabled={revoke.isPending && revoke.variables === s.id}
                     onClick={() => revoke.mutate(s.id)}

@@ -22,7 +22,12 @@ import { invalidates, keys, meQuery } from "../api/queries";
 import { ErrorBox, Field, FormDialog, Section, SectionsWithNav } from "../components/ui";
 import { SftpConnect } from "./server/SftpConnect";
 import { DeleteDialog, SuspendSection } from "./server/SuspendDelete";
-import { LimitsFields, formToLimits, limitsToForm, type LimitsForm } from "../components/LimitsFields";
+import {
+  LimitsFields,
+  formToLimits,
+  limitsToForm,
+  type LimitsForm,
+} from "../components/LimitsFields";
 import { copyText } from "../lib/clipboard";
 import { useTranslation } from "react-i18next";
 
@@ -55,7 +60,11 @@ function CopyIcon({ text, label }: { text: string; label: string }) {
         })();
       }}
     >
-      {done ? <Check className="h-3.5 w-3.5 text-good-text" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+      {done ? (
+        <Check className="h-3.5 w-3.5 text-good-text" aria-hidden />
+      ) : (
+        <Copy className="h-3.5 w-3.5" aria-hidden />
+      )}
     </button>
   );
 }
@@ -76,10 +85,16 @@ function Tile({
 }) {
   return (
     <div className="flex min-w-0 items-start gap-3 rounded-lg border border-line bg-well/60 p-3">
-      <span className="grid h-8 w-8 shrink-0 place-content-center rounded-lg bg-chip text-zinc-400">{icon}</span>
+      <span className="grid h-8 w-8 shrink-0 place-content-center rounded-lg bg-chip text-zinc-400">
+        {icon}
+      </span>
       <dl className="min-w-0 flex-1">
         <dt className="text-xs text-zinc-500">{label}</dt>
-        <dd className={`mt-0.5 truncate text-sm text-zinc-100 ${mono ? "font-mono text-[13px]" : ""}`}>{children}</dd>
+        <dd
+          className={`mt-0.5 truncate text-sm text-zinc-100 ${mono ? "font-mono text-[13px]" : ""}`}
+        >
+          {children}
+        </dd>
       </dl>
       {action}
     </div>
@@ -100,7 +115,12 @@ export function SettingsTab({ server }: { server: ServerView }) {
     // With the node offline the panel deletes its record now; the node cleans up when it reconnects.
     mutationFn: () =>
       call(
-        api.DELETE("/servers/{uuid}", { params: { path: { uuid: server.uuid }, query: server.node_online ? undefined : { force: true } } }),
+        api.DELETE("/servers/{uuid}", {
+          params: {
+            path: { uuid: server.uuid },
+            query: server.node_online ? undefined : { force: true },
+          },
+        }),
       ),
     meta: invalidates(keys.servers),
     onSuccess: () => {
@@ -120,11 +140,18 @@ export function SettingsTab({ server }: { server: ServerView }) {
   }
   const limitsDirty = JSON.stringify(limits) !== saved;
   const saveLimits = useMutation({
-    mutationFn: () => call(api.PUT("/servers/{uuid}/limits", { params: { path: { uuid: server.uuid } }, body: formToLimits(limits) })),
+    mutationFn: () =>
+      call(
+        api.PUT("/servers/{uuid}/limits", {
+          params: { path: { uuid: server.uuid } },
+          body: formToLimits(limits),
+        }),
+      ),
     meta: invalidates(keys.server(server.uuid)),
   });
 
-  const canSftp = server.permissions.includes("files.read") || server.permissions.includes("files.write");
+  const canSftp =
+    server.permissions.includes("files.read") || server.permissions.includes("files.write");
 
   return (
     <SectionsWithNav>
@@ -177,7 +204,9 @@ export function SettingsTab({ server }: { server: ServerView }) {
               icon={ico(Tag)}
               label={t("settingsTab.externalIdShop")}
               mono
-              action={<CopyIcon text={server.external_id} label={t("settingsTab.copyExternalId")} />}
+              action={
+                <CopyIcon text={server.external_id} label={t("settingsTab.copyExternalId")} />
+              }
             >
               {server.external_id}
             </Tile>
@@ -199,7 +228,13 @@ export function SettingsTab({ server }: { server: ServerView }) {
             footer={
               <>
                 <span
-                  className={saveLimits.isSuccess && !limitsDirty ? "text-good-text" : limitsDirty ? "text-warn-text" : ""}
+                  className={
+                    saveLimits.isSuccess && !limitsDirty
+                      ? "text-good-text"
+                      : limitsDirty
+                        ? "text-warn-text"
+                        : ""
+                  }
                   role={saveLimits.isSuccess && !limitsDirty ? "status" : undefined}
                 >
                   {saveLimits.isSuccess && !limitsDirty
@@ -221,7 +256,11 @@ export function SettingsTab({ server }: { server: ServerView }) {
                       {t("settingsTab.discard")}
                     </button>
                   )}
-                  <button type="submit" className="btn btn-primary" disabled={saveLimits.isPending || !limitsDirty}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={saveLimits.isPending || !limitsDirty}
+                  >
                     {t("settingsTab.saveLimits")}
                   </button>
                 </div>
@@ -235,22 +274,34 @@ export function SettingsTab({ server }: { server: ServerView }) {
           </Section>
         </form>
       ) : (
-        <Section title={t("settingsTab.resourceLimits")} desc={t("settingsTab.setByAnAdministratorAsk")}>
+        <Section
+          title={t("settingsTab.resourceLimits")}
+          desc={t("settingsTab.setByAnAdministratorAsk")}
+        >
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             <Tile icon={ico(MemoryStick)} label={t("common.memory")}>
               {sizeMb(server.memory_mb)}
               {server.swap_mb !== 0 && (
                 <span className="text-zinc-500">
                   {" "}
-                  + {server.swap_mb < 0 ? t("settingsTab.unlimited") : sizeMb(server.swap_mb)} {t("settingsTab.swap")}
+                  + {server.swap_mb < 0 ? t("settingsTab.unlimited") : sizeMb(server.swap_mb)}{" "}
+                  {t("settingsTab.swap")}
                 </span>
               )}
             </Tile>
             <Tile icon={ico(Cpu)} label={t("common.cpu")}>
               {server.cpu_pct
-                ? t("settingsTab.cpu", { pct: server.cpu_pct, cores: (server.cpu_pct / 100).toFixed(server.cpu_pct % 100 ? 1 : 0) })
+                ? t("settingsTab.cpu", {
+                    pct: server.cpu_pct,
+                    cores: (server.cpu_pct / 100).toFixed(server.cpu_pct % 100 ? 1 : 0),
+                  })
                 : t("settingsTab.unlimited2")}
-              {server.cpuset && <span className="text-zinc-500"> · {t("settingsTab.cpuset", { cpuset: server.cpuset })}</span>}
+              {server.cpuset && (
+                <span className="text-zinc-500">
+                  {" "}
+                  · {t("settingsTab.cpuset", { cpuset: server.cpuset })}
+                </span>
+              )}
             </Tile>
             <Tile icon={ico(HardDrive)} label={t("common.disk")}>
               {server.disk_mb ? sizeMb(server.disk_mb) : t("settingsTab.unlimited2")}
@@ -314,7 +365,10 @@ function RenameSection({ server }: { server: ServerView }) {
       call(
         api.PUT("/servers/{uuid}/details", {
           params: { path: { uuid: server.uuid } },
-          body: { name: (name ?? server.name).trim(), description: (desc ?? server.description).trim() },
+          body: {
+            name: (name ?? server.name).trim(),
+            description: (desc ?? server.description).trim(),
+          },
         }),
       ),
     meta: invalidates(keys.server(server.uuid), keys.servers),
@@ -323,7 +377,9 @@ function RenameSection({ server }: { server: ServerView }) {
       setDesc(null);
     },
   });
-  const dirty = (name !== null && name.trim() !== server.name) || (desc !== null && desc.trim() !== server.description);
+  const dirty =
+    (name !== null && name.trim() !== server.name) ||
+    (desc !== null && desc.trim() !== server.description);
   const empty = !(name ?? server.name).trim();
   return (
     <form
@@ -338,7 +394,9 @@ function RenameSection({ server }: { server: ServerView }) {
         footer={
           <>
             <span
-              className={save.isSuccess && !dirty ? "text-good-text" : dirty ? "text-warn-text" : ""}
+              className={
+                save.isSuccess && !dirty ? "text-good-text" : dirty ? "text-warn-text" : ""
+              }
               role={save.isSuccess && !dirty ? "status" : undefined}
             >
               {save.isSuccess && !dirty
@@ -362,7 +420,11 @@ function RenameSection({ server }: { server: ServerView }) {
                   {t("settingsTab.discard")}
                 </button>
               )}
-              <button type="submit" className="btn btn-primary" disabled={!dirty || empty || save.isPending}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={!dirty || empty || save.isPending}
+              >
                 {t("common.save")}
               </button>
             </div>
@@ -372,7 +434,13 @@ function RenameSection({ server }: { server: ServerView }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("common.name")}>
             {(id) => (
-              <input id={id} className="input" maxLength={64} value={name ?? server.name} onChange={(e) => setName(e.target.value)} />
+              <input
+                id={id}
+                className="input"
+                maxLength={64}
+                value={name ?? server.name}
+                onChange={(e) => setName(e.target.value)}
+              />
             )}
           </Field>
           <Field label={t("common.description")} hint={t("settingsTab.optionalEGTheSeason")}>
@@ -399,7 +467,13 @@ function OwnerDialog({ server, onClose }: { server: ServerView; onClose: () => v
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const change = useMutation({
-    mutationFn: () => call(api.PUT("/servers/{uuid}/owner", { params: { path: { uuid: server.uuid } }, body: { email: email.trim() } })),
+    mutationFn: () =>
+      call(
+        api.PUT("/servers/{uuid}/owner", {
+          params: { path: { uuid: server.uuid } },
+          body: { email: email.trim() },
+        }),
+      ),
     meta: invalidates(keys.server(server.uuid), keys.servers, keys.subusers(server.uuid)),
     onSuccess: onClose,
   });
@@ -414,11 +488,25 @@ function OwnerDialog({ server, onClose }: { server: ServerView; onClose: () => v
       onSubmit={() => change.mutate()}
       onClose={onClose}
     >
-      <Field label={t("settingsTab.newOwnerSEmail")} hint={t("settingsTab.theyNeedAnAccountAlready")}>
-        {(id) => <input id={id} type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
+      <Field
+        label={t("settingsTab.newOwnerSEmail")}
+        hint={t("settingsTab.theyNeedAnAccountAlready")}
+      >
+        {(id) => (
+          <input
+            id={id}
+            type="email"
+            className="input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoFocus
+          />
+        )}
       </Field>
       <p className="text-xs text-zinc-500">
-        {server.owner_email ? t("settingsTab.ownerLosesAccessEmail", { email: server.owner_email }) : t("settingsTab.ownerLosesAccess")}
+        {server.owner_email
+          ? t("settingsTab.ownerLosesAccessEmail", { email: server.owner_email })
+          : t("settingsTab.ownerLosesAccess")}
       </p>
     </FormDialog>
   );

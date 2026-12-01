@@ -25,7 +25,8 @@ export function ConsolePanel({
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const send = useMutation({
-    mutationFn: (command: string) => call(api.POST("/servers/{uuid}/command", { params: { path: { uuid } }, body: { command } })),
+    mutationFn: (command: string) =>
+      call(api.POST("/servers/{uuid}/command", { params: { path: { uuid } }, body: { command } })),
     onSuccess: () => setCmd(""),
   });
   // Re-fit when the tab becomes visible or the panel resizes.
@@ -41,7 +42,10 @@ export function ConsolePanel({
     "inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-row-hover hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500";
 
   return (
-    <section aria-label={t("consolePanel.console")} className="overflow-clip rounded-xl border border-line bg-well shadow-panel">
+    <section
+      aria-label={t("consolePanel.console")}
+      className="overflow-clip rounded-xl border border-line bg-well shadow-panel"
+    >
       <div className="flex items-center gap-3 border-b border-line bg-thead py-1 pl-4 pr-2">
         <h2 className="flex items-center gap-2.5 text-[13.5px] font-medium">
           <span
@@ -72,7 +76,11 @@ export function ConsolePanel({
                 .catch(() => undefined);
             }}
           >
-            {copied ? <Check className="h-4 w-4 text-good" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+            {copied ? (
+              <Check className="h-4 w-4 text-good" aria-hidden />
+            ) : (
+              <Copy className="h-4 w-4" aria-hidden />
+            )}
           </button>
           <button
             type="button"
@@ -91,12 +99,19 @@ export function ConsolePanel({
             title={expanded ? t("consolePanel.shrink") : t("consolePanel.expand")}
             onClick={() => setExpanded((v) => !v)}
           >
-            {expanded ? <Shrink className="h-4 w-4" aria-hidden /> : <Expand className="h-4 w-4" aria-hidden />}
+            {expanded ? (
+              <Shrink className="h-4 w-4" aria-hidden />
+            ) : (
+              <Expand className="h-4 w-4" aria-hidden />
+            )}
           </button>
         </div>
       </div>
       {status === "closed" && (
-        <p role="status" className="border-b border-row-hover px-[18px] py-2 text-[13px] text-bad-text">
+        <p
+          role="status"
+          className="border-b border-row-hover px-[18px] py-2 text-[13px] text-bad-text"
+        >
           {t("consolePanel.theConsoleWasClosedBecause")}
         </p>
       )}
@@ -122,8 +137,16 @@ export function ConsolePanel({
             value={cmd}
             onChange={(e) => setCmd(e.target.value)}
           />
-          <button type="submit" className="btn btn-ghost !min-h-9" disabled={send.isPending || !cmd.trim()}>
-            {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}{" "}
+          <button
+            type="submit"
+            className="btn btn-ghost !min-h-9"
+            disabled={send.isPending || !cmd.trim()}
+          >
+            {send.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <Send className="h-4 w-4" aria-hidden />
+            )}{" "}
             {t("consolePanel.send")}
           </button>
         </form>

@@ -7,7 +7,17 @@ import { SearchInput } from "../components/SearchInput";
 import { useSearchText } from "../hooks/useSearchText";
 import { Empty, ErrorBox, Meter, ServerIcon, Spinner, StateBadge } from "../components/ui";
 import { formatBytes, formatUsage } from "../lib/format";
-import { countGroups, GROUPS, groupLabel, groupOf, matchesServer, shownState, sortServers, summarize, type Group } from "../lib/servers";
+import {
+  countGroups,
+  GROUPS,
+  groupLabel,
+  groupOf,
+  matchesServer,
+  shownState,
+  sortServers,
+  summarize,
+  type Group,
+} from "../lib/servers";
 import { useTranslation } from "react-i18next";
 
 type ServerView = components["schemas"]["ServerView"];
@@ -18,12 +28,18 @@ function ServerCard({ s }: { s: ServerView }) {
   const busy = s.state === "installing" || s.state === "stopping" || s.state === "install_failed";
   const power = useMutation({
     mutationFn: () =>
-      call(api.POST("/servers/{uuid}/power", { params: { path: { uuid: s.uuid } }, body: { action: running ? "stop" : "start" } })),
+      call(
+        api.POST("/servers/{uuid}/power", {
+          params: { path: { uuid: s.uuid } },
+          body: { action: running ? "stop" : "start" },
+        }),
+      ),
     meta: invalidates(keys.servers),
   });
   const live = s.stats && s.state === "running" ? s.stats : null;
   const memPct = live && s.memory_mb ? (live.mem_bytes / (s.memory_mb * 1024 * 1024)) * 100 : null;
-  const diskPct = s.stats && s.disk_mb ? (s.stats.disk_bytes / (s.disk_mb * 1024 * 1024)) * 100 : null;
+  const diskPct =
+    s.stats && s.disk_mb ? (s.stats.disk_bytes / (s.disk_mb * 1024 * 1024)) * 100 : null;
   const cpuPct = live ? (s.cpu_pct ? (live.cpu_pct / s.cpu_pct) * 100 : live.cpu_pct) : null;
   return (
     <article className="relative flex flex-col gap-3.5 rounded-xl border border-line bg-zinc-900 p-4 transition-colors hover:border-line-strong">
@@ -39,7 +55,11 @@ function ServerCard({ s }: { s: ServerView }) {
             {s.name}
           </Link>
           <div className="truncate text-[12.5px] text-zinc-500">
-            {[s.egg_name, t("serversPage.port", { port: s.port }), s.node_online ? "" : t("serversPage.nodeOffline")]
+            {[
+              s.egg_name,
+              t("serversPage.port", { port: s.port }),
+              s.node_online ? "" : t("serversPage.nodeOffline"),
+            ]
               .filter(Boolean)
               .join(" · ")}
           </div>
@@ -47,8 +67,16 @@ function ServerCard({ s }: { s: ServerView }) {
         <StateBadge state={s.state} />
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-        {live && <Meter label={t("common.cpu")} text={`${live.cpu_pct.toFixed(0)}%`} pct={cpuPct} />}
-        {live && <Meter label={t("common.memory")} text={formatUsage(live.mem_bytes, s.memory_mb * 1024 * 1024)} pct={memPct} />}
+        {live && (
+          <Meter label={t("common.cpu")} text={`${live.cpu_pct.toFixed(0)}%`} pct={cpuPct} />
+        )}
+        {live && (
+          <Meter
+            label={t("common.memory")}
+            text={formatUsage(live.mem_bytes, s.memory_mb * 1024 * 1024)}
+            pct={memPct}
+          />
+        )}
         {s.stats && (
           <div className={live ? "" : "col-span-2"}>
             <Meter
@@ -75,13 +103,24 @@ function ServerCard({ s }: { s: ServerView }) {
         )}
       </div>
       <div className="relative mt-auto flex gap-2 border-t border-line pt-3.5">
-        <Link to="/servers/$uuid" params={{ uuid: s.uuid }} search={{ tab: "console" }} className="btn !min-h-8 flex-1">
+        <Link
+          to="/servers/$uuid"
+          params={{ uuid: s.uuid }}
+          search={{ tab: "console" }}
+          className="btn !min-h-8 flex-1"
+        >
           <SquareTerminal className="h-4 w-4" aria-hidden /> {t("serversPage.console")}
         </Link>
         <button
           type="button"
           className="btn !min-h-8 flex-1"
-          disabled={power.isPending || busy || s.state === "suspended" || !s.node_online || !s.permissions.includes("power")}
+          disabled={
+            power.isPending ||
+            busy ||
+            s.state === "suspended" ||
+            !s.node_online ||
+            !s.permissions.includes("power")
+          }
           onClick={() => power.mutate()}
         >
           {power.isPending ? (
@@ -114,17 +153,23 @@ export function ServersPage() {
   const group = status ?? "all";
   const navigate = useNavigate({ from: "/" });
   const setGroup = (g: Group | "all") =>
-    void navigate({ search: (prev) => ({ ...prev, status: g === "all" ? undefined : g }), replace: true });
+    void navigate({
+      search: (prev) => ({ ...prev, status: g === "all" ? undefined : g }),
+      replace: true,
+    });
   const [q, setQ] = useSearchText(
     urlQuery,
-    (text) => void navigate({ search: (prev) => ({ ...prev, q: text || undefined }), replace: true }),
+    (text) =>
+      void navigate({ search: (prev) => ({ ...prev, q: text || undefined }), replace: true }),
     400,
   );
   // A suspended server shows (and filters and counts) as suspended, whatever its node says.
   const all = (servers.data ?? []).map((s) => ({ ...s, state: shownState(s) }));
   const groups = countGroups(all);
   const filtering = q.trim() !== "" || group !== "all";
-  const list = sortServers(all).filter((s) => (group === "all" || groupOf(s.state) === group) && matchesServer(s, q));
+  const list = sortServers(all).filter(
+    (s) => (group === "all" || groupOf(s.state) === group) && matchesServer(s, q),
+  );
   const summary = summarize(all);
   const clear = () => {
     setQ("");
@@ -173,7 +218,9 @@ export function ServersPage() {
               className={`inline-flex h-7 items-center gap-2 rounded-[7px] px-2.5 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-indigo-500 ${group === g ? "bg-zinc-900 text-zinc-100 shadow-[inset_0_0_0_1px_var(--color-line-strong),0_1px_2px_rgb(0_0_0/0.3)]" : "text-zinc-500 hover:text-zinc-100"}`}
             >
               {g === "all" ? t("serversPage.all") : groupLabel[g]}
-              <span className="font-mono text-xs text-zinc-500">{g === "all" ? all.length : groups[g]}</span>
+              <span className="font-mono text-xs text-zinc-500">
+                {g === "all" ? all.length : groups[g]}
+              </span>
             </button>
           ))}
         </div>
@@ -181,13 +228,23 @@ export function ServersPage() {
       {servers.isPending && <Spinner />}
       <ErrorBox error={servers.error} />
       {all.length === 0 && servers.data && (
-        <Empty icon={<Server className="h-5 w-5" aria-hidden />} title={t("serversPage.noServersYet")}>
-          {me.data?.is_admin ? t("serversPage.createOneToGetStarted") : t("serversPage.askAnAdminToCreate")}
+        <Empty
+          icon={<Server className="h-5 w-5" aria-hidden />}
+          title={t("serversPage.noServersYet")}
+        >
+          {me.data?.is_admin
+            ? t("serversPage.createOneToGetStarted")
+            : t("serversPage.askAnAdminToCreate")}
         </Empty>
       )}
       {all.length > 0 && list.length === 0 && (
-        <Empty icon={<Search className="h-5 w-5" aria-hidden />} title={t("serversPage.noServersMatch")}>
-          {q.trim() ? t("serversPage.nothingMatchesQuery", { q: q.trim() }) : t("serversPage.nothingMatchesStatus")}{" "}
+        <Empty
+          icon={<Search className="h-5 w-5" aria-hidden />}
+          title={t("serversPage.noServersMatch")}
+        >
+          {q.trim()
+            ? t("serversPage.nothingMatchesQuery", { q: q.trim() })
+            : t("serversPage.nothingMatchesStatus")}{" "}
           <button type="button" className="link inline-flex items-center gap-1" onClick={clear}>
             <X className="h-3.5 w-3.5" aria-hidden /> {t("serversPage.clearFilter")}
           </button>

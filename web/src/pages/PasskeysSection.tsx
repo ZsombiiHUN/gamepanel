@@ -2,7 +2,13 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Fingerprint, Loader2, Trash2 } from "lucide-react";
 import { api, call } from "../api/client";
-import { authOptionsQuery, identitiesQuery, invalidates, keys, passkeysQuery } from "../api/queries";
+import {
+  authOptionsQuery,
+  identitiesQuery,
+  invalidates,
+  keys,
+  passkeysQuery,
+} from "../api/queries";
 import { ErrorBox, Field, FormDialog, Section } from "../components/ui";
 import { PasswordField } from "../components/AuthFields";
 import { createPasskey, passkeyError, passkeysSupported } from "../lib/webauthn";
@@ -16,7 +22,8 @@ export function PasskeysSection() {
   const ids = useQuery(identitiesQuery);
   const [adding, setAdding] = useState(false);
   const remove = useMutation({
-    mutationFn: (id: string) => call(api.DELETE("/auth/passkeys/{id}", { params: { path: { id } } })),
+    mutationFn: (id: string) =>
+      call(api.DELETE("/auth/passkeys/{id}", { params: { path: { id } } })),
     meta: invalidates(keys.passkeys),
   });
   if (!options.data?.passkeys) return null;
@@ -27,14 +34,25 @@ export function PasskeysSection() {
       desc={t("passkeysSection.signInWithYourFingerprint")}
       footer={
         <>
-          <span>{supported ? t("passkeysSection.eachDeviceOrPasswordManager") : t("passkeysSection.thisBrowserDoesNotSupport")}</span>
-          <button type="button" className="btn btn-primary" disabled={!supported} onClick={() => setAdding(true)}>
+          <span>
+            {supported
+              ? t("passkeysSection.eachDeviceOrPasswordManager")
+              : t("passkeysSection.thisBrowserDoesNotSupport")}
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!supported}
+            onClick={() => setAdding(true)}
+          >
             <Fingerprint className="h-4 w-4" aria-hidden /> {t("passkeysSection.addAPasskey")}
           </button>
         </>
       }
     >
-      {list.data?.length === 0 && <p className="text-sm text-zinc-400">{t("passkeysSection.noPasskeysYet")}</p>}
+      {list.data?.length === 0 && (
+        <p className="text-sm text-zinc-400">{t("passkeysSection.noPasskeysYet")}</p>
+      )}
       {!!list.data?.length && (
         <ul className="divide-y divide-line rounded-xl border border-line">
           {list.data.map((p) => (
@@ -43,9 +61,14 @@ export function PasskeysSection() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-zinc-100">{p.name}</div>
                 <div className="text-xs text-zinc-500">
-                  {t("passkeysSection.added", { when: new Date(p.created_at * 1000).toLocaleDateString() })} ·{" "}
+                  {t("passkeysSection.added", {
+                    when: new Date(p.created_at * 1000).toLocaleDateString(),
+                  })}{" "}
+                  ·{" "}
                   {p.last_used_at
-                    ? t("passkeysSection.lastUsed", { when: new Date(p.last_used_at * 1000).toLocaleDateString() })
+                    ? t("passkeysSection.lastUsed", {
+                        when: new Date(p.last_used_at * 1000).toLocaleDateString(),
+                      })
                     : t("passkeysSection.neverUsed")}
                 </div>
               </div>
@@ -54,7 +77,8 @@ export function PasskeysSection() {
                 className="inline-flex h-9 w-9 items-center justify-center rounded-md text-zinc-500 hover:bg-row-hover hover:text-bad-text"
                 aria-label={t("passkeysSection.removeName", { name: p.name })}
                 onClick={() => {
-                  if (window.confirm(t("passkeysSection.confirmRemove", { name: p.name }))) remove.mutate(p.id);
+                  if (window.confirm(t("passkeysSection.confirmRemove", { name: p.name })))
+                    remove.mutate(p.id);
                 }}
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
@@ -66,7 +90,12 @@ export function PasskeysSection() {
       <div className="mt-3">
         <ErrorBox error={list.error ?? remove.error} />
       </div>
-      {adding && <AddPasskey needsPassword={ids.data?.has_password ?? true} onClose={() => setAdding(false)} />}
+      {adding && (
+        <AddPasskey
+          needsPassword={ids.data?.has_password ?? true}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </Section>
   );
 }
@@ -77,7 +106,9 @@ function AddPasskey({ needsPassword, onClose }: { needsPassword: boolean; onClos
   const [name, setName] = useState(() => guessDevice());
   const add = useMutation({
     mutationFn: async () => {
-      const begin = await call(api.POST("/auth/passkeys/register/begin", { body: needsPassword ? { password } : {} }));
+      const begin = await call(
+        api.POST("/auth/passkeys/register/begin", { body: needsPassword ? { password } : {} }),
+      );
       let credential;
       try {
         credential = await createPasskey(begin.options);
@@ -105,7 +136,15 @@ function AddPasskey({ needsPassword, onClose }: { needsPassword: boolean; onClos
       onClose={onClose}
     >
       <Field label={t("common.name")} hint={t("passkeysSection.soYouCanTellYour")}>
-        {(id) => <input id={id} className="input" maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />}
+        {(id) => (
+          <input
+            id={id}
+            className="input"
+            maxLength={64}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
       </Field>
       {needsPassword && (
         <PasswordField
@@ -118,7 +157,8 @@ function AddPasskey({ needsPassword, onClose }: { needsPassword: boolean; onClos
       )}
       {add.isPending && (
         <p role="status" className="flex items-center gap-2 text-sm text-zinc-400">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("passkeysSection.followYourBrowserSPrompt")}
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />{" "}
+          {t("passkeysSection.followYourBrowserSPrompt")}
         </p>
       )}
     </FormDialog>

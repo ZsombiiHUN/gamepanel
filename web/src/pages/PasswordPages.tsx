@@ -13,7 +13,9 @@ import { useTranslation } from "react-i18next";
 export function ForgotPage() {
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
-  const send = useMutation({ mutationFn: () => call(api.POST("/auth/forgot", { body: { email: email.trim() } })) });
+  const send = useMutation({
+    mutationFn: () => call(api.POST("/auth/forgot", { body: { email: email.trim() } })),
+  });
   if (send.isSuccess) {
     return (
       <AuthLayout title={t("passwordPages.checkYourEmail")} sub="">
@@ -28,7 +30,10 @@ export function ForgotPage() {
     );
   }
   return (
-    <AuthLayout title={t("passwordPages.forgotYourPassword")} sub={t("passwordPages.weWillEmailYouA")}>
+    <AuthLayout
+      title={t("passwordPages.forgotYourPassword")}
+      sub={t("passwordPages.weWillEmailYouA")}
+    >
       <form
         className="space-y-6"
         aria-labelledby="auth-title"
@@ -53,7 +58,8 @@ export function ForgotPage() {
           )}
         </Field>
         <button type="submit" className="btn btn-primary w-full" disabled={send.isPending}>
-          {send.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("passwordPages.sendTheLink")}
+          {send.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+          {t("passwordPages.sendTheLink")}
         </button>
         <Link to="/login" className="link block text-center text-sm">
           {t("passwordPages.backToSignIn")}
@@ -101,10 +107,15 @@ export function ResetPage() {
   const [token] = useState(() => tokenFromHash());
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const reset = useMutation({ mutationFn: () => call(api.POST("/auth/reset", { body: { token, password } })) });
+  const reset = useMutation({
+    mutationFn: () => call(api.POST("/auth/reset", { body: { token, password } })),
+  });
   if (!token) {
     return (
-      <AuthLayout title={t("passwordPages.thisLinkIsIncomplete")} sub={t("passwordPages.openTheLinkFromThe")}>
+      <AuthLayout
+        title={t("passwordPages.thisLinkIsIncomplete")}
+        sub={t("passwordPages.openTheLinkFromThe")}
+      >
         <Link to="/forgot" className="link text-sm">
           {t("passwordPages.askForANewLink")}
         </Link>
@@ -113,7 +124,10 @@ export function ResetPage() {
   }
   if (reset.isSuccess) {
     return (
-      <AuthLayout title={t("passwordPages.passwordChanged")} sub={t("passwordPages.youWereSignedOutEverywhere")}>
+      <AuthLayout
+        title={t("passwordPages.passwordChanged")}
+        sub={t("passwordPages.youWereSignedOutEverywhere")}
+      >
         <Link to="/login" className="btn btn-primary w-full">
           {t("common.signIn")}
         </Link>
@@ -121,7 +135,10 @@ export function ResetPage() {
     );
   }
   return (
-    <AuthLayout title={t("passwordPages.chooseANewPassword")} sub={t("passwordPages.everyDeviceSignedInTo")}>
+    <AuthLayout
+      title={t("passwordPages.chooseANewPassword")}
+      sub={t("passwordPages.everyDeviceSignedInTo")}
+    >
       <form
         className="space-y-6"
         aria-labelledby="auth-title"
@@ -131,9 +148,19 @@ export function ResetPage() {
         }}
       >
         <ErrorBox error={reset.error} />
-        <NewPassword password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />
-        <button type="submit" className="btn btn-primary w-full" disabled={reset.isPending || password !== confirm}>
-          {reset.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("passwordPages.saveNewPassword")}
+        <NewPassword
+          password={password}
+          confirm={confirm}
+          onPassword={setPassword}
+          onConfirm={setConfirm}
+        />
+        <button
+          type="submit"
+          className="btn btn-primary w-full"
+          disabled={reset.isPending || password !== confirm}
+        >
+          {reset.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+          {t("passwordPages.saveNewPassword")}
         </button>
       </form>
     </AuthLayout>
@@ -150,7 +177,12 @@ export function RegisterPage() {
   const [confirm, setConfirm] = useState("");
   const navigate = useNavigate();
   const register = useMutation({
-    mutationFn: () => call(api.POST("/auth/register", { body: token ? { token, password } : { email: email.trim(), password } })),
+    mutationFn: () =>
+      call(
+        api.POST("/auth/register", {
+          body: token ? { token, password } : { email: email.trim(), password },
+        }),
+      ),
     meta: invalidates(keys.me),
     onSuccess: () => void navigate({ to: "/" }),
   });
@@ -161,9 +193,15 @@ export function RegisterPage() {
       : t("passwordPages.invitedToAccount")
     : t("passwordPages.registerSub");
   return (
-    <AuthLayout title={inv ? t("passwordPages.youAreInvited") : t("passwordPages.createAnAccount")} sub={sub}>
+    <AuthLayout
+      title={inv ? t("passwordPages.youAreInvited") : t("passwordPages.createAnAccount")}
+      sub={sub}
+    >
       {token && invite.isPending && (
-        <Loader2 className="h-5 w-5 animate-spin text-zinc-400" aria-label={t("passwordPages.checkingTheInvitation")} />
+        <Loader2
+          className="h-5 w-5 animate-spin text-zinc-400"
+          aria-label={t("passwordPages.checkingTheInvitation")}
+        />
       )}
       {token && invite.error ? (
         <>
@@ -183,7 +221,10 @@ export function RegisterPage() {
             }}
           >
             <ErrorBox error={register.error} />
-            <Field label={t("common.email")} hint={inv ? t("passwordPages.theInvitationIsForThis") : undefined}>
+            <Field
+              label={t("common.email")}
+              hint={inv ? t("passwordPages.theInvitationIsForThis") : undefined}
+            >
               {(id) => (
                 <input
                   id={id}
@@ -197,9 +238,19 @@ export function RegisterPage() {
                 />
               )}
             </Field>
-            <NewPassword password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />
-            <button type="submit" className="btn btn-primary w-full" disabled={register.isPending || password !== confirm}>
-              {register.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("passwordPages.createAccount")}
+            <NewPassword
+              password={password}
+              confirm={confirm}
+              onPassword={setPassword}
+              onConfirm={setConfirm}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary w-full"
+              disabled={register.isPending || password !== confirm}
+            >
+              {register.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+              {t("passwordPages.createAccount")}
             </button>
             {(options.data?.sso.length ?? 0) > 0 && (
               <>
@@ -208,7 +259,10 @@ export function RegisterPage() {
                   {t("passwordPages.orWithoutPassword")}
                   <span className="h-px flex-1 bg-zinc-800" />
                 </div>
-                <SSOButtons providers={options.data?.sso ?? []} query={token ? { invite: token } : {}} />
+                <SSOButtons
+                  providers={options.data?.sso ?? []}
+                  query={token ? { invite: token } : {}}
+                />
               </>
             )}
             <p className="text-center text-sm text-zinc-400">

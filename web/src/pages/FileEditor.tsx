@@ -28,7 +28,17 @@ function friendly(err: unknown): unknown {
   return err;
 }
 
-export function FileEditor({ uuid, path, onClose, onDeleted }: { uuid: string; path: string; onClose: () => void; onDeleted: () => void }) {
+export function FileEditor({
+  uuid,
+  path,
+  onClose,
+  onDeleted,
+}: {
+  uuid: string;
+  path: string;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const { t } = useTranslation();
   const file = useQuery(fileQuery(uuid, path));
   // What the user typed (null until they type) and what was last saved. Neither copies server data into state.
@@ -41,11 +51,18 @@ export function FileEditor({ uuid, path, onClose, onDeleted }: { uuid: string; p
   const dirty = text !== base;
 
   const save = useMutation({
-    mutationFn: () => call(api.PUT("/servers/{uuid}/files/content", { params: { path: { uuid } }, body: { path, content: text } })),
+    mutationFn: () =>
+      call(
+        api.PUT("/servers/{uuid}/files/content", {
+          params: { path: { uuid } },
+          body: { path, content: text },
+        }),
+      ),
     onSuccess: () => setSaved(text),
   });
   const del = useMutation({
-    mutationFn: () => call(api.DELETE("/servers/{uuid}/files", { params: { path: { uuid }, query: { path } } })),
+    mutationFn: () =>
+      call(api.DELETE("/servers/{uuid}/files", { params: { path: { uuid }, query: { path } } })),
     meta: invalidates(keys.files(uuid)),
     onSuccess: onDeleted,
   });
@@ -70,8 +87,17 @@ export function FileEditor({ uuid, path, onClose, onDeleted }: { uuid: string; p
           )}
         </h2>
         <div className="ml-auto flex gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => save.mutate()} disabled={!file.data || !dirty || save.isPending}>
-            {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}{" "}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => save.mutate()}
+            disabled={!file.data || !dirty || save.isPending}
+          >
+            {save.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <Save className="h-4 w-4" aria-hidden />
+            )}{" "}
             {t("common.save")}
           </button>
           <button type="button" className="btn btn-danger" onClick={() => setConfirm(true)}>
@@ -88,8 +114,18 @@ export function FileEditor({ uuid, path, onClose, onDeleted }: { uuid: string; p
         </p>
       )}
       {file.data && (
-        <div role="group" aria-label={t("fileEditor.editorForPath", { path })} className="overflow-hidden rounded-md border border-line">
-          <CodeMirror value={text} onChange={setEdited} theme={oneDark} extensions={langFor(path)} height="60vh" />
+        <div
+          role="group"
+          aria-label={t("fileEditor.editorForPath", { path })}
+          className="overflow-hidden rounded-md border border-line"
+        >
+          <CodeMirror
+            value={text}
+            onChange={setEdited}
+            theme={oneDark}
+            extensions={langFor(path)}
+            height="60vh"
+          />
         </div>
       )}
       <ConfirmDialog

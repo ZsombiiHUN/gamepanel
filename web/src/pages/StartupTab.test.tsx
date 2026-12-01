@@ -6,11 +6,17 @@ import type { components } from "../api/client";
 import { bob, server } from "../test/fixtures";
 import { FakeApi, problem, renderApp } from "../test/harness";
 
-vi.mock("../api/ws", () => ({ useServerSocket: () => ({ status: "open", state: null, stats: null }) }));
+vi.mock("../api/ws", () => ({
+  useServerSocket: () => ({ status: "open", state: null, stats: null }),
+}));
 
 type StartupView = components["schemas"]["StartupView"];
 const UUID = "11111111-2222-4333-8444-555555555555";
-const srv = { ...server({ name: "Paper" }), uuid: UUID, permissions: ["startup.read", "startup.update", "startup.docker-image"] };
+const srv = {
+  ...server({ name: "Paper" }),
+  uuid: UUID,
+  permissions: ["startup.read", "startup.update", "startup.docker-image"],
+};
 
 function view(over: Partial<StartupView> = {}): StartupView {
   return {
@@ -96,9 +102,13 @@ describe("Startup tab", () => {
     expect(screen.getByText("2 unsaved changes.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save variables" }));
     await waitFor(() => expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)).toHaveLength(1));
-    expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]!.body).toEqual({ env: { JAR: "paper.jar", PVP: "false" } });
+    expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]!.body).toEqual({
+      env: { JAR: "paper.jar", PVP: "false" },
+    });
     // The reply says the server is running: the change waits for a restart.
-    expect(await screen.findByText(/take effect the next time the server starts/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/take effect the next time the server starts/),
+    ).toBeInTheDocument();
   });
 
   it("keeps locked variables read-only", async () => {
@@ -107,7 +117,10 @@ describe("Startup tab", () => {
   });
 
   it("shows the reason when the panel refuses a value", async () => {
-    open(view(), { [`PUT /api/servers/${UUID}/startup`]: () => problem(422, "Server jar: must be at most 20 characters") });
+    open(view(), {
+      [`PUT /api/servers/${UUID}/startup`]: () =>
+        problem(422, "Server jar: must be at most 20 characters"),
+    });
     const jar = await screen.findByLabelText("Server jar");
     await userEvent.type(jar, "-way-too-long-for-the-rule");
     await userEvent.click(screen.getByRole("button", { name: "Save variables" }));
@@ -115,15 +128,23 @@ describe("Startup tab", () => {
   });
 
   it("switches the image from the egg's list", async () => {
-    const api = open(view(), { [`PUT /api/servers/${UUID}/startup`]: view({ image: "yolks:java_17" }) });
+    const api = open(view(), {
+      [`PUT /api/servers/${UUID}/startup`]: view({ image: "yolks:java_17" }),
+    });
     await userEvent.selectOptions(await screen.findByLabelText("Image"), "yolks:java_17");
-    await waitFor(() => expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]?.body).toEqual({ image: "yolks:java_17" }));
+    await waitFor(() =>
+      expect(api.callsTo(`PUT /api/servers/${UUID}/startup`)[0]?.body).toEqual({
+        image: "yolks:java_17",
+      }),
+    );
     // Only admins can type an image of their own.
     expect(screen.queryByRole("option", { name: "Custom image..." })).toBeNull();
   });
 
   it("shows an admin-chosen image as locked", async () => {
-    open(view({ image: "registry.example.com/custom:1", custom_image: true, can_change_image: false }));
+    open(
+      view({ image: "registry.example.com/custom:1", custom_image: true, can_change_image: false }),
+    );
     expect(await screen.findByText("registry.example.com/custom:1")).toBeInTheDocument();
     expect(screen.getByText(/An administrator chose this image/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Image")).toBeNull();

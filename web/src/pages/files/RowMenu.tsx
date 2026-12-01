@@ -94,7 +94,15 @@ export function RowMenu({ label, items }: { label: string; items: MenuItem[] }) 
         >
           {items.map((it) =>
             it.href ? (
-              <a key={it.label} role="menuitem" tabIndex={-1} className={cls(it.danger)} href={it.href} download onClick={close}>
+              <a
+                key={it.label}
+                role="menuitem"
+                tabIndex={-1}
+                className={cls(it.danger)}
+                href={it.href}
+                download
+                onClick={close}
+              >
                 {it.icon} {it.label}
               </a>
             ) : (

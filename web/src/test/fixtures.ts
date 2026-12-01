@@ -30,7 +30,14 @@ export function server(over: Partial<ServerView> & { name: string }): ServerView
     env: {},
     description: "",
     owner: true,
-    permissions: ["power", "console.read", "console.send", "files.read", "backups.read", "schedules.manage"],
+    permissions: [
+      "power",
+      "console.read",
+      "console.send",
+      "files.read",
+      "backups.read",
+      "schedules.manage",
+    ],
     ...over,
   } as ServerView;
 }

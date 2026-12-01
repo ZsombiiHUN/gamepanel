@@ -26,7 +26,8 @@ export function StartupTab({ uuid }: { uuid: string }) {
 function useSave(uuid: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Change) => call(api.PUT("/servers/{uuid}/startup", { params: { path: { uuid } }, body })),
+    mutationFn: (body: Change) =>
+      call(api.PUT("/servers/{uuid}/startup", { params: { path: { uuid } }, body })),
     // The reply is the new state: no need to fetch it again.
     onSuccess: (data) => qc.setQueryData(keys.startup(uuid), data),
   });
@@ -37,7 +38,10 @@ function StartupForms({ uuid, s }: { uuid: string; s: StartupView }) {
   return (
     <SectionsWithNav>
       {s.pending && (
-        <p role="status" className="rounded-xl border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn-text">
+        <p
+          role="status"
+          className="rounded-xl border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn-text"
+        >
           {t("startupTab.yourChangesAreSavedThey")}
         </p>
       )}
@@ -76,7 +80,11 @@ function CrashSection({ uuid, s }: { uuid: string; s: StartupView }) {
         />
         <span>
           {t("startupTab.restartTheServerAutomaticallyWhen")}
-          {!s.can_edit_crash_restart && <span className="block text-xs text-zinc-500">{t("startupTab.youDoNotHavePermission")}</span>}
+          {!s.can_edit_crash_restart && (
+            <span className="block text-xs text-zinc-500">
+              {t("startupTab.youDoNotHavePermission")}
+            </span>
+          )}
         </span>
       </label>
       {save.error && <ErrorBox error={save.error} />}
@@ -86,7 +94,10 @@ function CrashSection({ uuid, s }: { uuid: string; s: StartupView }) {
 
 function CommandSection({ uuid, s }: { uuid: string; s: StartupView }) {
   const { t } = useTranslation();
-  const values = Object.fromEntries([...Object.entries(s.builtins), ...s.variables.map((v) => [v.env, v.value] as const)]);
+  const values = Object.fromEntries([
+    ...Object.entries(s.builtins),
+    ...s.variables.map((v) => [v.env, v.value] as const),
+  ]);
   const preview = fillCommand(s.command, values);
   const [raw, setRaw] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
@@ -96,13 +107,26 @@ function CommandSection({ uuid, s }: { uuid: string; s: StartupView }) {
   return (
     <Section
       title={t("startupTab.startupCommand")}
-      desc={s.custom_command ? t("startupTab.anAdministratorReplacedTheEgg") : t("startupTab.theCommandTheServerRuns")}
+      desc={
+        s.custom_command
+          ? t("startupTab.anAdministratorReplacedTheEgg")
+          : t("startupTab.theCommandTheServerRuns")
+      }
       footer={
         <>
-          <span>{raw ? t("startupTab.placeholdersLikeServerPortAre") : t("startupTab.shownWithTheCurrentValues")}</span>
+          <span>
+            {raw
+              ? t("startupTab.placeholdersLikeServerPortAre")
+              : t("startupTab.shownWithTheCurrentValues")}
+          </span>
           <div className="flex flex-wrap gap-2">
             {!editing && (
-              <button type="button" className="btn btn-ghost" onClick={() => setRaw(!raw)} aria-pressed={raw}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setRaw(!raw)}
+                aria-pressed={raw}
+              >
                 {raw ? t("startupTab.showValues") : t("startupTab.showPlaceholders")}
               </button>
             )}
@@ -141,7 +165,9 @@ function CommandSection({ uuid, s }: { uuid: string; s: StartupView }) {
             onChange={(e) => setDraft(e.target.value.replace(/[\r\n]+/g, " "))}
             spellCheck={false}
           />
-          <p className="text-xs text-zinc-500">{t("startupTab.useVariables", { variable: t("startupTab.variable") })}</p>
+          <p className="text-xs text-zinc-500">
+            {t("startupTab.useVariables", { variable: t("startupTab.variable") })}
+          </p>
           <ErrorBox error={save.error} />
           <div className="flex flex-wrap justify-end gap-2">
             {s.custom_command && (
@@ -157,7 +183,11 @@ function CommandSection({ uuid, s }: { uuid: string; s: StartupView }) {
             <button type="button" className="btn" onClick={() => setDraft(null)}>
               {t("common.cancel")}
             </button>
-            <button type="submit" className="btn btn-primary" disabled={save.isPending || !draft.trim()}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={save.isPending || !draft.trim()}
+            >
               {t("startupTab.saveCommand")}
             </button>
           </div>
@@ -182,7 +212,11 @@ function ImageSection({ uuid, s }: { uuid: string; s: StartupView }) {
     return (
       <Section
         title={t("startupTab.dockerImage")}
-        desc={s.custom_image ? t("startupTab.anAdministratorChoseThisImage") : t("startupTab.theRuntimeTheServerRuns")}
+        desc={
+          s.custom_image
+            ? t("startupTab.anAdministratorChoseThisImage")
+            : t("startupTab.theRuntimeTheServerRuns")
+        }
       >
         <p className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-zinc-200">
           {label && <span className="font-sans text-sm font-medium">{label}</span>}
@@ -199,7 +233,11 @@ function ImageSection({ uuid, s }: { uuid: string; s: StartupView }) {
       desc={t("startupTab.theRuntimeTheServerRuns2")}
       footer={
         <span role={save.isSuccess ? "status" : undefined}>
-          {save.isPending ? t("startupTab.saving") : save.isSuccess ? t("startupTab.imageSaved") : t("startupTab.changingTheImageDoesNot")}
+          {save.isPending
+            ? t("startupTab.saving")
+            : save.isSuccess
+              ? t("startupTab.imageSaved")
+              : t("startupTab.changingTheImageDoesNot")}
         </span>
       }
     >
@@ -222,12 +260,18 @@ function ImageSection({ uuid, s }: { uuid: string; s: StartupView }) {
       >
         {s.images.map((i) => (
           <option key={i.image} value={i.image}>
-            {i.label === i.image ? i.image : t("startupTab.labelImage", { label: i.label, image: i.image })}
+            {i.label === i.image
+              ? i.image
+              : t("startupTab.labelImage", { label: i.label, image: i.image })}
           </option>
         ))}
         {/* Admins may run any image; others only pick from the egg's list. */}
         {(s.can_edit_command || !listed) && (
-          <option value="__custom">{listed ? t("startupTab.customImage") : t("startupTab.customImage2", { image: s.image })}</option>
+          <option value="__custom">
+            {listed
+              ? t("startupTab.customImage")
+              : t("startupTab.customImage2", { image: s.image })}
+          </option>
         )}
       </select>
       {s.can_edit_command && selectValue === "__custom" && (
@@ -235,7 +279,10 @@ function ImageSection({ uuid, s }: { uuid: string; s: StartupView }) {
           className="mt-3 flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate({ image: (custom ?? s.image).trim() }, { onSuccess: () => setCustom(null) });
+            save.mutate(
+              { image: (custom ?? s.image).trim() },
+              { onSuccess: () => setCustom(null) },
+            );
           }}
         >
           <label htmlFor="startup-custom-image" className="sr-only">
@@ -249,7 +296,11 @@ function ImageSection({ uuid, s }: { uuid: string; s: StartupView }) {
             onChange={(e) => setCustom(e.target.value)}
             spellCheck={false}
           />
-          <button type="submit" className="btn btn-primary" disabled={save.isPending || !(custom ?? s.image).trim()}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={save.isPending || !(custom ?? s.image).trim()}
+          >
             {t("startupTab.useImage")}
           </button>
         </form>
@@ -266,11 +317,15 @@ function VariablesSection({ uuid, s }: { uuid: string; s: StartupView }) {
   const save = useSave(uuid);
   // Only what the person typed; everything else shows the saved value.
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const changed = Object.fromEntries(Object.entries(edits).filter(([k, v]) => s.variables.find((x) => x.env === k)?.value !== v));
+  const changed = Object.fromEntries(
+    Object.entries(edits).filter(([k, v]) => s.variables.find((x) => x.env === k)?.value !== v),
+  );
   const dirty = Object.keys(changed).length > 0;
 
   if (s.variables.length === 0) {
-    return <Section title={t("startupTab.variables")} desc={t("startupTab.thisEggHasNoSettings")} />;
+    return (
+      <Section title={t("startupTab.variables")} desc={t("startupTab.thisEggHasNoSettings")} />
+    );
   }
   return (
     <form
@@ -305,7 +360,11 @@ function VariablesSection({ uuid, s }: { uuid: string; s: StartupView }) {
                     {t("startupTab.discard")}
                   </button>
                 )}
-                <button type="submit" className="btn btn-primary" disabled={!dirty || save.isPending}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={!dirty || save.isPending}
+                >
                   {t("startupTab.saveVariables")}
                 </button>
               </div>
@@ -317,7 +376,12 @@ function VariablesSection({ uuid, s }: { uuid: string; s: StartupView }) {
       >
         <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">
           {s.variables.map((v) => (
-            <VariableField key={v.env} v={v} value={edits[v.env] ?? v.value} onChange={(val) => setEdits({ ...edits, [v.env]: val })} />
+            <VariableField
+              key={v.env}
+              v={v}
+              value={edits[v.env] ?? v.value}
+              onChange={(val) => setEdits({ ...edits, [v.env]: val })}
+            />
           ))}
         </div>
         <div className="mt-4">
@@ -328,7 +392,15 @@ function VariablesSection({ uuid, s }: { uuid: string; s: StartupView }) {
   );
 }
 
-function VariableField({ v, value, onChange }: { v: StartupVar; value: string; onChange: (v: string) => void }) {
+function VariableField({
+  v,
+  value,
+  onChange,
+}: {
+  v: StartupVar;
+  value: string;
+  onChange: (v: string) => void;
+}) {
   const { t } = useTranslation();
   const id = `var-${v.env}`;
   const kind = inputKind(v.rules, v.default);
@@ -340,7 +412,9 @@ function VariableField({ v, value, onChange }: { v: StartupVar; value: string; o
           {v.name}
         </label>
         <code className="rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-400">{v.env}</code>
-        {!v.editable && <Lock className="h-3.5 w-3.5 text-zinc-500" aria-label={t("startupTab.readOnly")} />}
+        {!v.editable && (
+          <Lock className="h-3.5 w-3.5 text-zinc-500" aria-label={t("startupTab.readOnly")} />
+        )}
         {v.admin_only && <Pill tone="warn">{t("startupTab.hiddenFromUsers")}</Pill>}
       </div>
       {kind.type === "select" ? (
@@ -352,7 +426,9 @@ function VariableField({ v, value, onChange }: { v: StartupVar; value: string; o
           onChange={(e) => onChange(e.target.value)}
           aria-describedby={hint ? `${id}-hint` : undefined}
         >
-          {!kind.options.includes(value) && <option value={value}>{value || t("startupTab.empty")}</option>}
+          {!kind.options.includes(value) && (
+            <option value={value}>{value || t("startupTab.empty")}</option>
+          )}
           {kind.options.map((o) => (
             <option key={o} value={o}>
               {kind.labels?.[o] ?? o}

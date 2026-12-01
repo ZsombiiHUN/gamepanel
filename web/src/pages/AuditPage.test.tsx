@@ -28,11 +28,19 @@ const queries = (api: FakeApi) => api.callsTo("GET /api/audit").map((c) => c.que
 
 describe("Audit log", () => {
   it("shows events, newest first as the API returns them, and flags failures", async () => {
-    const api = auditApi(() => [ev(3, "login.fail"), ev(2, "server.create", { target: "abc", detail: "Survival SMP" }), ev(1, "login.ok")]);
+    const api = auditApi(() => [
+      ev(3, "login.fail"),
+      ev(2, "server.create", { target: "abc", detail: "Survival SMP" }),
+      ev(1, "login.ok"),
+    ]);
     renderApp(api, "/audit");
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => within(r).getAllByRole("cell")[1]!.textContent)).toEqual(["login.fail", "server.create", "login.ok"]);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[1]!.textContent)).toEqual([
+      "login.fail",
+      "server.create",
+      "login.ok",
+    ]);
     expect(within(rows[1]!).getByText(/\(Survival SMP\)/)).toBeInTheDocument();
     expect(queries(api)).toEqual([null]); // no q until the user searches
   });
@@ -47,7 +55,9 @@ describe("Audit log", () => {
 
   it("searches the whole log on the server, not just the loaded page", async () => {
     const api = auditApi((q) =>
-      q === "bob" ? [ev(7, "login.fail", { actor_email: "bob@example.com" })] : [ev(9, "login.ok"), ev(8, "login.ok")],
+      q === "bob"
+        ? [ev(7, "login.fail", { actor_email: "bob@example.com" })]
+        : [ev(9, "login.ok"), ev(8, "login.ok")],
     );
     renderApp(api, "/audit");
     await screen.findByRole("table");
@@ -103,7 +113,9 @@ describe("Audit log", () => {
     expect(await screen.findByText(/Page 2/)).toBeInTheDocument();
     expect(api.callsTo("GET /api/audit").at(-1)!.query.get("offset")).toBe("100");
     await userEvent.type(search(), "login");
-    await waitFor(() => expect(screen.getByText(/Page 1 · 100 events matching “login”/)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/Page 1 · 100 events matching “login”/)).toBeInTheDocument(),
+    );
     expect(api.callsTo("GET /api/audit").at(-1)!.query.get("offset")).toBe("0");
   });
 

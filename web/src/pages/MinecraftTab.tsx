@@ -1,9 +1,37 @@
 import { useState, type SubmitEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Box, CloudSun, Crown, Gavel, Loader2, LogOut, Megaphone, RefreshCw, Save, Sun, Users } from "lucide-react";
+import {
+  Box,
+  CloudSun,
+  Crown,
+  Gavel,
+  Loader2,
+  LogOut,
+  Megaphone,
+  RefreshCw,
+  Save,
+  Sun,
+  Users,
+} from "lucide-react";
 import { api, call, type components } from "../api/client";
-import { invalidates, keys, minecraftStatusQuery, minecraftVersionsQuery, refreshLater } from "../api/queries";
-import { ConfirmDialog, ErrorBox, FormDialog, InfoList, Pill, Section, SectionsWithNav, Spinner, Avatar } from "../components/ui";
+import {
+  invalidates,
+  keys,
+  minecraftStatusQuery,
+  minecraftVersionsQuery,
+  refreshLater,
+} from "../api/queries";
+import {
+  ConfirmDialog,
+  ErrorBox,
+  FormDialog,
+  InfoList,
+  Pill,
+  Section,
+  SectionsWithNav,
+  Spinner,
+  Avatar,
+} from "../components/ui";
 import { IconSection, WorldSection } from "./minecraft/WorldSection";
 import { PlayersSection } from "./minecraft/PlayersSection";
 import { PropertiesSection } from "./minecraft/PropertiesSection";
@@ -13,7 +41,17 @@ import { useTranslation } from "react-i18next";
 type ServerView = components["schemas"]["ServerView"];
 
 /** Minecraft-specific tools: who is online, lists, settings, version, world and icon. */
-export function MinecraftTab({ server, state, can, kind }: { server: ServerView; state: string; can: Can; kind: "server" | "proxy" }) {
+export function MinecraftTab({
+  server,
+  state,
+  can,
+  kind,
+}: {
+  server: ServerView;
+  state: string;
+  can: Can;
+  kind: "server" | "proxy";
+}) {
   const uuid = server.uuid;
   const running = state === "running";
   const stopped = state === "offline" || state === "crashed";
@@ -23,7 +61,9 @@ export function MinecraftTab({ server, state, can, kind }: { server: ServerView;
       {kind === "server" && <PlayersSection uuid={uuid} running={running} can={can} />}
       {kind === "server" && <PropertiesSection uuid={uuid} running={running} can={can} />}
       {can("startup.read") && <VersionSection uuid={uuid} stopped={stopped} can={can} />}
-      {kind === "server" && can("files.write") && <WorldSection uuid={uuid} running={running} stopped={stopped} can={can} />}
+      {kind === "server" && can("files.write") && (
+        <WorldSection uuid={uuid} running={running} stopped={stopped} can={can} />
+      )}
       {can("files.write") && <IconSection uuid={uuid} running={running} />}
     </SectionsWithNav>
   );
@@ -31,7 +71,17 @@ export function MinecraftTab({ server, state, can, kind }: { server: ServerView;
 
 // ---- Status --------------------------------------------------------------------------------
 
-function StatusSection({ uuid, state, can, kind }: { uuid: string; state: string; can: Can; kind: "server" | "proxy" }) {
+function StatusSection({
+  uuid,
+  state,
+  can,
+  kind,
+}: {
+  uuid: string;
+  state: string;
+  can: Can;
+  kind: "server" | "proxy";
+}) {
   const { t } = useTranslation();
   const running = state === "running";
   const status = useQuery(minecraftStatusQuery(uuid, running && can("console.read")));
@@ -52,9 +102,20 @@ function StatusSection({ uuid, state, can, kind }: { uuid: string; state: string
       footer={
         running && s ? (
           <>
-            <span>{t("minecraftTab.versionLatency", { version: s.version, ms: s.latency_ms })}</span>
-            <button type="button" className="btn btn-ghost !min-h-8" onClick={() => void status.refetch()} disabled={status.isFetching}>
-              <RefreshCw className={`h-4 w-4 ${status.isFetching ? "animate-spin" : ""}`} aria-hidden /> {t("common.refresh")}
+            <span>
+              {t("minecraftTab.versionLatency", { version: s.version, ms: s.latency_ms })}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost !min-h-8"
+              onClick={() => void status.refetch()}
+              disabled={status.isFetching}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${status.isFetching ? "animate-spin" : ""}`}
+                aria-hidden
+              />{" "}
+              {t("common.refresh")}
             </button>
           </>
         ) : undefined
@@ -62,7 +123,9 @@ function StatusSection({ uuid, state, can, kind }: { uuid: string; state: string
     >
       {!running ? (
         <p className="text-[13.5px] text-zinc-400">
-          {state === "starting" ? t("minecraftTab.theServerIsStillStarting") : t("minecraftTab.startTheServerToSee")}
+          {state === "starting"
+            ? t("minecraftTab.theServerIsStillStarting")
+            : t("minecraftTab.startTheServerToSee")}
         </p>
       ) : !can("console.read") ? (
         <p className="text-[13.5px] text-zinc-400">{t("minecraftTab.seeingWhoIsOnlineNeeds")}</p>
@@ -82,7 +145,10 @@ function StatusSection({ uuid, state, can, kind }: { uuid: string; state: string
                 className="h-16 w-16 shrink-0 rounded-[4px] [image-rendering:pixelated]"
               />
             ) : (
-              <span className="grid h-16 w-16 shrink-0 place-content-center rounded-[4px] bg-zinc-800 text-zinc-500" aria-hidden>
+              <span
+                className="grid h-16 w-16 shrink-0 place-content-center rounded-[4px] bg-zinc-800 text-zinc-500"
+                aria-hidden
+              >
                 <Box className="h-7 w-7" />
               </span>
             )}
@@ -111,7 +177,9 @@ function StatusSection({ uuid, state, can, kind }: { uuid: string; state: string
                 {s.players.map((p) => (
                   <li key={p.id || p.name} className="flex items-center gap-3 px-3 py-2">
                     <Avatar name={p.name} size={28} />
-                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{p.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
+                      {p.name}
+                    </span>
                     {moderate && (
                       <div className="flex gap-1">
                         <button
@@ -148,7 +216,9 @@ function StatusSection({ uuid, state, can, kind }: { uuid: string; state: string
               </ul>
             )}
             {s.online > s.players.length && s.players.length > 0 && (
-              <p className="mt-2 text-[12px] text-zinc-500">{t("minecraftTab.listsSome", { count: s.players.length })}</p>
+              <p className="mt-2 text-[12px] text-zinc-500">
+                {t("minecraftTab.listsSome", { count: s.players.length })}
+              </p>
             )}
           </div>
 
@@ -189,19 +259,35 @@ function QuickActions({ uuid }: { uuid: string }) {
   ];
   const say = (e: SubmitEvent) => {
     e.preventDefault();
-    if (msg.trim()) run.mutate({ command: `say ${msg.trim()}`, label: t("minecraftTab.messageSent") }, { onSuccess: () => setMsg("") });
+    if (msg.trim())
+      run.mutate(
+        { command: `say ${msg.trim()}`, label: t("minecraftTab.messageSent") },
+        { onSuccess: () => setMsg("") },
+      );
   };
   return (
     <div>
-      <h3 className="mb-2 text-[13px] font-medium text-zinc-300">{t("minecraftTab.quickActions")}</h3>
+      <h3 className="mb-2 text-[13px] font-medium text-zinc-300">
+        {t("minecraftTab.quickActions")}
+      </h3>
       <div className="flex flex-wrap gap-2">
         {actions.map((a) => (
-          <button key={a.command} type="button" className="btn" disabled={run.isPending} onClick={() => run.mutate(a)}>
+          <button
+            key={a.command}
+            type="button"
+            className="btn"
+            disabled={run.isPending}
+            onClick={() => run.mutate(a)}
+          >
             <a.icon className="h-4 w-4" aria-hidden /> {a.label}
           </button>
         ))}
       </div>
-      <form onSubmit={say} className="mt-2 flex gap-2" aria-label={t("minecraftTab.messageEveryone")}>
+      <form
+        onSubmit={say}
+        className="mt-2 flex gap-2"
+        aria-label={t("minecraftTab.messageEveryone")}
+      >
         <label htmlFor="mc-say" className="sr-only">
           {t("minecraftTab.messageToEveryoneOnline")}
         </label>
@@ -234,8 +320,21 @@ function VersionSection({ uuid, stopped, can }: { uuid: string; stopped: boolean
   const [confirm, setConfirm] = useState(false);
   const allowed = can("startup.update") && can("settings.reinstall");
   const sw = useMutation({
-    mutationFn: async ({ variable, version, reset }: { variable: string; version: string; reset: Record<string, string> }) => {
-      await call(api.PUT("/servers/{uuid}/startup", { params: { path: { uuid } }, body: { env: { ...reset, [variable]: version } } }));
+    mutationFn: async ({
+      variable,
+      version,
+      reset,
+    }: {
+      variable: string;
+      version: string;
+      reset: Record<string, string>;
+    }) => {
+      await call(
+        api.PUT("/servers/{uuid}/startup", {
+          params: { path: { uuid } },
+          body: { env: { ...reset, [variable]: version } },
+        }),
+      );
       await call(api.POST("/servers/{uuid}/reinstall", { params: { path: { uuid } } }));
     },
     meta: invalidates(keys.server(uuid), keys.startup(uuid), keys.minecraft(uuid)),
@@ -269,14 +368,19 @@ function VersionSection({ uuid, stopped, can }: { uuid: string; stopped: boolean
         desc={t("minecraftTab.thisServerAlwaysInstallsThe")}
         footer={
           <>
-            <span>{stopped ? t("minecraftTab.reinstallingKeepsYourFilesAnd") : t("minecraftTab.stopTheServerToReinstall")}</span>
+            <span>
+              {stopped
+                ? t("minecraftTab.reinstallingKeepsYourFilesAnd")
+                : t("minecraftTab.stopTheServerToReinstall")}
+            </span>
             <button
               type="button"
               className="btn"
               disabled={!stopped || !can("settings.reinstall") || reinstall.isPending}
               onClick={() => reinstall.mutate()}
             >
-              {reinstall.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("minecraftTab.updateToTheNewestBuild")}
+              {reinstall.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{" "}
+              {t("minecraftTab.updateToTheNewestBuild")}
             </button>
           </>
         }
@@ -284,7 +388,8 @@ function VersionSection({ uuid, stopped, can }: { uuid: string; stopped: boolean
         {reinstall.error ? <ErrorBox error={reinstall.error} /> : null}
       </Section>
     );
-  if (!d.variable) return <Section title={t("minecraftTab.version")} desc={t("minecraftTab.thisEggDoesNotSay")} />;
+  if (!d.variable)
+    return <Section title={t("minecraftTab.version")} desc={t("minecraftTab.thisEggDoesNotSay")} />;
 
   const choice = pick ?? d.current;
   const isLatest = d.current === "latest" || d.current === "";
@@ -292,7 +397,11 @@ function VersionSection({ uuid, stopped, can }: { uuid: string; stopped: boolean
   return (
     <Section
       title={t("minecraftTab.version")}
-      desc={d.flavor === "velocity" ? t("minecraftTab.theVelocityVersionToInstall") : t("minecraftTab.theMinecraftVersionToInstall")}
+      desc={
+        d.flavor === "velocity"
+          ? t("minecraftTab.theVelocityVersionToInstall")
+          : t("minecraftTab.theMinecraftVersionToInstall")
+      }
       footer={
         <>
           <span>
@@ -313,12 +422,25 @@ function VersionSection({ uuid, stopped, can }: { uuid: string; stopped: boolean
         </>
       }
     >
-      <InfoList rows={[{ label: t("minecraftTab.installed"), value: isLatest ? t("minecraftTab.latestAtInstall") : d.current }]} />
+      <InfoList
+        rows={[
+          {
+            label: t("minecraftTab.installed"),
+            value: isLatest ? t("minecraftTab.latestAtInstall") : d.current,
+          },
+        ]}
+      />
       <div className="mt-4 max-w-sm">
         <label htmlFor="mc-version" className="label">
           {t("minecraftTab.switchTo")}
         </label>
-        <select id="mc-version" className="input" value={choice} onChange={(e) => setPick(e.target.value)} disabled={!allowed}>
+        <select
+          id="mc-version"
+          className="input"
+          value={choice}
+          onChange={(e) => setPick(e.target.value)}
+          disabled={!allowed}
+        >
           {!options.includes(d.current) && <option value={d.current}>{d.current}</option>}
           {options.map((o) => (
             <option key={o} value={o}>
@@ -327,12 +449,18 @@ function VersionSection({ uuid, stopped, can }: { uuid: string; stopped: boolean
           ))}
         </select>
         {d.versions.length > 0 && (
-          <p className="mt-1 text-[12px] text-zinc-500">{t("minecraftTab.releases", { count: d.versions.length })}</p>
+          <p className="mt-1 text-[12px] text-zinc-500">
+            {t("minecraftTab.releases", { count: d.versions.length })}
+          </p>
         )}
       </div>
       <FormDialog
         open={confirm}
-        title={choice === "latest" ? t("minecraftTab.switchToLatest") : t("minecraftTab.switchToVersion", { version: choice })}
+        title={
+          choice === "latest"
+            ? t("minecraftTab.switchToLatest")
+            : t("minecraftTab.switchToVersion", { version: choice })
+        }
         submitLabel={t("minecraftTab.switchAndReinstall")}
         pending={sw.isPending}
         error={sw.error}

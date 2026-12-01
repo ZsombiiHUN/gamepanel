@@ -13,7 +13,11 @@ export function ThemeSwitch() {
   const { t } = useTranslation();
   const [pref, setPref] = useTheme();
   return (
-    <div role="group" aria-label={t("themeSwitch.theme")} className="inline-flex rounded-lg border border-line p-0.5">
+    <div
+      role="group"
+      aria-label={t("themeSwitch.theme")}
+      className="inline-flex rounded-lg border border-line p-0.5"
+    >
       {OPTIONS.map(({ value, Icon }) => {
         const label = t(`themeSwitch.${value}`);
         return (

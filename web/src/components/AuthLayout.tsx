@@ -5,7 +5,15 @@ import { useTranslation } from "react-i18next";
 import { usePanelName } from "../hooks/usePanelName";
 
 /** The two-column frame of the sign-in, sign-up and password pages. */
-export function AuthLayout({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
+export function AuthLayout({
+  title,
+  sub,
+  children,
+}: {
+  title: string;
+  sub: ReactNode;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const name = usePanelName();
   return (
@@ -25,7 +33,10 @@ export function AuthLayout({ title, sub, children }: { title: string; sub: React
           {children}
         </div>
       </main>
-      <aside aria-hidden className="relative hidden overflow-hidden border-l border-line bg-side lg:block">
+      <aside
+        aria-hidden
+        className="relative hidden overflow-hidden border-l border-line bg-side lg:block"
+      >
         <div className="absolute inset-0 grid place-content-center gap-5 p-12">
           <div className="grid grid-cols-4 gap-5">
             {ICONS.map((n) => (
@@ -36,7 +47,9 @@ export function AuthLayout({ title, sub, children }: { title: string; sub: React
           </div>
         </div>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-side via-side/90 to-transparent p-12 pt-24">
-          <p className="h-display max-w-md text-2xl leading-snug text-zinc-100">{t("authLayout.gameServersWithoutThePanel")}</p>
+          <p className="h-display max-w-md text-2xl leading-snug text-zinc-100">
+            {t("authLayout.gameServersWithoutThePanel")}
+          </p>
         </div>
       </aside>
     </div>

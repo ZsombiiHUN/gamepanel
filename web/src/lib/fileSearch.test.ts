@@ -26,7 +26,11 @@ const mc = {
 describe("searchFiles", () => {
   it("finds matches in nested folders, with full paths", async () => {
     const r = await searchFiles(tree(mc), "/", "config");
-    expect(r.hits.map((h) => h.path)).toEqual(["/config", "/plugins/Essentials/config.yml", "/plugins/WorldEdit/config.yml"]);
+    expect(r.hits.map((h) => h.path)).toEqual([
+      "/config",
+      "/plugins/Essentials/config.yml",
+      "/plugins/WorldEdit/config.yml",
+    ]);
     expect(r.truncated).toBe(false);
   });
   it("is case-insensitive and trims the query", async () => {
@@ -44,7 +48,10 @@ describe("searchFiles", () => {
   });
   it("searches only below the starting folder", async () => {
     const r = await searchFiles(tree(mc), "/plugins", "config");
-    expect(r.hits.map((h) => h.path)).toEqual(["/plugins/Essentials/config.yml", "/plugins/WorldEdit/config.yml"]);
+    expect(r.hits.map((h) => h.path)).toEqual([
+      "/plugins/Essentials/config.yml",
+      "/plugins/WorldEdit/config.yml",
+    ]);
   });
   it("returns nothing, without listing anything, for a blank query", async () => {
     const list = tree(mc);

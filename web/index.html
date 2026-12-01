@@ -11,7 +11,9 @@
         try {
           pref = localStorage.getItem("gp-theme") || "system";
         } catch (e) {}
-        var light = pref === "light" || (pref === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
+        var light =
+          pref === "light" ||
+          (pref === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
         document.documentElement.dataset.theme = light ? "light" : "dark";
       })();
     </script>

@@ -24,7 +24,10 @@ test("a link with a status filter opens already filtered", async ({ page, panel 
   await panel.power(s.uuid, "start");
   await panel.waitFor(s.uuid, "running");
   await page.goto("/?status=running");
-  await expect(page.getByRole("button", { name: /^Running/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Running/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(page.getByRole("main").getByRole("link", { name: s.name })).toBeVisible();
   await expect(page.getByRole("main").getByRole("link", { name: "Skyblock" })).toHaveCount(0);
 });
@@ -41,7 +44,10 @@ test("Back undoes opening a folder", async ({ page, panel }) => {
   await expect(page).not.toHaveURL(/dir=/);
 });
 
-test("a folder link opens that folder, and a reload keeps the file search", async ({ page, panel }) => {
+test("a folder link opens that folder, and a reload keeps the file search", async ({
+  page,
+  panel,
+}) => {
   const s = await panel.createServer(unique("Url deep"));
   await panel.writeFile(s.uuid, "plugins/Essentials/config.yml", "x: 1\n");
   await page.goto(`/servers/${s.uuid}?tab=files&dir=/plugins`);

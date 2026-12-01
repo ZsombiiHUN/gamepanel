@@ -38,10 +38,14 @@ export function detectProblem(line: string): Problem | null {
   if (m) return { kind: "java", need: Number(m[1]), have: Number(m[2]) };
   // "...compiled by a more recent version of the Java Runtime (class file version 65.0), this version of the
   // Java Runtime only recognizes class file versions up to 61.0"
-  m = /class file version (\d+)\.\d+\), this version of the Java Runtime only recognizes class file versions up to (\d+)/.exec(l);
+  m =
+    /class file version (\d+)\.\d+\), this version of the Java Runtime only recognizes class file versions up to (\d+)/.exec(
+      l,
+    );
   if (m) return { kind: "java", need: Number(m[1]) - 44, have: Number(m[2]) - 44 };
   m = /class file version (\d+)\.\d+/.exec(l);
-  if (m && /UnsupportedClassVersionError|more recent version of the Java/.test(l)) return { kind: "java", need: Number(m[1]) - 44 };
+  if (m && /UnsupportedClassVersionError|more recent version of the Java/.test(l))
+    return { kind: "java", need: Number(m[1]) - 44 };
   return null;
 }
 
@@ -55,7 +59,10 @@ export function javaOf(img: { label: string; image: string }): number | null {
 }
 
 /** The image to switch to for Java `need`: the oldest one that is new enough (closest to what the game expects). */
-export function pickJavaImage<T extends { label: string; image: string }>(images: readonly T[], need: number): T | null {
+export function pickJavaImage<T extends { label: string; image: string }>(
+  images: readonly T[],
+  need: number,
+): T | null {
   let best: { img: T; v: number } | null = null;
   for (const img of images) {
     const v = javaOf(img);
@@ -121,7 +128,8 @@ function escapeValue(v: string): string {
     else if (ch === "=" || ch === ":" || ch === "#" || ch === "!") out += "\\" + ch;
     else if (c > 0x7e || c < 0x20) {
       // Old servers read the file as Latin-1; \u escapes work everywhere.
-      for (const unit of ch.split("").map((u) => u.charCodeAt(0))) out += "\\u" + unit.toString(16).padStart(4, "0");
+      for (const unit of ch.split("").map((u) => u.charCodeAt(0)))
+        out += "\\u" + unit.toString(16).padStart(4, "0");
     } else out += ch;
   }
   return out.startsWith(" ") ? "\\" + out : out;
@@ -414,12 +422,16 @@ export function checkField(f: PropField, v: string): string | null {
   if (f.type === "number") {
     if (!/^-?\d+$/.test(v.trim())) return i18n.t("minecraftProps.check.wholeNumber");
     const n = Number(v);
-    if (f.min !== undefined && n < f.min) return i18n.t("minecraftProps.check.atLeast", { min: f.min });
-    if (f.max !== undefined && n > f.max) return i18n.t("minecraftProps.check.atMost", { max: f.max });
+    if (f.min !== undefined && n < f.min)
+      return i18n.t("minecraftProps.check.atLeast", { min: f.min });
+    if (f.max !== undefined && n > f.max)
+      return i18n.t("minecraftProps.check.atMost", { max: f.max });
   }
   if (f.type === "text" && v.length > 1024) return i18n.t("minecraftProps.check.tooLong");
   if (f.type === "text" && v.split("\n").length > (f.lines ?? 1))
-    return f.lines ? i18n.t("minecraftProps.check.maxLines", { count: f.lines }) : i18n.t("minecraftProps.check.oneLine");
+    return f.lines
+      ? i18n.t("minecraftProps.check.maxLines", { count: f.lines })
+      : i18n.t("minecraftProps.check.oneLine");
   return null;
 }
 
@@ -468,7 +480,8 @@ export function motdLines(text: string): Segment[][] {
         const code = line.charAt(i + 1).toLowerCase();
         if (code in MC_COLORS || "klmnor".includes(code)) {
           push();
-          const base: Segment = code in MC_COLORS || code === "r" ? { text: "" } : { ...cur, text: "" };
+          const base: Segment =
+            code in MC_COLORS || code === "r" ? { text: "" } : { ...cur, text: "" };
           if (code in MC_COLORS) base.color = MC_COLORS[code];
           if (code === "k") base.obfuscated = true;
           if (code === "l") base.bold = true;
@@ -528,7 +541,12 @@ export function parseList<T>(text: string | undefined): T[] {
 }
 
 /** The console command that changes a list while the server runs. */
-export function listCommand(kind: ListKind, action: "add" | "remove", who: string, reason?: string): string {
+export function listCommand(
+  kind: ListKind,
+  action: "add" | "remove",
+  who: string,
+  reason?: string,
+): string {
   const r = reason?.trim() ? ` ${reason.trim()}` : "";
   switch (kind) {
     case "whitelist":
@@ -549,7 +567,8 @@ export function mcDate(d = new Date()): string {
 }
 
 export const isPlayerName = (s: string) => /^[A-Za-z0-9_]{1,16}$/.test(s);
-export const isIP = (s: string) => /^(\d{1,3}\.){3}\d{1,3}$/.test(s) || /^[0-9a-fA-F:]+:[0-9a-fA-F:]*$/.test(s);
+export const isIP = (s: string) =>
+  /^(\d{1,3}\.){3}\d{1,3}$/.test(s) || /^[0-9a-fA-F:]+:[0-9a-fA-F:]*$/.test(s);
 
 /** Folders a world named `level` spreads over (Vanilla keeps the other dimensions inside it). */
 export function worldFolders(level: string): string[] {

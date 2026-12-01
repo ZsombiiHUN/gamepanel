@@ -29,7 +29,8 @@ export function ServerHeader({
   const { t } = useTranslation();
   const uuid = s.uuid;
   const power = useMutation({
-    mutationFn: (action: PowerAction) => call(api.POST("/servers/{uuid}/power", { params: { path: { uuid } }, body: { action } })),
+    mutationFn: (action: PowerAction) =>
+      call(api.POST("/servers/{uuid}/power", { params: { path: { uuid } }, body: { action } })),
     meta: invalidates(keys.server(uuid)),
     onSuccess: (_data, action) => toast.success(t(`toast.${action}`)),
   });
@@ -59,11 +60,19 @@ export function ServerHeader({
       type="button"
       className={`btn ${extra}`}
       disabled={
-        power.isPending || sentIn !== null || !s.node_online || !can("power") || (notReady && (action === "start" || action === "restart"))
+        power.isPending ||
+        sentIn !== null ||
+        !s.node_online ||
+        !can("power") ||
+        (notReady && (action === "start" || action === "restart"))
       }
       onClick={() => send(action)}
     >
-      {power.isPending && power.variables === action ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icon}
+      {power.isPending && power.variables === action ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      ) : (
+        icon
+      )}
       {label}
     </button>
   );
@@ -83,14 +92,28 @@ export function ServerHeader({
             <CopyChip text={String(s.port)} label={t("serverHeader.portPort", { port: s.port })} />
             <OnlineDot online={s.node_online} label={t("common.node")} />
             <span aria-live="polite" className="text-xs text-zinc-500">
-              {t("serverHeader.live", { status: wsStatus === "open" ? t("serverHeader.connected") : wsStatus })}
+              {t("serverHeader.live", {
+                status: wsStatus === "open" ? t("serverHeader.connected") : wsStatus,
+              })}
             </span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!running && btn("start", t("common.start"), <Play className="h-4 w-4" aria-hidden />, "btn-primary")}
-          {running && btn("restart", t("common.restart"), <RotateCw className="h-4 w-4 !text-warn" aria-hidden />)}
-          {running && btn("stop", t("common.stop"), <Square className="h-4 w-4 !text-bad" aria-hidden />)}
+          {!running &&
+            btn(
+              "start",
+              t("common.start"),
+              <Play className="h-4 w-4" aria-hidden />,
+              "btn-primary",
+            )}
+          {running &&
+            btn(
+              "restart",
+              t("common.restart"),
+              <RotateCw className="h-4 w-4 !text-warn" aria-hidden />,
+            )}
+          {running &&
+            btn("stop", t("common.stop"), <Square className="h-4 w-4 !text-bad" aria-hidden />)}
           <MoreMenu>
             <button
               type="button"
@@ -123,8 +146,13 @@ export function ServerHeader({
         </div>
       </header>
       {s.suspended && (
-        <p role="status" className="mt-4 rounded-xl border border-bad/40 bg-bad-bg px-4 py-3 text-sm text-bad-text">
-          {can("owner") && s.permissions.length > 0 ? t("serverHeader.thisServerIsSuspendedIt") : t("serverHeader.thisServerIsSuspendedSo")}
+        <p
+          role="status"
+          className="mt-4 rounded-xl border border-bad/40 bg-bad-bg px-4 py-3 text-sm text-bad-text"
+        >
+          {can("owner") && s.permissions.length > 0
+            ? t("serverHeader.thisServerIsSuspendedIt")
+            : t("serverHeader.thisServerIsSuspendedSo")}
         </p>
       )}
       <ErrorBox error={power.error ?? reinstall.error} />
@@ -150,7 +178,11 @@ function CopyChip({ text, label }: { text: string; label: string }) {
       }}
     >
       {label}
-      {done ? <Check className="h-3.5 w-3.5 text-good" aria-hidden /> : <Copy className="h-3.5 w-3.5 text-zinc-500" aria-hidden />}
+      {done ? (
+        <Check className="h-3.5 w-3.5 text-good" aria-hidden />
+      ) : (
+        <Copy className="h-3.5 w-3.5 text-zinc-500" aria-hidden />
+      )}
       <span className="sr-only" aria-live="polite">
         {done ? t("common.copied") : ""}
       </span>
@@ -165,7 +197,11 @@ function MoreMenu({ children }: { children: React.ReactNode }) {
     // Choosing an item closes the menu. Items are buttons, so Enter and Space
     // reach this as clicks too.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <details ref={menuRef} className="relative" onClick={(e) => (e.target as HTMLElement).closest("[role=menuitem]") && closeMenu()}>
+    <details
+      ref={menuRef}
+      className="relative"
+      onClick={(e) => (e.target as HTMLElement).closest("[role=menuitem]") && closeMenu()}
+    >
       <summary
         className="btn !w-9 cursor-pointer list-none !px-0 [&::-webkit-details-marker]:hidden"
         aria-label={t("serverHeader.moreActions")}

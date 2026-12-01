@@ -47,14 +47,18 @@ describe("matchesServer", () => {
 
 describe("sortServers", () => {
   it("is alphabetical, ignoring case", () => {
-    expect(sortServers([{ name: "b" }, { name: "A" }, { name: "c" }]).map((x) => x.name)).toEqual(["A", "b", "c"]);
+    expect(sortServers([{ name: "b" }, { name: "A" }, { name: "c" }]).map((x) => x.name)).toEqual([
+      "A",
+      "b",
+      "c",
+    ]);
   });
   it("orders numbers naturally", () => {
-    expect(sortServers([{ name: "Server 10" }, { name: "Server 2" }, { name: "Server 1" }]).map((x) => x.name)).toEqual([
-      "Server 1",
-      "Server 2",
-      "Server 10",
-    ]);
+    expect(
+      sortServers([{ name: "Server 10" }, { name: "Server 2" }, { name: "Server 1" }]).map(
+        (x) => x.name,
+      ),
+    ).toEqual(["Server 1", "Server 2", "Server 10"]);
   });
   it("does not mutate its input", () => {
     const input = [{ name: "b" }, { name: "a" }];
@@ -87,7 +91,12 @@ describe("groups", () => {
   ])("%s is in %s", (state, group) => expect(groupOf(state)).toBe(group));
 
   it("counts and summarizes, skipping empty groups", () => {
-    const list = [{ state: "running" }, { state: "offline" }, { state: "offline" }, { state: "install_failed" }];
+    const list = [
+      { state: "running" },
+      { state: "offline" },
+      { state: "offline" },
+      { state: "install_failed" },
+    ];
     expect(countGroups(list)).toEqual({ running: 1, stopped: 2, busy: 0, problem: 1 });
     expect(summarize(list)).toBe("1 running, 1 need attention, 2 stopped");
     expect(summarize([])).toBe("");

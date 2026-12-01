@@ -52,12 +52,22 @@ describe("BackupsTab restores", () => {
     expect(screen.queryByText(/restored\./i)).not.toBeInTheDocument();
     // One restore at a time.
     expect(screen.getByRole("button", { name: "Restore nightly" })).toBeDisabled();
-    expect(api.callsTo(`POST /api/servers/${srv.uuid}/backups/b-nightly/restore`).map((c) => c.body)).toEqual([{ truncate: false }]);
+    expect(
+      api.callsTo(`POST /api/servers/${srv.uuid}/backups/b-nightly/restore`).map((c) => c.body),
+    ).toEqual([{ truncate: false }]);
   });
 
   it("shows why a restore failed", async () => {
-    setup([backup({ name: "big", restore_status: "failed", restore_error: "restoring this backup would exceed the server's disk limit" })]);
-    expect(await screen.findByText(/Restore failed: restoring this backup would exceed/)).toBeInTheDocument();
+    setup([
+      backup({
+        name: "big",
+        restore_status: "failed",
+        restore_error: "restoring this backup would exceed the server's disk limit",
+      }),
+    ]);
+    expect(
+      await screen.findByText(/Restore failed: restoring this backup would exceed/),
+    ).toBeInTheDocument();
   });
 
   it("shows when a restore finished", async () => {
@@ -69,7 +79,10 @@ describe("BackupsTab restores", () => {
 describe("BackupsTab downloads", () => {
   it("links finished backups for people who may download them, and marks S3 ones", async () => {
     srv.permissions = [...srv.permissions, "backups.download"];
-    setup([backup({ name: "nightly", disk: "s3" }), backup({ name: "running", status: "running" })]);
+    setup([
+      backup({ name: "nightly", disk: "s3" }),
+      backup({ name: "running", status: "running" }),
+    ]);
     expect(await screen.findByRole("link", { name: "Download nightly" })).toHaveAttribute(
       "href",
       `/api/servers/${srv.uuid}/backups/b-nightly/download`,

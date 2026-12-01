@@ -14,12 +14,14 @@ export interface Ready {
 
 /** This worker's panel's ready file and saved cookies (see slots.ts). */
 export const STATE = stateDir(SLOT);
-export const readState = () => JSON.parse(fs.readFileSync(path.join(STATE, "ready.json"), "utf8")) as Ready;
+export const readState = () =>
+  JSON.parse(fs.readFileSync(path.join(STATE, "ready.json"), "utf8")) as Ready;
 export const ANONYMOUS = { cookies: [], origins: [] };
 
 let seq = 0;
 /** A name no other test (or earlier run in the same panel) has used. */
-export const unique = (prefix: string) => `${prefix} ${Date.now().toString(36)}${(seq++).toString(36)}`;
+export const unique = (prefix: string) =>
+  `${prefix} ${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 export class Panel {
   private created: string[] = [];
@@ -36,7 +38,9 @@ export class Panel {
   /** Removes every server this test created, so tests that count or list servers see only the seeded ones. */
   async cleanup() {
     for (const uuid of this.created.splice(0)) {
-      await this.api.post(`/api/servers/${uuid}/power`, { data: { action: "kill" } }).catch(() => undefined);
+      await this.api
+        .post(`/api/servers/${uuid}/power`, { data: { action: "kill" } })
+        .catch(() => undefined);
       await expect
         .poll(() => this.state(uuid), { timeout: 10_000 })
         .not.toMatch(/^(running|starting|stopping)$/)
@@ -59,9 +63,18 @@ export class Panel {
   }
 
   /** Creates a throwaway server, so a test can start, edit or delete it without disturbing the shared ones. */
-  async createServer(name = unique("Test server"), opts: { egg?: string; memory_mb?: number } = {}) {
+  async createServer(
+    name = unique("Test server"),
+    opts: { egg?: string; memory_mb?: number } = {},
+  ) {
     const res = await this.api.post("/api/servers", {
-      data: { name, node_id: this.ready.node_id, egg_id: await this.eggId(opts.egg), memory_mb: opts.memory_mb ?? 256, disk_mb: 1024 },
+      data: {
+        name,
+        node_id: this.ready.node_id,
+        egg_id: await this.eggId(opts.egg),
+        memory_mb: opts.memory_mb ?? 256,
+        disk_mb: 1024,
+      },
     });
     expect(res.status(), await res.text()).toBe(201);
     const s = (await res.json()) as { uuid: string; port: number };
@@ -82,11 +95,15 @@ export class Panel {
   }
 
   async writeFile(uuid: string, filePath: string, content = "x: 1\n") {
-    const res = await this.api.put(`/api/servers/${uuid}/files/content`, { data: { path: filePath, content } });
+    const res = await this.api.put(`/api/servers/${uuid}/files/content`, {
+      data: { path: filePath, content },
+    });
     expect(res.status(), await res.text()).toBe(204);
   }
   async readFile(uuid: string, filePath: string): Promise<string> {
-    const res = await this.api.get(`/api/servers/${uuid}/files/content`, { params: { path: filePath } });
+    const res = await this.api.get(`/api/servers/${uuid}/files/content`, {
+      params: { path: filePath },
+    });
     return ((await res.json()) as { content: string }).content;
   }
 }
@@ -165,7 +182,10 @@ export async function settled(page: Page, quietMs = 150, timeoutMs = 10_000) {
   await page.waitForLoadState("load");
   const deadline = Date.now() + timeoutMs;
   while (n.inFlight.size > 0 || Date.now() - n.last < quietMs) {
-    if (Date.now() > deadline) throw new Error(`the page kept loading for ${timeoutMs}ms (${n.inFlight.size} requests in flight)`);
+    if (Date.now() > deadline)
+      throw new Error(
+        `the page kept loading for ${timeoutMs}ms (${n.inFlight.size} requests in flight)`,
+      );
     await page.waitForTimeout(25);
   }
 }

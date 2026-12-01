@@ -22,8 +22,13 @@ async function signIn(slot: number) {
     ["user", ready.user],
   ] as const) {
     const ctx = await request.newContext({ baseURL: panelURL(slot) });
-    const res = await ctx.post("/api/auth/login", { data: { email: who.email, password: who.password } });
-    if (!res.ok()) throw new Error(`sign in as ${name} on panel ${slot} failed: ${res.status()} ${await res.text()}`);
+    const res = await ctx.post("/api/auth/login", {
+      data: { email: who.email, password: who.password },
+    });
+    if (!res.ok())
+      throw new Error(
+        `sign in as ${name} on panel ${slot} failed: ${res.status()} ${await res.text()}`,
+      );
     await ctx.storageState({ path: path.join(dir, `${name}.json`) });
     await ctx.dispose();
   }

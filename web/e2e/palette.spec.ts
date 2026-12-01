@@ -1,8 +1,11 @@
 import { expect, openMenuIfDrawer, shellReady, test } from "./support";
 
-const box = (page: import("@playwright/test").Page) => page.getByRole("combobox", { name: "Search servers and pages" });
+const box = (page: import("@playwright/test").Page) =>
+  page.getByRole("combobox", { name: "Search servers and pages" });
 
-test("Ctrl+K opens the quick switcher with focus in the box, and Escape closes it", async ({ page }) => {
+test("Ctrl+K opens the quick switcher with focus in the box, and Escape closes it", async ({
+  page,
+}) => {
   await page.goto("/");
   await shellReady(page);
   await page.keyboard.press("Control+k");
@@ -66,7 +69,9 @@ test("on a server it offers that server's tabs", async ({ page, panel }) => {
   await expect(page).toHaveURL(/tab=backups/);
 });
 
-test("the Search button in the sidebar opens it, and Esc returns focus to where you were", async ({ page }) => {
+test("the Search button in the sidebar opens it, and Esc returns focus to where you were", async ({
+  page,
+}) => {
   await page.goto("/");
   await openMenuIfDrawer(page);
   const trigger = page.getByRole("button", { name: "Search servers and pages" });

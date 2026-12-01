@@ -3,7 +3,19 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { HardDrive, Loader2, Plus, Settings2, Trash2, X } from "lucide-react";
 import { api, call, type components } from "../api/client";
 import { invalidates, keys, locationsQuery, nodesQuery, serversQuery } from "../api/queries";
-import { ConfirmDialog, CopyButton, Empty, ErrorBox, Field, Meter, PageHeader, Pill, Section, ServerIcon, Spinner } from "../components/ui";
+import {
+  ConfirmDialog,
+  CopyButton,
+  Empty,
+  ErrorBox,
+  Field,
+  Meter,
+  PageHeader,
+  Pill,
+  Section,
+  ServerIcon,
+  Spinner,
+} from "../components/ui";
 import { useTranslation } from "react-i18next";
 import { locationLabel, NodeLocationForm } from "./NodeLocationForm";
 
@@ -15,14 +27,22 @@ export function NodesPage() {
   const servers = useQuery(serversQuery);
   const locations = useQuery(locationsQuery);
   const byNode = new Map<number, { uuid: string; name: string }[]>();
-  for (const sv of servers.data ?? []) byNode.set(sv.node_id, [...(byNode.get(sv.node_id) ?? []), sv]);
+  for (const sv of servers.data ?? [])
+    byNode.set(sv.node_id, [...(byNode.get(sv.node_id) ?? []), sv]);
   const [name, setName] = useState("");
   const [start, setStart] = useState(25565);
   const [end, setEnd] = useState(25665);
   const [capMem, setCapMem] = useState("0");
   const [capDisk, setCapDisk] = useState("0");
   const [capOver, setCapOver] = useState("0");
-  const [editing, setEditing] = useState<{ id: number; mem: string; disk: string; over: string; host: string; port: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: number;
+    mem: string;
+    disk: string;
+    over: string;
+    host: string;
+    port: string;
+  } | null>(null);
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<{ name: string; token: string } | null>(null);
   const [toDelete, setToDelete] = useState<NodeView | null>(null);
@@ -53,7 +73,11 @@ export function NodesPage() {
       call(
         api.PUT("/nodes/{id}/capacity", {
           params: { path: { id: v.id } },
-          body: { memory_mb: Number(v.mem) || 0, disk_mb: Number(v.disk) || 0, overallocate_pct: Number(v.over) || 0 },
+          body: {
+            memory_mb: Number(v.mem) || 0,
+            disk_mb: Number(v.disk) || 0,
+            overallocate_pct: Number(v.over) || 0,
+          },
         }),
       ),
     meta: invalidates(keys.nodes),
@@ -63,11 +87,17 @@ export function NodesPage() {
   });
   const saveSftp = useMutation({
     mutationFn: (v: { id: number; host: string; port: string }) =>
-      call(api.PUT("/nodes/{id}/sftp", { params: { path: { id: v.id } }, body: { host: v.host.trim(), port: Number(v.port) || 0 } })),
+      call(
+        api.PUT("/nodes/{id}/sftp", {
+          params: { path: { id: v.id } },
+          body: { host: v.host.trim(), port: Number(v.port) || 0 },
+        }),
+      ),
     meta: invalidates(keys.nodes),
   });
   const removeUnknown = useMutation({
-    mutationFn: (v: { id: number; uuid: string }) => call(api.DELETE("/nodes/{id}/unknown/{uuid}", { params: { path: v } })),
+    mutationFn: (v: { id: number; uuid: string }) =>
+      call(api.DELETE("/nodes/{id}/unknown/{uuid}", { params: { path: v } })),
     meta: invalidates(keys.nodes),
   });
   const del = useMutation({
@@ -86,7 +116,8 @@ export function NodesPage() {
   const envLine = created ? `GAMEPANEL_NODE_TOKEN=${created.token}` : "";
 
   const pct = (used: number, cap: number) => (cap > 0 ? (used / cap) * 100 : null);
-  const fmt = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0)} GB` : `${mb} MB`);
+  const fmt = (mb: number) =>
+    mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0)} GB` : `${mb} MB`;
 
   return (
     <div>
@@ -94,8 +125,17 @@ export function NodesPage() {
         title={t("nodesPage.nodes")}
         sub={t("nodesPage.machinesThatRunYourGame")}
         actions={
-          <button type="button" className="btn btn-primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            {adding ? <X className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}{" "}
+          <button
+            type="button"
+            className="btn btn-primary"
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
+          >
+            {adding ? (
+              <X className="h-4 w-4" aria-hidden />
+            ) : (
+              <Plus className="h-4 w-4" aria-hidden />
+            )}{" "}
             {adding ? t("common.cancel") : t("nodesPage.addNode")}
           </button>
         }
@@ -103,7 +143,11 @@ export function NodesPage() {
 
       <div className="space-y-5">
         {created && (
-          <section role="alert" aria-labelledby="token-h" className="rounded-xl border border-warn/30 bg-warn-bg p-5">
+          <section
+            role="alert"
+            aria-labelledby="token-h"
+            className="rounded-xl border border-warn/30 bg-warn-bg p-5"
+          >
             <h2 id="token-h" className="text-[15px] font-semibold text-warn-text">
               {t("nodesPage.created", { name: created.name })}
             </h2>
@@ -135,7 +179,11 @@ export function NodesPage() {
                 <>
                   <span>{t("nodesPage.serversOnThisNodeGet")}</span>
                   <button type="submit" className="btn btn-primary" disabled={create.isPending}>
-                    {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}{" "}
+                    {create.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    ) : (
+                      <Plus className="h-4 w-4" aria-hidden />
+                    )}{" "}
                     {t("nodesPage.createNode")}
                   </button>
                 </>
@@ -188,12 +236,26 @@ export function NodesPage() {
                 <span className="hidden sm:block" />
                 <Field label={t("nodesPage.memoryCapacityMb")} hint={t("nodesPage.0NotTracked")}>
                   {(id) => (
-                    <input id={id} className="input" type="number" min={0} value={capMem} onChange={(e) => setCapMem(e.target.value)} />
+                    <input
+                      id={id}
+                      className="input"
+                      type="number"
+                      min={0}
+                      value={capMem}
+                      onChange={(e) => setCapMem(e.target.value)}
+                    />
                   )}
                 </Field>
                 <Field label={t("nodesPage.diskCapacityMb")} hint={t("nodesPage.0NotTracked")}>
                   {(id) => (
-                    <input id={id} className="input" type="number" min={0} value={capDisk} onChange={(e) => setCapDisk(e.target.value)} />
+                    <input
+                      id={id}
+                      className="input"
+                      type="number"
+                      min={0}
+                      value={capDisk}
+                      onChange={(e) => setCapDisk(e.target.value)}
+                    />
                   )}
                 </Field>
                 <Field label={t("nodesPage.overAllocate")} hint={t("nodesPage.limitsMayAddUpTo")}>
@@ -220,7 +282,10 @@ export function NodesPage() {
         {nodes.isPending && <Spinner />}
         <ErrorBox error={nodes.error} />
         {nodes.data?.length === 0 && !adding && (
-          <Empty icon={<HardDrive className="h-5 w-5" aria-hidden />} title={t("nodesPage.noNodesYet")}>
+          <Empty
+            icon={<HardDrive className="h-5 w-5" aria-hidden />}
+            title={t("nodesPage.noNodesYet")}
+          >
             {t("nodesPage.addANodeThenStart")}
           </Empty>
         )}
@@ -229,7 +294,10 @@ export function NodesPage() {
           {nodes.data?.map((n) => {
             const open = editing?.id === n.id;
             return (
-              <li key={n.id} className={`flex flex-col rounded-xl border bg-zinc-900 p-4 ${n.online ? "border-line" : "border-bad/30"}`}>
+              <li
+                key={n.id}
+                className={`flex flex-col rounded-xl border bg-zinc-900 p-4 ${n.online ? "border-line" : "border-bad/30"}`}
+              >
                 <div className="flex items-start gap-3">
                   <div className="grid h-9 w-9 shrink-0 place-content-center rounded-lg border border-line bg-thead text-zinc-400">
                     <HardDrive className="h-4 w-4" aria-hidden />
@@ -240,7 +308,10 @@ export function NodesPage() {
                         {n.name} <span className="font-normal text-zinc-500">#{n.id}</span>
                       </span>
                       <Pill tone={n.online ? "good" : "bad"}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${n.online ? "bg-good" : "bg-bad"}`} aria-hidden />
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${n.online ? "bg-good" : "bg-bad"}`}
+                          aria-hidden
+                        />
                         {n.online ? t("common.online") : t("common.offline")}
                         <span className="sr-only"> {t("nodesPage.daemon")}</span>
                       </Pill>
@@ -250,13 +321,18 @@ export function NodesPage() {
                         <>
                           <span>
                             {t("nodesPage.inLocation", {
-                              location: locationLabel(locations.data?.find((l) => l.id === n.location_id)) ?? `#${n.location_id}`,
+                              location:
+                                locationLabel(
+                                  locations.data?.find((l) => l.id === n.location_id),
+                                ) ?? `#${n.location_id}`,
                             })}
                           </span>
                           <span aria-hidden>·</span>
                         </>
                       )}
-                      <span className="font-mono">{t("nodesPage.ports", { from: n.port_start, to: n.port_end })}</span>
+                      <span className="font-mono">
+                        {t("nodesPage.ports", { from: n.port_start, to: n.port_end })}
+                      </span>
                       <span aria-hidden>·</span>
                       <span title={t("nodesPage.whereSftpClientsConnect")}>
                         {t("nodesPage.sftp")}{" "}
@@ -330,20 +406,36 @@ export function NodesPage() {
                   <span className={(byNode.get(n.id)?.length ?? 0) > 0 ? "ml-1" : undefined}>
                     {(() => {
                       const c = byNode.get(n.id)?.length ?? 0;
-                      return c === 0 ? t("nodesPage.noServers") : t("appShell.servers", { count: c });
+                      return c === 0
+                        ? t("nodesPage.noServers")
+                        : t("appShell.servers", { count: c });
                     })()}
                   </span>
-                  {n.version && <span className="ml-auto font-mono text-xs">{t("nodesPage.daemonVersion", { version: n.version })}</span>}
+                  {n.version && (
+                    <span className="ml-auto font-mono text-xs">
+                      {t("nodesPage.daemonVersion", { version: n.version })}
+                    </span>
+                  )}
                 </div>
                 {n.version_mismatch && (
-                  <div role="status" className="mt-5 rounded-xl border border-warn/30 bg-warn-bg p-4 text-sm text-warn-text">
-                    <p className="font-medium">{t("nodesPage.versionMismatch", { version: n.version })}</p>
+                  <div
+                    role="status"
+                    className="mt-5 rounded-xl border border-warn/30 bg-warn-bg p-4 text-sm text-warn-text"
+                  >
+                    <p className="font-medium">
+                      {t("nodesPage.versionMismatch", { version: n.version })}
+                    </p>
                     <p className="mt-1">{t("nodesPage.upgradeTogether")}</p>
                   </div>
                 )}
                 {n.unknown_servers.length > 0 && (
-                  <div role="status" className="mt-5 rounded-xl border border-warn/30 bg-warn-bg p-4 text-sm text-warn-text">
-                    <p className="font-medium">{t("nodesPage.unknownServers", { count: n.unknown_servers.length })}</p>
+                  <div
+                    role="status"
+                    className="mt-5 rounded-xl border border-warn/30 bg-warn-bg p-4 text-sm text-warn-text"
+                  >
+                    <p className="font-medium">
+                      {t("nodesPage.unknownServers", { count: n.unknown_servers.length })}
+                    </p>
                     <p className="mt-1 text-warn-text">{t("nodesPage.leftBehindByADelete")}</p>
                     <ul className="mt-3 space-y-2">
                       {n.unknown_servers.map((uuid) => (
@@ -353,10 +445,15 @@ export function NodesPage() {
                             type="button"
                             className="btn btn-danger !py-1 text-xs"
                             disabled={removeUnknown.isPending || !n.online}
-                            title={n.online ? t("nodesPage.deleteItsContainerAndFiles") : t("nodesPage.theNodeIsOffline")}
+                            title={
+                              n.online
+                                ? t("nodesPage.deleteItsContainerAndFiles")
+                                : t("nodesPage.theNodeIsOffline")
+                            }
                             onClick={() =>
-                              window.confirm(t("nodesPage.confirmRemoveUnknown", { uuid, node: n.name })) &&
-                              removeUnknown.mutate({ id: n.id, uuid })
+                              window.confirm(
+                                t("nodesPage.confirmRemoveUnknown", { uuid, node: n.name }),
+                              ) && removeUnknown.mutate({ id: n.id, uuid })
                             }
                           >
                             {t("common.remove")}
@@ -418,7 +515,9 @@ export function NodesPage() {
                         )}
                       </Field>
                     </div>
-                    <p className="text-xs text-zinc-500">{t("nodesPage.existingServersAreNotChanged")}</p>
+                    <p className="text-xs text-zinc-500">
+                      {t("nodesPage.existingServersAreNotChanged")}
+                    </p>
                     <ErrorBox error={saveCap.error} />
                     <button type="submit" className="btn btn-primary" disabled={saveCap.isPending}>
                       {t("nodesPage.saveCapacity")}
@@ -435,7 +534,10 @@ export function NodesPage() {
                   >
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div className="sm:col-span-2">
-                        <Field label={t("nodesPage.sftpHost")} hint={t("nodesPage.hostNameOrIpAddress")}>
+                        <Field
+                          label={t("nodesPage.sftpHost")}
+                          hint={t("nodesPage.hostNameOrIpAddress")}
+                        >
                           {(id) => (
                             <input
                               id={id}
@@ -448,7 +550,10 @@ export function NodesPage() {
                           )}
                         </Field>
                       </div>
-                      <Field label={t("nodesPage.sftpPort2")} hint={t("nodesPage.emptyWhatTheDaemonListens")}>
+                      <Field
+                        label={t("nodesPage.sftpPort2")}
+                        hint={t("nodesPage.emptyWhatTheDaemonListens")}
+                      >
                         {(id) => (
                           <input
                             id={id}
@@ -465,7 +570,11 @@ export function NodesPage() {
                     </div>
                     <ErrorBox error={saveSftp.error} />
                     <div className="flex items-center gap-3">
-                      <button type="submit" className="btn btn-primary" disabled={saveSftp.isPending}>
+                      <button
+                        type="submit"
+                        className="btn btn-primary"
+                        disabled={saveSftp.isPending}
+                      >
                         {t("nodesPage.saveSftpAddress")}
                       </button>
                       {saveSftp.isSuccess && (

@@ -55,7 +55,11 @@ function SetupClosed() {
     <div className="mx-auto max-w-md space-y-4 px-6 pt-24">
       <h1 className="h-display text-2xl">{t("setupPage.alreadySetUp")}</h1>
       <p className="text-sm text-zinc-400">{t("setupPage.alreadySetUpText")}</p>
-      <button type="button" className="btn btn-primary" onClick={() => void navigate({ to: "/login" })}>
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={() => void navigate({ to: "/login" })}
+      >
         {t("common.signIn")}
       </button>
     </div>
@@ -69,7 +73,10 @@ function Wizard({ settings, templates }: { settings: SettingMap; templates: Temp
   const [done, setDone] = useState<Finished | null>(null);
   const [localError, setLocalError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  const locked = useMemo(() => new Set(Object.values(settings).flatMap((s) => (s?.locked ? [s.key] : []))), [settings]);
+  const locked = useMemo(
+    () => new Set(Object.values(settings).flatMap((s) => (s?.locked ? [s.key] : []))),
+    [settings],
+  );
 
   const [d, setD] = useState<Draft>(() => ({
     code: "",
@@ -129,19 +136,36 @@ function Wizard({ settings, templates }: { settings: SettingMap; templates: Temp
   const panelName = d.panelName.trim() || t("authLayout.gamepanel");
 
   if (done)
-    return <Done result={done} panelName={panelName} mfa={locked.has("require_mfa") ? (settings.require_mfa?.value ?? d.mfa) : d.mfa} />;
+    return (
+      <Done
+        result={done}
+        panelName={panelName}
+        mfa={locked.has("require_mfa") ? (settings.require_mfa?.value ?? d.mfa) : d.mfa}
+      />
+    );
 
   const busy = check.isPending || finish.isPending;
-  const error = localError || (id === "unlock" ? check.error : id === "review" ? finish.error : null);
+  const error =
+    localError || (id === "unlock" ? check.error : id === "review" ? finish.error : null);
 
   return (
     <Frame step={step} reached={reached} onJump={go} panelName={panelName}>
-      <form onSubmit={submit} className="space-y-8" aria-labelledby="setup-step-title" noValidate={id === "games"}>
+      <form
+        onSubmit={submit}
+        className="space-y-8"
+        aria-labelledby="setup-step-title"
+        noValidate={id === "games"}
+      >
         <header className="space-y-2">
           <p className="font-mono text-xs tracking-wider text-zinc-500 uppercase">
             {t("setupPage.stepOf", { n: step + 1, total: STEPS.length })}
           </p>
-          <h1 id="setup-step-title" ref={heading} tabIndex={-1} className="h-display text-3xl outline-none">
+          <h1
+            id="setup-step-title"
+            ref={heading}
+            tabIndex={-1}
+            className="h-display text-3xl outline-none"
+          >
             {t(`setupPage.steps.${id}.title`)}
           </h1>
           <p className="max-w-lg text-sm text-zinc-400">{t(`setupPage.steps.${id}.lead`)}</p>
@@ -149,7 +173,10 @@ function Wizard({ settings, templates }: { settings: SettingMap; templates: Temp
 
         {typeof error === "string" ? (
           error && (
-            <p role="alert" className="rounded-lg border border-bad/30 bg-bad-bg px-3 py-2.5 text-sm text-bad-text">
+            <p
+              role="alert"
+              className="rounded-lg border border-bad/30 bg-bad-bg px-3 py-2.5 text-sm text-bad-text"
+            >
               {error}
             </p>
           )
@@ -157,7 +184,9 @@ function Wizard({ settings, templates }: { settings: SettingMap; templates: Temp
           <ErrorBox error={error} />
         )}
 
-        {id === "unlock" && <UnlockStep code={d.code} onChange={(v) => set("code", formatCode(v))} />}
+        {id === "unlock" && (
+          <UnlockStep code={d.code} onChange={(v) => set("code", formatCode(v))} />
+        )}
         {id === "account" && (
           <div className="space-y-4">
             <Field label={t("common.email")} hint={t("setupPage.emailHint")}>
@@ -191,21 +220,42 @@ function Wizard({ settings, templates }: { settings: SettingMap; templates: Temp
           </div>
         )}
         {id === "panel" && <PanelStep d={d} set={set} settings={settings} />}
-        {id === "games" && <GamesStep templates={templates} chosen={d.templates} onChange={(v) => set("templates", v)} />}
+        {id === "games" && (
+          <GamesStep
+            templates={templates}
+            chosen={d.templates}
+            onChange={(v) => set("templates", v)}
+          />
+        )}
         {id === "node" && <NodeStep d={d} set={set} />}
-        {id === "review" && <ReviewStep d={d} settings={settings} templates={templates} onEdit={go} />}
+        {id === "review" && (
+          <ReviewStep d={d} settings={settings} templates={templates} onEdit={go} />
+        )}
 
         <div className="flex items-center justify-between gap-3 border-t border-line pt-6">
           {step > 0 ? (
-            <button type="button" className="btn btn-ghost" onClick={() => go(step - 1)} disabled={busy}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => go(step - 1)}
+              disabled={busy}
+            >
               <ArrowLeft className="h-4 w-4" aria-hidden /> {t("setupPage.back")}
             </button>
           ) : (
             <span />
           )}
-          <button type="submit" className="btn btn-primary" disabled={busy || (id === "unlock" && d.code.length < 14)}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy || (id === "unlock" && d.code.length < 14)}
+          >
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            {id === "review" ? t("setupPage.finishSetup") : id === "unlock" ? t("setupPage.unlock") : t("setupPage.continue")}
+            {id === "review"
+              ? t("setupPage.finishSetup")
+              : id === "unlock"
+                ? t("setupPage.unlock")
+                : t("setupPage.continue")}
             {!busy && id !== "review" && <ArrowRight className="h-4 w-4" aria-hidden />}
           </button>
         </div>

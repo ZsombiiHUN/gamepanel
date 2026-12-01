@@ -44,7 +44,8 @@ import { useTranslation } from "react-i18next";
 type FileInfo = components["schemas"]["FileInfo"];
 type Row = FileInfo & { path: string; parent: string };
 
-const downloadUrl = (uuid: string, path: string) => `/api/servers/${uuid}/files/download?path=${encodeURIComponent(path)}`;
+const downloadUrl = (uuid: string, path: string) =>
+  `/api/servers/${uuid}/files/download?path=${encodeURIComponent(path)}`;
 const iconBtn =
   "inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-row-hover hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500";
 
@@ -55,11 +56,14 @@ export function FilesTab({ uuid }: { uuid: string }) {
   const navigate = useNavigate({ from: "/servers/$uuid" });
   const setDir = (d: string) => {
     setSelected(new Set());
-    void navigate({ search: (prev) => ({ ...prev, dir: d === "/" ? undefined : d, q: undefined }) });
+    void navigate({
+      search: (prev) => ({ ...prev, dir: d === "/" ? undefined : d, q: undefined }),
+    });
   };
   const [q, setQ] = useSearchText(
     urlQuery,
-    (text) => void navigate({ search: (prev) => ({ ...prev, q: text || undefined }), replace: true }),
+    (text) =>
+      void navigate({ search: (prev) => ({ ...prev, q: text || undefined }), replace: true }),
     250,
   );
   const server = useQuery(serverQuery(uuid));
@@ -82,9 +86,14 @@ export function FilesTab({ uuid }: { uuid: string }) {
   const found = needle !== "" && needle === settled ? search.data : undefined;
   const searching = needle !== "" && !found && !search.isError;
 
-  const quick = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), meta: invalidatesAlways(keys.files(uuid)) });
+  const quick = useMutation({
+    mutationFn: (fn: () => Promise<unknown>) => fn(),
+    meta: invalidatesAlways(keys.files(uuid)),
+  });
 
-  const entries = [...(list.data ?? [])].sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
+  const entries = [...(list.data ?? [])].sort(
+    (a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name),
+  );
   const crumbs = dir.split("/").filter(Boolean);
   const rows: Row[] = needle
     ? (found?.hits ?? []).map((h) => ({ ...h, mode: h.mode ?? 0, parent: parentPath(h.path) }))
@@ -93,7 +102,14 @@ export function FilesTab({ uuid }: { uuid: string }) {
   const { anchor: bodyRef, measure: rowRef, ...virtual } = useVirtualRows(rows.length);
 
   if (openFile) {
-    return <FileEditor uuid={uuid} path={openFile} onClose={() => setOpenFile(null)} onDeleted={() => setOpenFile(null)} />;
+    return (
+      <FileEditor
+        uuid={uuid}
+        path={openFile}
+        onClose={() => setOpenFile(null)}
+        onDeleted={() => setOpenFile(null)}
+      />
+    );
   }
 
   const open = (f: { dir: boolean; path: string }) => {
@@ -116,7 +132,11 @@ export function FilesTab({ uuid }: { uuid: string }) {
   const menu = (r: Row): MenuItem[] => {
     const out: MenuItem[] = [];
     if (!r.dir)
-      out.push({ label: t("common.download"), icon: <Download className="h-4 w-4" aria-hidden />, href: downloadUrl(uuid, r.path) });
+      out.push({
+        label: t("common.download"),
+        icon: <Download className="h-4 w-4" aria-hidden />,
+        href: downloadUrl(uuid, r.path),
+      });
     if (!canWrite) return out;
     out.push(
       {
@@ -133,7 +153,14 @@ export function FilesTab({ uuid }: { uuid: string }) {
         label: t("filesTab.makeCopy"),
         icon: <Copy className="h-4 w-4" aria-hidden />,
         onSelect: () =>
-          quick.mutate(() => call(api.POST("/servers/{uuid}/files/copy", { params: { path: { uuid } }, body: { path: r.path } }))),
+          quick.mutate(() =>
+            call(
+              api.POST("/servers/{uuid}/files/copy", {
+                params: { path: { uuid } },
+                body: { path: r.path },
+              }),
+            ),
+          ),
       },
       {
         label: t("filesTab.permissions"),
@@ -146,7 +173,14 @@ export function FilesTab({ uuid }: { uuid: string }) {
         label: t("filesTab.extractHere"),
         icon: <ArchiveRestore className="h-4 w-4" aria-hidden />,
         onSelect: () =>
-          quick.mutate(() => call(api.POST("/servers/{uuid}/files/decompress", { params: { path: { uuid } }, body: { path: r.path } }))),
+          quick.mutate(() =>
+            call(
+              api.POST("/servers/{uuid}/files/decompress", {
+                params: { path: { uuid } },
+                body: { path: r.path },
+              }),
+            ),
+          ),
       });
     } else {
       out.push({
@@ -190,9 +224,21 @@ export function FilesTab({ uuid }: { uuid: string }) {
               <span className="hidden sm:inline">{t("filesTab.uploadFiles")}</span>
             </button>
             {/* Secondary actions keep their names for screen readers but show only icons on phones. */}
-            <IconAction icon={FolderInput} label={t("filesTab.uploadFolder")} onClick={() => folderInput.current?.click()} />
-            <IconAction icon={FolderPlus} label={t("filesTab.newFolder")} onClick={() => setAction({ kind: "newFolder", dir })} />
-            <IconAction icon={FilePlus} label={t("filesTab.newFile")} onClick={() => setAction({ kind: "newFile", dir })} />
+            <IconAction
+              icon={FolderInput}
+              label={t("filesTab.uploadFolder")}
+              onClick={() => folderInput.current?.click()}
+            />
+            <IconAction
+              icon={FolderPlus}
+              label={t("filesTab.newFolder")}
+              onClick={() => setAction({ kind: "newFolder", dir })}
+            />
+            <IconAction
+              icon={FilePlus}
+              label={t("filesTab.newFile")}
+              onClick={() => setAction({ kind: "newFile", dir })}
+            />
             <IconAction
               icon={Link2}
               label={t("filesTab.fromUrl")}
@@ -234,7 +280,12 @@ export function FilesTab({ uuid }: { uuid: string }) {
           <span className="hidden sm:inline">{t("filesTab.sftp")}</span>
         </button>
       </div>
-      <SftpDialog open={sftpOpen} uuid={uuid} serverName={server.data?.name ?? ""} onClose={() => setSftpOpen(false)} />
+      <SftpDialog
+        open={sftpOpen}
+        uuid={uuid}
+        serverName={server.data?.name ?? ""}
+        onClose={() => setSftpOpen(false)}
+      />
 
       <UploadPanel items={uploads.items} onCancel={uploads.cancel} onClear={uploads.clear} />
 
@@ -257,7 +308,10 @@ export function FilesTab({ uuid }: { uuid: string }) {
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
-          <nav aria-label={t("filesTab.breadcrumb")} className="flex flex-wrap items-center gap-1 text-sm">
+          <nav
+            aria-label={t("filesTab.breadcrumb")}
+            className="flex flex-wrap items-center gap-1 text-sm"
+          >
             <button
               type="button"
               className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-200 hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-indigo-500"
@@ -286,7 +340,9 @@ export function FilesTab({ uuid }: { uuid: string }) {
           </nav>
           <SearchInput
             label={t("filesTab.searchFiles")}
-            placeholder={dir === "/" ? t("filesTab.searchAllFiles") : t("filesTab.searchInThisFolder")}
+            placeholder={
+              dir === "/" ? t("filesTab.searchAllFiles") : t("filesTab.searchInThisFolder")
+            }
             value={q}
             onChange={setQ}
           />
@@ -298,14 +354,24 @@ export function FilesTab({ uuid }: { uuid: string }) {
             aria-label={t("filesTab.selectedItems")}
             className="flex flex-wrap items-center gap-2 border-t border-line bg-indigo-500/5 px-3.5 py-2 text-sm"
           >
-            <span className="mr-1 font-medium">{t("filesTab.selected", { count: chosen.length })}</span>
+            <span className="mr-1 font-medium">
+              {t("filesTab.selected", { count: chosen.length })}
+            </span>
             {canWrite && (
-              <button type="button" className="btn !min-h-8 !px-3" onClick={() => setAction({ kind: "move", items: chosen.map(item) })}>
+              <button
+                type="button"
+                className="btn !min-h-8 !px-3"
+                onClick={() => setAction({ kind: "move", items: chosen.map(item) })}
+              >
                 <FolderInput className="h-4 w-4" aria-hidden /> {t("filesTab.move")}
               </button>
             )}
             {canWrite && (
-              <button type="button" className="btn !min-h-8 !px-3" onClick={() => setAction({ kind: "compress", items: chosen.map(item) })}>
+              <button
+                type="button"
+                className="btn !min-h-8 !px-3"
+                onClick={() => setAction({ kind: "compress", items: chosen.map(item) })}
+              >
                 <FileArchive className="h-4 w-4" aria-hidden /> {t("filesTab.compress")}
               </button>
             )}
@@ -318,7 +384,11 @@ export function FilesTab({ uuid }: { uuid: string }) {
                 <Trash2 className="h-4 w-4" aria-hidden /> {t("common.delete")}
               </button>
             )}
-            <button type="button" className="btn btn-ghost !min-h-8 !px-2.5" onClick={() => setSelected(new Set())}>
+            <button
+              type="button"
+              className="btn btn-ghost !min-h-8 !px-2.5"
+              onClick={() => setSelected(new Set())}
+            >
               <X className="h-4 w-4" aria-hidden /> {t("filesTab.clearSelection")}
             </button>
           </div>
@@ -331,7 +401,9 @@ export function FilesTab({ uuid }: { uuid: string }) {
         )}
         {needle && searching && (
           <div className="px-4 py-3" role="status">
-            <Spinner label={dir === "/" ? t("filesTab.searchingAll") : t("filesTab.searchingIn", { dir })} />
+            <Spinner
+              label={dir === "/" ? t("filesTab.searchingAll") : t("filesTab.searchingIn", { dir })}
+            />
           </div>
         )}
         {list.error ? (
@@ -346,7 +418,12 @@ export function FilesTab({ uuid }: { uuid: string }) {
         ) : null}
 
         {list.data && (
-          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t("filesTab.files")}>
+          <div
+            className="relative overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={t("filesTab.files")}
+          >
             <table className="w-full text-sm sm:min-w-[620px]">
               <caption className="sr-only">{t("filesTab.filesIn", { dir })}</caption>
               <thead className="bg-thead text-left text-[12.5px] text-zinc-500">
@@ -360,7 +437,9 @@ export function FilesTab({ uuid }: { uuid: string }) {
                       ref={(el) => {
                         if (el) el.indeterminate = chosen.length > 0 && !allChosen;
                       }}
-                      onChange={() => setSelected(allChosen ? new Set() : new Set(rows.map((r) => r.path)))}
+                      onChange={() =>
+                        setSelected(allChosen ? new Set() : new Set(rows.map((r) => r.path)))
+                      }
                       disabled={rows.length === 0}
                     />
                   </th>
@@ -386,8 +465,13 @@ export function FilesTab({ uuid }: { uuid: string }) {
                   <tr className="border-t border-line">
                     <td />
                     <td className="px-2 py-2.5" colSpan={5}>
-                      <button type="button" className="link inline-flex items-center gap-2" onClick={() => setDir(parentPath(dir))}>
-                        <ArrowLeft className="h-4 w-4" aria-hidden /> {t("filesTab.parentDirectory")}
+                      <button
+                        type="button"
+                        className="link inline-flex items-center gap-2"
+                        onClick={() => setDir(parentPath(dir))}
+                      >
+                        <ArrowLeft className="h-4 w-4" aria-hidden />{" "}
+                        {t("filesTab.parentDirectory")}
                       </button>
                     </td>
                   </tr>
@@ -433,11 +517,20 @@ export function FilesTab({ uuid }: { uuid: string }) {
                           onClick={() => open(f)}
                         >
                           {f.dir ? (
-                            <Folder className="h-[17px] w-[17px] shrink-0 text-indigo-400" aria-hidden />
+                            <Folder
+                              className="h-[17px] w-[17px] shrink-0 text-indigo-400"
+                              aria-hidden
+                            />
                           ) : isArchive(f.name) ? (
-                            <FileArchive className="h-[17px] w-[17px] shrink-0 text-warn-text" aria-hidden />
+                            <FileArchive
+                              className="h-[17px] w-[17px] shrink-0 text-warn-text"
+                              aria-hidden
+                            />
                           ) : (
-                            <FileIcon className="h-[17px] w-[17px] shrink-0 text-zinc-500" aria-hidden />
+                            <FileIcon
+                              className="h-[17px] w-[17px] shrink-0 text-zinc-500"
+                              aria-hidden
+                            />
                           )}
                           <span className="break-all">
                             {f.name}
@@ -450,7 +543,9 @@ export function FilesTab({ uuid }: { uuid: string }) {
                           </span>
                         </button>
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-[12.5px] text-zinc-400">{f.dir ? "-" : formatBytes(f.size)}</td>
+                      <td className="px-3 py-2.5 font-mono text-[12.5px] text-zinc-400">
+                        {f.dir ? "-" : formatBytes(f.size)}
+                      </td>
                       <td className="hidden px-3 py-2.5 font-mono text-[12.5px] text-zinc-500 md:table-cell">
                         {f.mode ? modeString(f.mode) : "-"}
                       </td>
@@ -469,7 +564,10 @@ export function FilesTab({ uuid }: { uuid: string }) {
                               <Download className="h-4 w-4" aria-hidden />
                             </a>
                           )}
-                          <RowMenu label={t("filesTab.actionsFor", { name: f.path.slice(1) })} items={menu(f)} />
+                          <RowMenu
+                            label={t("filesTab.actionsFor", { name: f.path.slice(1) })}
+                            items={menu(f)}
+                          />
                         </span>
                       </td>
                     </tr>
@@ -483,8 +581,12 @@ export function FilesTab({ uuid }: { uuid: string }) {
       <p className="text-[12.5px] text-zinc-500" aria-live="polite">
         {needle
           ? t("filesTab.searchStatus", {
-              status: found ? t("filesTab.matches", { count: found.hits.length }) : t("filesTab.searching"),
-              truncated: found?.truncated ? ` ${t("filesTab.stoppedEarly", { scanned: found.scanned })}` : "",
+              status: found
+                ? t("filesTab.matches", { count: found.hits.length })
+                : t("filesTab.searching"),
+              truncated: found?.truncated
+                ? ` ${t("filesTab.stoppedEarly", { scanned: found.scanned })}`
+                : "",
             })
           : canWrite
             ? t("filesTab.footerWrite", { count: entries.length })
@@ -505,9 +607,25 @@ export function FilesTab({ uuid }: { uuid: string }) {
 }
 
 /** A secondary toolbar button: icon only on phones, icon and label from sm up. */
-function IconAction({ icon: Icon, label, title, onClick }: { icon: LucideIcon; label: string; title?: string; onClick: () => void }) {
+function IconAction({
+  icon: Icon,
+  label,
+  title,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  title?: string;
+  onClick: () => void;
+}) {
   return (
-    <button type="button" className="btn !px-3" aria-label={label} title={title ?? label} onClick={onClick}>
+    <button
+      type="button"
+      className="btn !px-3"
+      aria-label={label}
+      title={title ?? label}
+      onClick={onClick}
+    >
       <Icon className="h-4 w-4" aria-hidden />
       <span className="hidden sm:inline">{label}</span>
     </button>
