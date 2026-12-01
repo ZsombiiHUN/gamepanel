@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -133,4 +134,80 @@ func (s *Store) DeleteSessionByID(ctx context.Context, userID int64, id, current
 		return ErrNotFound
 	}
 	return nil
+}
+
+// touchEvery is how stale a session's last_seen_at may get before a request
+// refreshes it, so busy sessions do not turn every request into a write.
+const touchEvery = 60
+
+// idleCutoff is the newest last_seen_at at which a session counts as idle.
+func (s *Store) idleCutoff() int64 {
+	return now() - int64(s.SessionIdle.Seconds())
+}
+
+// NewSession starts a session. Signing in is also when expired and idle
+// sessions are cleared out, so the table does not grow forever. m describes
+// where the sign-in came from, for the account's session list.
+func (s *Store) NewSession(ctx context.Context, userID int64, m SessionMeta) (string, error) {
+	if _, err := s.exec(ctx, `DELETE FROM sessions WHERE expires_at<=? OR last_seen_at<=?`, now(), s.idleCutoff()); err != nil {
+		return "", err
+	}
+	m = m.clean()
+	tok, h := NewToken()
+	_, err := s.exec(ctx, `INSERT INTO sessions(token_hash,public_id,user_id,expires_at,last_seen_at,created_at,ip,last_ip,user_agent,method,mfa)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+		h, newPublicID(), userID, time.Now().Add(s.SessionMax).Unix(), now(), now(), m.IP, m.IP, m.UserAgent, m.Method, IsMFAMethod(m.Method))
+	return tok, err
+}
+
+// UserBySession resolves a session cookie. A session ends at its absolute
+// expiry, or earlier once it has gone unused for SessionIdle; each use pushes
+// the idle deadline back and records the address it came from (at most once
+// a minute, or at once when the address changes).
+func (s *Store) UserBySession(ctx context.Context, token, ip string) (User, error) {
+	var u User
+	var seen int64
+	var lastIP string
+	h := HashToken(token)
+	err := s.RO.QueryRowContext(ctx, `SELECT u.id,u.email,u.is_admin,u.totp_enabled,s.mfa,EXISTS(SELECT 1 FROM passkeys p WHERE p.user_id=u.id),
+		s.last_seen_at,s.last_ip FROM sessions s JOIN users u ON u.id=s.user_id
+		WHERE s.token_hash=? AND s.expires_at>? AND s.last_seen_at>?`, h, now(), s.idleCutoff()).
+		Scan(&u.ID, &u.Email, &u.IsAdmin, &u.TOTPEnabled, &u.SessionMFA, &u.HasPasskey, &seen, &lastIP)
+	if err != nil {
+		return User{}, nf(err)
+	}
+	ip = clip(ip, maxIPLen)
+	if now()-seen >= touchEvery || (ip != "" && ip != lastIP) {
+		if ip == "" {
+			ip = lastIP
+		}
+		s.execBestEffort(ctx, "session last seen", `UPDATE sessions SET last_seen_at=?, last_ip=? WHERE token_hash=?`, now(), ip, h)
+	}
+	return u, nil
+}
+
+// ClaimLegacySession moves a session that existed before the upgrade (see
+// migration 00010) off the old gp_session cookie name: it succeeds once per
+// such session, while it is still live, and returns when the session ends.
+// Sessions made since the upgrade never qualify.
+func (s *Store) ClaimLegacySession(ctx context.Context, token string) (time.Time, error) {
+	var exp int64
+	err := s.DB.QueryRowContext(ctx, `UPDATE sessions SET legacy_cookie=0, last_seen_at=?
+		WHERE token_hash=? AND legacy_cookie=1 AND expires_at>? AND last_seen_at>? RETURNING expires_at`,
+		now(), HashToken(token), now(), s.idleCutoff()).Scan(&exp)
+	if err != nil {
+		return time.Time{}, nf(err)
+	}
+	return time.Unix(exp, 0), nil
+}
+
+// DeleteOtherSessions revokes all of a user's sessions except keepToken.
+func (s *Store) DeleteOtherSessions(ctx context.Context, userID int64, keepToken string) error {
+	_, err := s.exec(ctx, `DELETE FROM sessions WHERE user_id=? AND token_hash<>?`, userID, HashToken(keepToken))
+	return err
+}
+
+func (s *Store) DeleteSession(ctx context.Context, token string) error {
+	_, err := s.exec(ctx, `DELETE FROM sessions WHERE token_hash=?`, HashToken(token))
+	return err
 }
