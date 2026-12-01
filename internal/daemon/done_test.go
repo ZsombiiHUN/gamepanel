@@ -91,3 +91,42 @@ func TestNoDoneLineMeansRunningAtOnce(t *testing.T) {
 		t.Fatalf("want running, got %v", log.states)
 	}
 }
+
+// A server whose container is gone (docker rm, a prune) reports offline, not
+// nothing: starting it rebuilds the container (#121).
+func TestMissingContainerReportsOffline(t *testing.T) {
+	t.Parallel()
+	rt := runtime.NewFake()
+	d := newTestDaemon(t, rt)
+	log := &stateLog{}
+	d.sendHook = log.hook
+	id := uuidN(1)
+	ctx := context.Background()
+	if err := d.create(ctx, proto.ServerSpec{UUID: id, Image: "img", Startup: "run", Stop: "stop", MemoryMB: 128}); err != nil {
+		t.Fatal(err)
+	}
+	if !eventually(5*time.Second, func() bool { st, _ := d.installState(id); return st == "" }) {
+		t.Fatal("server never finished provisioning")
+	}
+	if err := rt.Remove(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	log.mu.Lock()
+	log.states = nil
+	log.mu.Unlock()
+	d.refreshStates(ctx)
+	if got := log.last(); got != runtime.StateOffline {
+		t.Fatalf("state = %q, want %q", got, runtime.StateOffline)
+	}
+	// Stopping it is a no-op, as for any offline server.
+	if err := power(d, id, "stop"); err != nil {
+		t.Fatalf("stop with no container: %v", err)
+	}
+	// Starting it recreates the container.
+	if err := power(d, id, "start"); err != nil {
+		t.Fatalf("start after the container went missing: %v", err)
+	}
+	if st, err := rt.State(ctx, id); err != nil || st != runtime.StateRunning {
+		t.Fatalf("after start: state %q, err %v; want running", st, err)
+	}
+}

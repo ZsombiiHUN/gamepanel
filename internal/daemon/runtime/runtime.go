@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"github.com/ZsombiiHUN/gamepanel/internal/proto"
@@ -15,6 +16,11 @@ const (
 	StateRunning  = "running"
 	StateStopping = "stopping"
 )
+
+// ErrNoContainer is returned (wrapped) by State when the server has no
+// container, for example after `docker rm` or `docker system prune`. The
+// server is still installed: the next start rebuilds the container.
+var ErrNoContainer = errors.New("container does not exist")
 
 // AttachTail is how much earlier output a console attach replays, matching
 // the panel's backlog.

@@ -233,7 +233,7 @@ func (d *Daemon) kill(ctx context.Context, uuid string) error {
 	d.mu.Unlock()
 	defer release()
 	d.markRunning(uuid, false)
-	if st, err := d.rt.State(ctx, uuid); (err == nil && st == runtime.StateOffline) || (err != nil && d.isStale(uuid)) {
+	if st, err := d.rt.State(ctx, uuid); (err == nil && st == runtime.StateOffline) || d.hasNoContainer(uuid, err) {
 		return nil
 	}
 	d.expectStop(uuid)
@@ -251,7 +251,7 @@ func (d *Daemon) stopClaimed(ctx context.Context, uuid string) error {
 	d.markRunning(uuid, false)
 	// Nothing to stop. Saying "stopping" here would leave the server shown as
 	// stopping, since no exit follows.
-	if st, err := d.rt.State(ctx, uuid); (err == nil && st == runtime.StateOffline) || (err != nil && d.isStale(uuid)) {
+	if st, err := d.rt.State(ctx, uuid); (err == nil && st == runtime.StateOffline) || d.hasNoContainer(uuid, err) {
 		return nil
 	}
 	d.expectStop(uuid)
