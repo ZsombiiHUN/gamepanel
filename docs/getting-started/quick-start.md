@@ -15,7 +15,6 @@ make web build       # builds the interface, then bin/panel and bin/daemon
 
 ```sh
 export GAMEPANEL_DB=./panel.db
-bin/panel create-admin you@example.com   # prints a random password once
 bin/panel                                # http://127.0.0.1:8080
 ```
 
@@ -23,13 +22,19 @@ bin/panel                                # http://127.0.0.1:8080
 Every `bin/panel` command opens the database. Without `GAMEPANEL_DB` it uses `./panel.db` in the current folder and creates `panel.db.key` next to it, so set `GAMEPANEL_DB` first.
 :::
 
-Open <http://127.0.0.1:8080> and sign in with the email and the printed password.
+Open <http://127.0.0.1:8080>. A new panel shows [first-run setup](/panel/installing#_4-finish-setup-in-the-browser). It first asks for the **setup code**, which the panel writes to its log when it starts. You can also print it from another terminal:
 
-## 3. Add a node
+```sh
+GAMEPANEL_DB=./panel.db bin/panel setup-code
+```
 
-1. Open **Nodes → Create node**. Give it a name and a port range (for example `25565`–`25600`).
-2. Copy the token. It is shown **only once**.
-3. In another terminal:
+Then make your admin account, keep the default settings, and tick the Minecraft games. At **First node**, choose **Add one now** and give it a port range (for example `25565`–`25600`). Copy the token it shows at the end. It is shown **only once**.
+
+Prefer the terminal? `bin/panel create-admin you@example.com` prints a random password once and skips setup. Then add the node yourself under **Nodes → Create node**.
+
+## 3. Start the daemon
+
+In another terminal, with the node's token:
 
 ```sh
 # Fake runtime: no containers
@@ -41,9 +46,9 @@ GAMEPANEL_NODE_TOKEN=<token> bin/daemon
 
 The node shows as online on the **Nodes** page within a second or two.
 
-## 4. Import an egg
+## 4. Import an egg (optional)
 
-Open **Eggs** and import a Pterodactyl egg file (a `.json` file). The community collection at [pelican-eggs](https://github.com/pelican-eggs) works as it is. See [Eggs](/admin/eggs).
+If you ticked the Minecraft games in setup, they are already there; skip this step. For anything else, open **Eggs** and import a Pterodactyl egg file (a `.json` file). The community collection at [pelican-eggs](https://github.com/pelican-eggs) works as it is. See [Eggs](/admin/eggs).
 
 ## 5. Create a server
 

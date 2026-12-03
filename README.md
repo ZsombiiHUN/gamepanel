@@ -53,9 +53,10 @@ The installer walks you through it:
 
 1. **Pick what to install** with the arrow keys: the panel, a node, or both on one machine.
 2. **It checks the server**: memory, disk, ports, Docker, and whether your domain points at it.
-3. **It asks only what it needs**: the domain, the admin's email, a node's token.
+3. **It asks only what it needs**: the domain, or a node's token.
 4. **You accept the terms** ([AGPL-3.0](LICENSE), and Let's Encrypt's for the HTTPS certificate) and confirm the plan before anything changes.
-5. **It installs with live progress**, sets up HTTPS with Caddy on Debian and Ubuntu, and shows your admin login at the end.
+5. **It installs with live progress**, sets up HTTPS with Caddy on Debian and Ubuntu, and shows a setup code at the end.
+6. **You finish in the browser**: open `https://<your domain>/setup`, enter the code, and make your admin account, pick the games and add the first node.
 
 Run it again to upgrade, repair, change the domain or a node's token, or uninstall ([how](https://zsombiihun.github.io/gamepanel/panel/managing)). For scripted installs, every option and Docker Compose, see [Install](#install).
 
