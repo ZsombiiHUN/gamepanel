@@ -3,7 +3,9 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -89,6 +91,54 @@ func TestNoDoneLineMeansRunningAtOnce(t *testing.T) {
 	_, log, _ := startWithDone(t, nil)
 	if !eventually(2*time.Second, func() bool { return log.last() == runtime.StateRunning }) {
 		t.Fatalf("want running, got %v", log.states)
+	}
+}
+
+// stateDown is a runtime whose State fails while down is set, as when Docker
+// is unreachable.
+type stateDown struct {
+	*runtime.Fake
+	down atomic.Bool
+}
+
+func (r *stateDown) State(ctx context.Context, uuid string) (string, error) {
+	if r.down.Load() {
+		return "", errors.New("cannot connect to the Docker daemon")
+	}
+	return r.Fake.State(ctx, uuid)
+}
+
+// A stale server may still run (new settings apply at the next start), so a
+// State error that is not "no container" must not let a restore or reinstall
+// through.
+func TestStateErrorOnStaleServerIsNotStopped(t *testing.T) {
+	t.Parallel()
+	rt := &stateDown{Fake: runtime.NewFake()}
+	d := newTestDaemon(t, rt)
+	id := uuidN(1)
+	ctx := context.Background()
+	if err := d.create(ctx, proto.ServerSpec{UUID: id, Image: "img", Startup: "run", Stop: "stop", MemoryMB: 128}); err != nil {
+		t.Fatal(err)
+	}
+	if !eventually(5*time.Second, func() bool { st, _ := d.installState(id); return st == "" }) {
+		t.Fatal("server never finished provisioning")
+	}
+	if err := power(d, id, "start"); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	d.servers[id].stale = true
+	d.mu.Unlock()
+	backup := proto.BackupReq{UUID: id, BackupID: uuidN(2)}
+	if _, err := d.backupCreate(backup); err != nil {
+		t.Fatal(err)
+	}
+	rt.down.Store(true)
+	if err := d.backupRestore(ctx, backup); err == nil {
+		t.Fatal("restore went ahead while the server's state was unknown")
+	}
+	if err := d.reinstall(ctx, id); err == nil {
+		t.Fatal("reinstall went ahead while the server's state was unknown")
 	}
 }
 
