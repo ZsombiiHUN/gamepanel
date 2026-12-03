@@ -114,7 +114,9 @@ func (d *Daemon) backupRestore(ctx context.Context, b proto.BackupReq) error {
 		return err
 	}
 	defer end()
-	if st, _ := d.rt.State(ctx, b.UUID); st != runtime.StateOffline {
+	// A server with no container (stale, or removed outside the panel) is
+	// not running either.
+	if st, err := d.rt.State(ctx, b.UUID); (err != nil && !d.hasNoContainer(b.UUID, err)) || (err == nil && st != runtime.StateOffline) {
 		return proto.Conflict("stop the server before restoring a backup")
 	}
 	path := d.backupPath(b.UUID, b.BackupID)

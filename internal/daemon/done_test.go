@@ -122,6 +122,14 @@ func TestMissingContainerReportsOffline(t *testing.T) {
 	if err := power(d, id, "stop"); err != nil {
 		t.Fatalf("stop with no container: %v", err)
 	}
+	// Restoring a backup works too: there is no running game to corrupt.
+	backup := proto.BackupReq{UUID: id, BackupID: uuidN(2)}
+	if _, err := d.backupCreate(backup); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.backupRestore(ctx, backup); err != nil {
+		t.Fatalf("restore with no container: %v", err)
+	}
 	// Starting it recreates the container.
 	if err := power(d, id, "start"); err != nil {
 		t.Fatalf("start after the container went missing: %v", err)

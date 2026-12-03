@@ -43,8 +43,9 @@ Upgrade the panel and every node to the same version together. See
 - A server whose container was removed outside the panel (`docker rm`,
   `docker system prune`) shows as Offline instead of Unknown and is no longer
   counted under Needs attention. Starting it recreates the container; stopping
-  it does nothing, as for any offline server. Before, Start failed with "not
-  found" unless the container had been marked for a rebuild. (#121)
+  it does nothing, as for any offline server, and a backup can be restored to
+  it. Before, Start failed with "not found" unless the container had been
+  marked for a rebuild. (#121)
 - Renaming a server, changing its owner, external id or ports, a new database,
   and the Pterodactyl application API's update routes no longer answer with an
   empty object when reading the result back from the database fails; they
