@@ -11,6 +11,8 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 ### Added
 
 - First-run setup in the browser. A panel without accounts sends visitors to
@@ -33,6 +35,11 @@ Upgrade the panel and every node to the same version together. See
 - `install.sh` no longer asks for the admin's email: it prints a setup code and
   the rest is chosen in the browser. `--email` still makes the admin from the
   terminal (and then sets `GAMEPANEL_REQUIRE_MFA=admins` as before).
+- `install.sh node` installs the network tools the daemon uses when they are
+  missing (`iproute2`, `util-linux`, `iptables`, with apt or dnf) and lists
+  them in its plan. Before, a minimal Debian or Ubuntu got network limits
+  turned off, or stopped with "iptables is missing" when Docker was already
+  installed.
 - Schedules describe any cron expression in plain words, not only daily and
   hourly ones.
 - Folders with more than 300 entries (world region files, big mod packs) stay
@@ -325,7 +332,8 @@ tested, but it has not run in production yet.
   `[gamepanel] install complete` on its console, like one that has.
 - "Backups kept" counted "of 20" in English in every language.
 
-[Unreleased]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.1.1...v0.2.0

@@ -930,6 +930,28 @@ EOF
 	command -v iptables >/dev/null || die "iptables is missing: the daemon needs it to keep game servers away from this machine (install iptables)"
 }
 
+# net_packages: the packages that would add the network tools the daemon
+# needs and this machine lacks (tc and ip, nsenter, iptables), if a package
+# manager the script knows can install them.
+net_packages() {
+	local -a pkgs=()
+	local ipr=iproute2
+	command -v apt-get >/dev/null || { command -v dnf >/dev/null && ipr=iproute; } || return 0
+	{ command -v tc >/dev/null && command -v ip >/dev/null; } || pkgs+=("$ipr")
+	command -v nsenter >/dev/null || pkgs+=(util-linux)
+	command -v iptables >/dev/null || pkgs+=(iptables)
+	[ ${#pkgs[@]} -eq 0 ] || echo "${pkgs[*]}"
+}
+
+install_net_packages() {
+	# shellcheck disable=SC2086 # a list of package names
+	if command -v apt-get >/dev/null; then
+		apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $1 >/dev/null
+	else
+		dnf install -y -q $1 >/dev/null
+	fi
+}
+
 adopt_wings() {
 	# Before the daemon's first start: once it connects, the panel creates
 	# the imported servers here, and any whose files are not here yet would
@@ -1013,6 +1035,9 @@ cmd_node() {
 	local -a plan=()
 	[ "$DOCKER" = yes ] && plan+=("Docker Engine, from Docker's repository")
 	[ "$DOCKER" = start ] && plan+=("start Docker, which is installed but not running")
+	local netpkgs
+	netpkgs=$(net_packages)
+	[ -n "$netpkgs" ] && plan+=("$netpkgs, for the daemon's network limits")
 	plan+=("GamePanel daemon $VERSION ($(arch)), checked against the release's checksums"
 		"$BIN/gamepanel-daemon, settings in $ETC/daemon.env"
 		"game server files in $DAEMON_DATA"
@@ -1023,6 +1048,7 @@ cmd_node() {
 	local started=$SECONDS
 	[ "$DOCKER" = yes ] && run "Installing Docker" install_docker
 	[ "$DOCKER" = start ] && run "Starting Docker" systemctl enable --now docker
+	[ -n "$netpkgs" ] && run "Installing $netpkgs" install_net_packages "$netpkgs"
 	run "Downloading the daemon $VERSION" fetch daemon "$TMP"
 	run "Installing the daemon" daemon_files
 	[ -n "$ADOPT" ] && run "Taking over Wings' servers from $ADOPT" adopt_wings
