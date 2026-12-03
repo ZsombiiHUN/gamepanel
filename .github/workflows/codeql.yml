@@ -42,7 +42,13 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
           queries: security-extended
+          # go/log-injection is off: every logger is slog's TextHandler, which
+          # quotes values with newlines, so a logged value cannot forge a line.
+          # The rule flagged each new log of a server id (70 false positives).
           config: |
+            query-filters:
+              - exclude:
+                  id: go/log-injection
             paths-ignore:
               - internal/web/dist
               - docs/.vitepress/dist
