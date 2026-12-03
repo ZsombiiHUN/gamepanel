@@ -99,8 +99,8 @@ func (d *Daemon) session(ctx context.Context) error {
 			d.emitState(sctx, id, install)
 			continue
 		}
-		st, err := d.rt.State(sctx, id)
-		if err != nil {
+		st, ok := d.reportedState(sctx, id)
+		if !ok {
 			continue
 		}
 		if st == runtime.StateRunning { // re-attach the console
@@ -294,9 +294,25 @@ func (d *Daemon) refreshStates(ctx context.Context) {
 	}
 	d.mu.Unlock()
 	for _, id := range ids {
-		if st, err := d.rt.State(ctx, id); err == nil {
+		if st, ok := d.reportedState(ctx, id); ok {
 			d.emitState(ctx, id, st)
 		}
+	}
+}
+
+// reportedState is the state to tell the panel for an installed server. One
+// whose container is missing is offline, since starting it rebuilds the
+// container (#121). Other errors, such as Docker being unreachable, report
+// nothing, so the panel keeps showing the state as unknown.
+func (d *Daemon) reportedState(ctx context.Context, uuid string) (string, bool) {
+	st, err := d.rt.State(ctx, uuid)
+	switch {
+	case err == nil:
+		return st, true
+	case errors.Is(err, runtime.ErrNoContainer):
+		return runtime.StateOffline, true
+	default:
+		return "", false
 	}
 }
 

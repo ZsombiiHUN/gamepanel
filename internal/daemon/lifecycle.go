@@ -269,7 +269,7 @@ func (d *Daemon) reinstall(ctx context.Context, uuid string) error {
 	defer end()
 	// A server whose first container could not be built has none to ask; it
 	// is not running either.
-	if st, err := d.rt.State(ctx, uuid); (err != nil && !d.isStale(uuid)) || (err == nil && st != runtime.StateOffline) {
+	if st, err := d.rt.State(ctx, uuid); (err != nil && !errors.Is(err, runtime.ErrNoContainer)) || (err == nil && st != runtime.StateOffline) {
 		return proto.Conflict("stop the server before reinstalling")
 	}
 	// From here the install state itself keeps every other operation out.

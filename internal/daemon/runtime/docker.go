@@ -330,6 +330,9 @@ func (d *Docker) Attach(ctx context.Context, uuid string) (io.ReadCloser, io.Wri
 
 func (d *Docker) State(ctx context.Context, uuid string) (string, error) {
 	res, err := d.cli.ContainerInspect(ctx, name(uuid), client.ContainerInspectOptions{})
+	if cerrdefs.IsNotFound(err) {
+		return "", fmt.Errorf("%w: %w", ErrNoContainer, err)
+	}
 	if err != nil {
 		return "", err
 	}

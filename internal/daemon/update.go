@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -137,20 +138,38 @@ func (d *Daemon) isStale(uuid string) bool {
 	return m != nil && m.stale
 }
 
+// hasNoContainer reports whether err, from the runtime's State, means the
+// server has no container to act on: it is marked stale (its container is
+// rebuilt on the next start), or the container was removed outside the panel
+// (docker rm, a prune). Either way it is not running, and a start rebuilds it.
+func (d *Daemon) hasNoContainer(uuid string, err error) bool {
+	return err != nil && (d.isStale(uuid) || errors.Is(err, runtime.ErrNoContainer))
+}
+
 // rebuildIfStale recreates the container of a server whose spec changed while
-// it ran. The caller holds the server (begin), and the server is stopped.
+// it ran, or whose container was removed outside the panel. The caller holds
+// the server (begin), and the server is stopped.
 func (d *Daemon) rebuildIfStale(ctx context.Context, uuid string) error {
 	d.mu.Lock()
 	m := d.servers[uuid]
-	if m == nil || !m.stale {
+	if m == nil {
 		d.mu.Unlock()
 		return nil
 	}
-	spec := m.spec
+	stale, spec := m.stale, m.spec
 	d.mu.Unlock()
+	if !stale {
+		if _, err := d.rt.State(ctx, uuid); !errors.Is(err, runtime.ErrNoContainer) {
+			return nil
+		}
+		d.log.Info("the server's container is missing; recreating it", "server", uuid)
+	}
 	abs, _ := filepath.Abs(d.serverDir(uuid))
 	d.migrateOwner(uuid)
 	if err := d.rt.Create(ctx, runtime.Spec{ServerSpec: spec, DataDir: abs}); err != nil {
+		if !stale {
+			return fmt.Errorf("could not recreate the server's container: %w", err)
+		}
 		return fmt.Errorf("could not apply the new settings: %w", err)
 	}
 	_ = os.Remove(d.stalePath(uuid))

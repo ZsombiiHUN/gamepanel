@@ -197,7 +197,7 @@ func (f *Fake) State(_ context.Context, uuid string) (string, error) {
 	defer f.mu.Unlock()
 	s, err := f.get(uuid)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", ErrNoContainer, err)
 	}
 	return s.state, nil
 }
