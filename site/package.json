@@ -1,0 +1,39 @@
+{
+  "name": "gamepanel-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "serve": "node scripts/serve.mjs dist 4600 /gamepanel/",
+    "test": "playwright test",
+    "lint:html": "html-validate \"dist/**/*.html\"",
+    "lighthouse": "lhci autorun"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.9",
+    "@astrojs/sitemap": "^3.7.7",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/mona-sans": "^5.3.0",
+    "astro": "^7.4.14",
+    "marked": "^18.4.0",
+    "motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "html-validate": "11.25.0",
+    "typescript": "^5.9.3"
+  }
+}

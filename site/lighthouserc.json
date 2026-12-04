@@ -1,0 +1,29 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "node scripts/serve.mjs dist 4601 /gamepanel/",
+      "startServerReadyPattern": "Serving",
+      "url": [
+        "http://127.0.0.1:4601/gamepanel/",
+        "http://127.0.0.1:4601/gamepanel/changelog/",
+        "http://127.0.0.1:4601/gamepanel/pterodactyl-alternative/"
+      ],
+      "numberOfRuns": 3,
+      "settings": { "chromeFlags": "--headless=new" }
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 0.9, "aggregationMethod": "median-run" }],
+        "categories:accessibility": ["error", { "minScore": 1 }],
+        "categories:best-practices": ["error", { "minScore": 1 }],
+        "categories:seo": ["error", { "minScore": 1 }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05 }],
+        "largest-contentful-paint": ["warn", { "maxNumericValue": 2500, "aggregationMethod": "median-run" }],
+        "total-blocking-time": ["warn", { "maxNumericValue": 200, "aggregationMethod": "median-run" }],
+        "resource-summary:script:size": ["error", { "maxNumericValue": 30000 }],
+        "resource-summary:total:size": ["error", { "maxNumericValue": 450000 }]
+      }
+    },
+    "upload": { "target": "filesystem", "outputDir": ".lighthouseci" }
+  }
+}

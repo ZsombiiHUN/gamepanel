@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro';
+import { Nav } from '../components/Nav';
+import { Hero } from '../components/Hero';
+import { Why } from '../components/Why';
+import { Tour } from '../components/Tour';
+import { Migrate } from '../components/Migrate';
+import { Security } from '../components/Security';
+import { Compare } from '../components/Compare';
+import { Cta, Footer } from '../components/Closing';
+---
+<Base
+  title="GamePanel: host game servers without babysitting the panel"
+  description="A free, open-source alternative to Pterodactyl. Console, files, mods and backups for your game servers in the browser, installed with one command."
+>
+  <Nav />
+  <main>
+    <Hero />
+    <Why />
+    <Tour />
+    <Migrate />
+    <Security />
+    <Compare />
+    <Cta />
+  </main>
+  <Footer />
+  <script>import '../scripts/tour';</script>
+</Base>

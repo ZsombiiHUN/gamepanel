@@ -48,4 +48,4 @@ themselves.
 
 From v0.1.1 on, release checksums are signed with [Sigstore](https://www.sigstore.dev/) and
 the binaries carry GitHub build provenance. See
-[Verifying a release](https://zsombiihun.github.io/gamepanel/panel/installing#verifying-a-release).
+[Verifying a release](https://zsombiihun.github.io/gamepanel/docs/panel/installing#verifying-a-release).

@@ -11,16 +11,7 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
-### Added
-
-- Tests that the node's connection to the panel and SFTP use hybrid
-  post-quantum key exchange (X25519 + ML-KEM-768). GamePanel has used it since
-  Go 1.24 and `x/crypto` added it; the tests keep it from being turned off.
-  [Post-quantum encryption](docs/security/post-quantum.md) explains what is
-  covered, how to get it between browsers and an nginx proxy, and what is not
-  post-quantum yet (signatures).
-
-## [0.4.0] - 2026-12-03
+## [0.4.0] - 2026-12-04
 
 ### Added
 
@@ -38,6 +29,16 @@ Upgrade the panel and every node to the same version together. See
 - The new-schedule form says in words when the cron expression runs ("Every 15
   minutes, between 09:00 and 17:59, Monday through Friday"), and warns when it
   does not parse.
+- Tests that the node's connection to the panel and SFTP use hybrid
+  post-quantum key exchange (X25519 + ML-KEM-768). GamePanel has used it since
+  Go 1.24 and `x/crypto` added it; the tests keep it from being turned off.
+  [Post-quantum encryption](docs/security/post-quantum.md) explains what is
+  covered, how to get it between browsers and an nginx proxy, and what is not
+  post-quantum yet (signatures).
+- A website at <https://zsombiihun.github.io/gamepanel/>: what GamePanel is,
+  a tour, how to migrate from Pterodactyl and how the two compare, plus a
+  changelog page. The docs moved to `/gamepanel/docs/`; old addresses
+  redirect.
 
 ### Changed
 

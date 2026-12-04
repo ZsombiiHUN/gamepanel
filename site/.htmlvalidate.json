@@ -1,0 +1,13 @@
+{
+  "extends": ["html-validate:recommended"],
+  "rules": {
+    "no-inline-style": "off",
+    "attribute-boolean-style": "off",
+    "void-style": "off",
+    "no-trailing-whitespace": "off",
+    "long-title": "off",
+    "attr-case": "off",
+    "valid-id": ["error", { "relaxed": true }],
+    "prefer-native-element": ["error", { "exclude": ["table", "rowgroup", "row", "cell", "columnheader", "rowheader"] }]
+  }
+}

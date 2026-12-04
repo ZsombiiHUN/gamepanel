@@ -1,14 +1,16 @@
-name: Docs
-# Builds the documentation site (docs/) and publishes it to GitHub Pages at
-# https://zsombiihun.github.io/gamepanel/. Pages must be set to "GitHub Actions"
+name: Site and docs
+# Builds the marketing site (site/) and the documentation (docs/) and publishes
+# them together to GitHub Pages: the site at https://zsombiihun.github.io/gamepanel/
+# and the docs under /gamepanel/docs/. Old docs addresses redirect to their new
+# place (site/scripts/assemble-pages.mjs). Pages must be set to "GitHub Actions"
 # under Settings → Pages.
 on:
   push:
     branches: [main]
-    paths: [docs/**, web/openapi.json, .github/workflows/docs.yml]
+    paths: [docs/**, site/**, web/openapi.json, .github/workflows/docs.yml]
   pull_request:
-    paths: [docs/**, web/openapi.json, .github/workflows/docs.yml]
-  workflow_dispatch:
+    paths: [docs/**, site/**, web/openapi.json, .github/workflows/docs.yml]
+  workflow_dispatch: # also run by release.yml once a release is published
 permissions:
   contents: read
 concurrency:
@@ -17,9 +19,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: docs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,17 +28,32 @@ jobs:
           version: 10
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-          cache-dependency-path: docs/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+          cache-dependency-path: |
+            docs/pnpm-lock.yaml
+            site/pnpm-lock.yaml
+      - name: Build the docs
+        working-directory: docs
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
         env:
-          DOCS_BASE: /gamepanel/
+          DOCS_BASE: /gamepanel/docs/
+      - name: Build the site
+        working-directory: site
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+        env:
+          SITE_BASE: /gamepanel
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # reads the latest release's version
+      - name: Put both in one folder
+        run: node site/scripts/assemble-pages.mjs site/dist docs/.vitepress/dist _site /gamepanel/
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: docs/.vitepress/dist
+          path: _site
   deploy:
     # GitHub Pages needs a public repository on the free plan.
     if: github.event_name != 'pull_request' && !github.event.repository.private

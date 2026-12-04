@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import { Nav } from '../components/Nav';
+import { Compare } from '../components/Compare';
+import { Migrate } from '../components/Migrate';
+import { Cta, Footer } from '../components/Closing';
+import { docs, url } from '../data/site';
+import { track } from '../data/analytics';
+
+const reasons = [
+  ['One program instead of six', 'No PHP, web server, MySQL, Redis, queue worker or cron job to install and keep updated. The panel is one program with its data in one file.'],
+  ['Game machines stay closed', 'They connect out to the panel, so you only open game and SFTP ports. That works behind a home router too.'],
+  ['Your eggs and servers come with you', 'It runs Pterodactyl eggs as they are. The importer brings over logins, servers, ports, API keys and schedules.'],
+  ['Sign-in people already have', 'Discord, GitHub and passkeys are built in, not add-ons.'],
+  ['Mods without leaving the panel', 'Search Modrinth and install a mod or plugin from the server page.'],
+];
+const stay = [
+  ['You move servers between machines', 'GamePanel has no server transfers yet. Back up, then restore on the other machine instead.'],
+  ['You depend on panel plugins or mounts', 'There is no plugin system, and mounts aren’t imported.'],
+  ['You need something long-proven', 'GamePanel is pre-alpha. Try it on a spare machine first.'],
+];
+---
+<Base
+  title="A free, open-source Pterodactyl alternative · GamePanel"
+  description="GamePanel runs your Pterodactyl eggs, imports your panel in three commands and needs no PHP, MySQL or Redis. How it compares, and when to stay on Pterodactyl."
+>
+  <Nav />
+  <main>
+    <section class="wrap pad alt-head">
+      <p class="alt-kicker">Pterodactyl alternative</p>
+      <h1>Keep your eggs and servers. Drop the PHP stack.</h1>
+      <p class="lead">
+        GamePanel is a free, open-source game server panel that runs the Pterodactyl eggs you already use and
+        imports your whole panel. Here is what changes, what doesn’t, and when Pterodactyl is still the better fit.
+      </p>
+      <div class="actions">
+        <a class="btn primary" href={docs('guides/from-pterodactyl')} {...track('migration-guide', { from: 'alt' })}>Read the migration guide</a>
+        <a class="btn secondary" href={url('#top')}>See GamePanel</a>
+      </div>
+    </section>
+
+    <section class="wrap alt-lists">
+      <div>
+        <h2>Why people switch</h2>
+        <dl>{reasons.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+      </div>
+      <div>
+        <h2>When to stay on Pterodactyl</h2>
+        <dl>{stay.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+      </div>
+    </section>
+
+    <Compare />
+    <Migrate />
+    <Cta />
+  </main>
+  <Footer />
+</Base>

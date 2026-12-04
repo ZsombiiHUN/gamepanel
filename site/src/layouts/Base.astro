@@ -1,0 +1,110 @@
+---
+import '../styles/global.css';
+import monaSans from '@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2?url';
+
+import { repo, version } from '../data/site';
+import { analyticsOn, umami } from '../data/analytics';
+
+interface Props { title: string; description: string; noindex?: boolean }
+const { title, description, noindex = false } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const favicon = `${base}favicon.svg`;
+// Social preview: public/og.png, 1200x630, made from the hero.
+const ogImage = new URL(`${base}og.png`, Astro.site).href;
+// Structured data, so search results can show GamePanel as free software.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'GamePanel',
+  description,
+  url: new URL(base, Astro.site).href,
+  image: ogImage,
+  applicationCategory: 'DeveloperApplication',
+  applicationSubCategory: 'Game server hosting panel',
+  operatingSystem: 'Linux',
+  softwareVersion: version,
+  license: `${repo}/blob/main/LICENSE`,
+  codeRepository: repo,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+    <link rel="preload" href={monaSans} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#0b0b0a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="GamePanel" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="GamePanel: host game servers without babysitting the panel" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
+    <link rel="sitemap" href={`${base}sitemap-index.xml`} />
+    {!noindex && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    {analyticsOn && (
+      <script is:inline defer src={umami.src} data-website-id={umami.websiteId}
+        data-domains="zsombiihun.github.io" data-do-not-track="true" />
+    )}
+  </head>
+  <body>
+    <slot />
+    <script>
+      // Motion (global.css): reveal [data-reveal] once it scrolls into view,
+      // and mark [data-live] while it is on screen so its loop can run.
+      const reveal = document.querySelectorAll('[data-reveal]');
+      if ('IntersectionObserver' in window) {
+        const once = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            e.target.classList.add('is-in');
+            once.unobserve(e.target);
+          }
+        }, { rootMargin: '0px 0px -12% 0px' });
+        reveal.forEach((el) => once.observe(el));
+        const live = new IntersectionObserver((entries) => {
+          for (const e of entries) e.target.classList.toggle('is-on', e.isIntersecting);
+        });
+        document.querySelectorAll('[data-live]').forEach((el) => live.observe(el));
+      } else {
+        reveal.forEach((el) => el.classList.add('is-in'));
+      }
+
+      // Copy buttons (components/CopyButton.tsx): copy data-copy, then show a
+      // tick for a moment.
+      for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+        const label = button.getAttribute('aria-label') ?? '';
+        let timer: number | undefined;
+        button.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(button.dataset.copy ?? ''); } catch { return; }
+          button.classList.add('done');
+          button.setAttribute('aria-label', 'Copied');
+          button.title = 'Copied';
+          clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            button.classList.remove('done');
+            button.setAttribute('aria-label', label);
+            button.title = label;
+          }, 1800);
+        });
+      }
+    </script>
+  </body>
+</html>
