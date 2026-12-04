@@ -7,9 +7,9 @@ export const repo = 'https://github.com/ZsombiiHUN/gamepanel';
  * The latest published release, read from GitHub at build time so the page
  * never announces a version that isn't out yet. SITE_VERSION overrides it;
  * if GitHub can't be reached, the build falls back to `fallbackVersion`.
- * docs.yml rebuilds the site when a release is published.
+ * release.yml reruns docs.yml once a release is published.
  */
-const fallbackVersion = '0.3.0';
+const fallbackVersion = '0.4.0';
 
 async function latestRelease(): Promise<string> {
   if (process.env.SITE_VERSION) return process.env.SITE_VERSION;

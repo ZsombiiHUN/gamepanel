@@ -10,7 +10,7 @@ on:
     paths: [docs/**, site/**, web/openapi.json, .github/workflows/docs.yml]
   pull_request:
     paths: [docs/**, site/**, web/openapi.json, .github/workflows/docs.yml]
-  workflow_dispatch:
+  workflow_dispatch: # also run by release.yml once a release is published
 permissions:
   contents: read
 concurrency:
@@ -47,6 +47,7 @@ jobs:
           pnpm build
         env:
           SITE_BASE: /gamepanel
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # reads the latest release's version
       - name: Put both in one folder
         run: node site/scripts/assemble-pages.mjs site/dist docs/.vitepress/dist _site /gamepanel/
       - if: github.event_name != 'pull_request'

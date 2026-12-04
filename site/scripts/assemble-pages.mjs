@@ -11,7 +11,7 @@
 //
 // Usage: node assemble-pages.mjs <site dist> <docs dist> <out> <base>
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
 const [siteDist, docsDist, out, rawBase = '/'] = process.argv.slice(2);
@@ -60,16 +60,21 @@ for (const file of walk(docsDist)) {
   const rel = relative(docsDist, file).split(sep).join('/');
   if (skip.has(rel) || rel.startsWith('assets/')) continue;
   const dest = join(out, rel);
-  if (existsSync(dest)) continue; // the site has its own file here
   mkdirSync(dirname(dest), { recursive: true });
-  if (rel.endsWith('.html')) {
-    // cleanUrls: guides/compare.html is served as /guides/compare.
-    const page = rel.endsWith('index.html') ? rel.slice(0, -'index.html'.length) : rel.slice(0, -'.html'.length);
-    writeFileSync(dest, redirectPage(`${base}docs/${page}`));
-    redirects++;
-  } else {
-    cpSync(file, dest);
-    copies++;
+  // Never overwrite: where the site has its own file, it wins. The exclusive
+  // flags make the check and the write one step.
+  try {
+    if (rel.endsWith('.html')) {
+      // cleanUrls: guides/compare.html is served as /guides/compare.
+      const page = rel.endsWith('index.html') ? rel.slice(0, -'index.html'.length) : rel.slice(0, -'.html'.length);
+      writeFileSync(dest, redirectPage(`${base}docs/${page}`), { flag: 'wx' });
+      redirects++;
+    } else {
+      copyFileSync(file, dest, constants.COPYFILE_EXCL);
+      copies++;
+    }
+  } catch (err) {
+    if (err.code !== 'EEXIST') throw err;
   }
 }
 console.log(`assembled ${out}: ${redirects} redirect pages, ${copies} files copied to their old docs address`);
