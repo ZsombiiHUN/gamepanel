@@ -127,3 +127,4 @@ Over HTTPS, the panel sends `Strict-Transport-Security` for its own host. `GAMEP
 3. Open a server's console: it should stream. If it connects and then drops after a minute, your proxy closes idle websockets (see `proxy_read_timeout`).
 4. Upload a file larger than 100 MB. If it fails at once, something caps bodies.
 5. **Admin → Audit log** should show your real address for the sign-in, not `127.0.0.1`.
+6. Optional: check that browsers get [post-quantum key exchange](/security/post-quantum#the-browser-connection). Caddy does this by default; nginx needs OpenSSL 3.5 and one line.

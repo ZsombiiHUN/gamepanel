@@ -13,7 +13,7 @@ For account security mapped to OWASP ASVS 5.0.0, with tests and known gaps, see 
 | Subusers | Only the permissions they were given, on that server |
 | Game server code | **Nothing.** Treated as hostile |
 | Nodes | Their own servers. A node cannot act on another node's servers |
-| The network | Nothing; use HTTPS and `wss://` |
+| The network | Nothing; use HTTPS and `wss://`. Every connection GamePanel makes itself uses [post-quantum key exchange](/security/post-quantum) |
 
 ## Game servers are untrusted
 
