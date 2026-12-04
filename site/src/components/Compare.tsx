@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { url, version } from '../data/site';
 import { Tick } from './Icons';
 import { SectionHead } from './SectionHead';
@@ -52,6 +53,9 @@ function Value({ v }: { v: Cell }) {
 // A grid, not a <table>, so the GamePanel column can be one raised panel.
 // The roles keep it readable as a table for screen readers.
 export function Compare() {
+  // GamePanel's ticks draw in as they scroll into view, one after another
+  // (global.css, Motion); k is each tick's place in that order.
+  let tick = 0;
   return (
     <section id="compare" className="rule">
       <div className="wrap pad">
@@ -80,7 +84,9 @@ export function Compare() {
                   <div role="row" className="cmp-row" key={label}>
                     <span role="rowheader" className="cmp-label">{label}</span>
                     {values.map((v, i) => (
-                      <span role="cell" key={i} className={i === 0 ? 'cmp-ours' : 'cmp-cell'}><Value v={v} /></span>
+                      i === 0 && v.startsWith('yes')
+                        ? <span role="cell" key={i} className="cmp-ours" data-reveal style={{ '--k': tick++ } as CSSProperties}><Value v={v} /></span>
+                        : <span role="cell" key={i} className={i === 0 ? 'cmp-ours' : 'cmp-cell'}><Value v={v} /></span>
                     ))}
                   </div>
                 ))}

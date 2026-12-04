@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { SectionHead } from './SectionHead';
 
 const ptero = [
@@ -26,18 +27,18 @@ export function Why() {
 
       <div className="servers">
         <div className="servers-row">
-          <div className="server">
+          <div className="server" data-reveal>
             <div className="count"><span className="big muted-num">6</span>
               <span>programs to install and keep updated<br />just to run Pterodactyl’s panel</span></div>
             <ul className="stack">
-              {ptero.map(([name, job]) => (
-                <li key={name}><span className="dot green" /><code>{name}</code><span className="job">{job}</span></li>
+              {ptero.map(([name, job], i) => (
+                <li key={name} style={{ '--i': i } as CSSProperties}><span className="dot green" /><code>{name}</code><span className="job">{job}</span></li>
               ))}
             </ul>
             <div className="os">linux</div>
           </div>
 
-          <div className="server ours">
+          <div className="server ours" data-reveal>
             <div className="count"><span className="big">1</span>
               <span>program runs all of GamePanel,<br />installed with one command</span></div>
             <div className="empty">Nothing else to install or update</div>
@@ -53,7 +54,7 @@ export function Why() {
           </div>
         </div>
 
-        <div className="dialout">
+        <div className="dialout" data-live>
           <div className="dialout-text">
             <h3>Works behind a home router</h3>
             <p>Game machines connect out to the panel, so you only open game and SFTP ports.</p>
@@ -63,6 +64,7 @@ export function Why() {
             <div className="link">
               <svg width="10" height="12" viewBox="0 0 10 12"><path d="M10 0 0 6l10 6z" fill="currentColor" /></svg>
               <span className="line" />
+              <span className="pulse-lane"><span className="pulse" /></span>
               <span className="link-label">connects out to the panel</span>
             </div>
             <div className="box"><strong>Your game machine</strong><span>game + SFTP ports open</span></div>

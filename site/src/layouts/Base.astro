@@ -11,6 +11,7 @@ const favicon = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}favicon.svg`;
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -26,6 +27,26 @@ const favicon = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}favicon.svg`;
   <body>
     <slot />
     <script>
+      // Motion (global.css): reveal [data-reveal] once it scrolls into view,
+      // and mark [data-live] while it is on screen so its loop can run.
+      const reveal = document.querySelectorAll('[data-reveal]');
+      if ('IntersectionObserver' in window) {
+        const once = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            e.target.classList.add('is-in');
+            once.unobserve(e.target);
+          }
+        }, { rootMargin: '0px 0px -12% 0px' });
+        reveal.forEach((el) => once.observe(el));
+        const live = new IntersectionObserver((entries) => {
+          for (const e of entries) e.target.classList.toggle('is-on', e.isIntersecting);
+        });
+        document.querySelectorAll('[data-live]').forEach((el) => live.observe(el));
+      } else {
+        reveal.forEach((el) => el.classList.add('is-in'));
+      }
+
       // Copy buttons (components/CopyButton.tsx): copy data-copy, then show a
       // tick for a moment.
       for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {

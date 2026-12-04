@@ -32,6 +32,8 @@
   --sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --mono: 'Geist Mono Variable', ui-monospace, monospace;
   --gutter: max(5vw, 16px);
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -87,14 +89,15 @@ h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -.0
 
 .copy {
   flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px;
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-grid; place-items: center;
   background: transparent; color: var(--faint); cursor: pointer;
 }
 .copy:hover { background: var(--surface-3); color: var(--ink); }
-.copy .copy-done { display: none; }
 .copy.done { color: var(--green-text); }
-.copy.done .copy-icon { display: none; }
-.copy.done .copy-done { display: block; }
+/* The two icons share one cell and crossfade (see Motion). */
+.copy > svg { grid-area: 1 / 1; transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
+.copy .copy-done, .copy.done .copy-icon { opacity: 0; transform: scale(.8); }
+.copy.done .copy-done { opacity: 1; transform: none; }
 .prompt { color: var(--fainter); user-select: none; }
 
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
@@ -274,9 +277,9 @@ code.box { font-size: 13px; font-weight: 500; color: var(--ink); }
 .facts p, .caveats p { margin-top: 6px; font-size: 15px; color: var(--subtle); }
 
 /* Tour */
-.tours { display: flex; flex-direction: column; gap: 96px; }
+.tour-steps { display: flex; flex-direction: column; gap: 96px; }
 .tour { display: flex; flex-wrap: wrap; gap: 40px 56px; align-items: center; }
-.tour:nth-child(even) { flex-direction: row-reverse; }
+.tour:nth-of-type(even) { flex-direction: row-reverse; }
 .tour-text { flex: 5 1 340px; }
 .tour h3 { font-size: 28px; line-height: 1.2; letter-spacing: -.02em; }
 .tour p { margin-top: 14px; color: var(--muted); }
@@ -376,11 +379,127 @@ code.box { font-size: 13px; font-weight: 500; color: var(--ink); }
 .footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .footer a { text-decoration: none; }
 
+
+/* Motion. Layouts/Base.astro adds .js to <html>, then gives each [data-reveal]
+   element .is-in once it scrolls into view, and toggles .is-on on [data-live]
+   while it is on screen. The hidden starting states all sit behind .js, so
+   without the script the page is simply complete. Each animation explains
+   something, so add new ones sparingly. */
+
+/* Press feedback on buttons */
+.btn, .nav-cta, .copy {
+  transition: background-color .15s, color .15s, transform .16s var(--ease-out);
+}
+.btn:active, .nav-cta:active, .copy:active { transform: scale(.97); }
+
+/* Section headings: title, then lead */
+.js .section-head[data-reveal] > * {
+  opacity: 0; transform: translateY(12px);
+  transition: opacity .7s var(--ease-out), transform .7s var(--ease-out);
+}
+.js .section-head[data-reveal] > .lead { transition-delay: .08s; }
+.js .section-head.is-in > * { opacity: 1; transform: none; }
+
+/* Why: Pterodactyl's six programs stack up from the base, bottom first; then
+   GamePanel's one program lands in the space left empty. --wait holds GamePanel
+   back until the stack is done when the two sit side by side. */
+.server.ours { --wait: .75s; }
+.js .server[data-reveal] .stack li {
+  opacity: 0; transform: translateY(16px);
+  transition: opacity .45s var(--ease-out), transform .45s var(--ease-out);
+  transition-delay: calc((5 - var(--i)) * 70ms);
+}
+.js .server[data-reveal] .empty { opacity: 0; transition: opacity .6s var(--ease-out) var(--wait); }
+.js .server[data-reveal] .panel-proc {
+  opacity: 0; transform: translateY(16px) scale(.98);
+  transition: opacity .5s var(--ease-out), transform .5s var(--ease-out);
+  transition-delay: calc(var(--wait) + .15s);
+}
+.js .server.is-in :is(.stack li, .empty, .panel-proc) { opacity: 1; transform: none; }
+.panel-proc .dot { position: relative; }
+.js .server.is-in .panel-proc .dot::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--green);
+  animation: ping 1s var(--ease-out) calc(var(--wait) + .55s) both;
+}
+@keyframes ping { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
+
+/* Why: a dot travels from the game machine to the panel, showing which side
+   opens the connection. It only runs while the diagram is on screen. */
+.pulse-lane { position: absolute; left: 12px; right: 0; top: 50%; height: 7px; margin-top: -4px; overflow: hidden; pointer-events: none; }
+.pulse { position: absolute; inset: 0; opacity: 0; transform: translateX(calc(100% - 7px)); }
+.pulse::before { content: ''; position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.js .dialout.is-on .pulse { animation: travel 2.6s var(--ease-in-out) infinite; }
+@keyframes travel {
+  0% { opacity: 0; transform: translateX(calc(100% - 7px)); }
+  12% { opacity: 1; }
+  68% { opacity: 1; transform: translateX(0); }
+  80%, 100% { opacity: 0; transform: translateX(0); }
+}
+
+/* Migrate: commands appear in the order you run them, and each step lights
+   up with its command. --d is set per step and command in Migrate.tsx. */
+.js .migrate[data-reveal] :is(.cmd, .cmd-out) {
+  opacity: 0; transform: translateY(8px);
+  transition: opacity .5s var(--ease-out) var(--d), transform .5s var(--ease-out) var(--d);
+}
+.js .migrate[data-reveal] .step-num { opacity: .35; transition: opacity .4s var(--ease-out) var(--d); }
+.js .migrate[data-reveal] .step-rail::after {
+  transform: scaleY(0); transform-origin: top;
+  transition: transform .5s var(--ease-out) calc(var(--d) + .2s);
+}
+.js .migrate.is-in :is(.cmd, .cmd-out) { opacity: 1; transform: none; }
+.js .migrate.is-in .step-num { opacity: 1; }
+.js .migrate.is-in .step-rail::after { transform: none; }
+
+/* Tour: pinned on wide screens (scripts/tour.ts adds .is-pinned). The text
+   scrolls on the left past a rail that fills; the screenshot stays on the
+   right, changes with the active feature, and a spotlight marks the part of
+   the screen that feature is about. Without the script, nothing here applies. */
+.tour-stage, .tour-rail { display: none; }
+.tours.is-pinned { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 56px; }
+.is-pinned .tour-steps { position: relative; padding-left: 32px; gap: 0; }
+.is-pinned .tour-rail { display: block; position: absolute; left: 0; top: 35vh; bottom: 35vh; width: 2px; border-radius: 1px; background: var(--border); }
+.is-pinned .tour-fill { display: block; height: 100%; background: var(--ink); transform-origin: top; transform: scaleY(0); border-radius: inherit; }
+.is-pinned .tour { min-height: 70vh; flex-direction: column; justify-content: center; align-items: stretch; }
+.is-pinned .tour-text { flex: none; opacity: .3; transition: opacity .5s var(--ease-out); }
+.is-pinned .tour.is-active .tour-text { opacity: 1; }
+.is-pinned .tour li::before { transition: background-color .5s var(--ease-out); }
+.is-pinned .tour.is-active li::before { background: var(--green); }
+.is-pinned .tour-inline { display: none; }
+.is-pinned .tour-stage { display: block; }
+.tour-stage .frame {
+  position: sticky; top: calc(50vh - min(17vw, 240px) + 28px);
+  display: grid; overflow: hidden;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6);
+}
+.tour-img { grid-area: 1 / 1; will-change: clip-path; }
+.tour-spot {
+  position: absolute; z-index: 3; opacity: 0; pointer-events: none;
+  border-radius: 8px; outline: 1.5px solid rgba(242, 241, 237, .55); outline-offset: 2px;
+  /* A light dim, so the rest of the screen stays easy to look at. */
+  box-shadow: 0 0 0 200vmax rgba(11, 11, 10, .2);
+}
+
+/* Compare: GamePanel's ticks draw themselves as they come into view. */
+.js .cmp-ours[data-reveal] .tick path {
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  transition: stroke-dashoffset .3s var(--ease-out) calc(.15s + var(--k) * 80ms);
+}
+.js .cmp-ours.is-in .tick path { stroke-dashoffset: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   .nav { animation: none !important; }
+  /* Reveals become plain fades; the travelling dot, the ping and the drawn
+     ticks are left out. Button presses stay: they are tiny and asked for. */
+  .js :is(.section-head > *, .stack li, .panel-proc, .cmd, .cmd-out) { transform: none !important; }
+  .js .step-rail::after { transform: none !important; transition: none !important; }
+  .pulse-lane, .panel-proc .dot::after { display: none; }
+  .js .cmp-ours .tick path { stroke-dashoffset: 0 !important; transition: none !important; }
   .lift, .shot { animation: none !important; transform: none !important; }
 }
 @media (max-width: 920px) {
+  /* The servers stack, so GamePanel's scrolls in on its own: no need to wait. */
+  .server.ours { --wait: .1s; }
   .server + .server { border-left: 0; border-top: 1px solid var(--border); }
 }
 @media (max-width: 640px) {

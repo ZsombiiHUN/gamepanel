@@ -15,7 +15,7 @@ export function Tick({ label }: { label?: string }) {
     <svg className="tick" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
       role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      <path d="m3 8.5 3.2 3.2L13 4.8" />
+      <path d="m3 8.5 3.2 3.2L13 4.8" pathLength={1} />
     </svg>
   );
 }
