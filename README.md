@@ -73,6 +73,7 @@ Run it again to upgrade, repair, change the domain or a node's token, or uninsta
 - **Moves a Pterodactyl panel in one go.** Accounts keep their passwords, servers keep their UUIDs, ports and files. See [Coming from Pterodactyl](https://zsombiihun.github.io/gamepanel/guides/from-pterodactyl).
 - **The daemon dials out.** Each node opens one websocket to the panel, so a node needs no inbound control port. Uploads and downloads stream through the panel on a separate connection the node also opens itself.
 - **Safe where it matters.** File access goes through `os.Root` and is tested against hostile symlinks (the class of bug behind the Wings CVEs). Egg variables never reach a shell. Containers drop all capabilities.
+- **Post-quantum key exchange.** Node connections and SFTP use hybrid ML-KEM-768 + X25519 (NIST FIPS 203), so traffic recorded today can't be decrypted by a future quantum computer. With Caddy, browsers get it too. Tests check it on every change. See [Post-quantum encryption](https://zsombiihun.github.io/gamepanel/docs/security/post-quantum).
 - **Light and dark.** Follows your system, or pick one; both themes pass the same accessibility checks.
 - **Fast to use.** Press `Ctrl K` to jump to any server or page. Filters and folders live in the URL, so you can link to them and Back works.
 - **Tested against a real browser.** Go tests, component tests and a Playwright suite (with accessibility scans at three screen sizes) run on every change.

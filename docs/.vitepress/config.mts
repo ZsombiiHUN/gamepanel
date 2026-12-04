@@ -160,6 +160,7 @@ export default defineConfig({
           { text: 'Troubleshooting', link: '/troubleshooting' },
           { text: 'Security model', link: '/security/model' },
           { text: 'Account security and ASVS', link: '/asvs' },
+          { text: 'Post-quantum encryption', link: '/security/post-quantum' },
           { text: 'Limits and timeouts', link: '/reference/limits' },
           { text: 'Development', link: '/reference/development' },
         ],
