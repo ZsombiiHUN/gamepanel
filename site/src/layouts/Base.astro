@@ -1,0 +1,49 @@
+---
+import '../styles/global.css';
+import monaSans from '@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2?url';
+
+interface Props { title: string; description: string }
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const favicon = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}favicon.svg`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+    <link rel="preload" href={monaSans} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#0b0b0a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+  </head>
+  <body>
+    <slot />
+    <script>
+      // Copy buttons (components/CopyButton.tsx): copy data-copy, then show a
+      // tick for a moment.
+      for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+        const label = button.getAttribute('aria-label') ?? '';
+        let timer: number | undefined;
+        button.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(button.dataset.copy ?? ''); } catch { return; }
+          button.classList.add('done');
+          button.setAttribute('aria-label', 'Copied');
+          button.title = 'Copied';
+          clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            button.classList.remove('done');
+            button.setAttribute('aria-label', label);
+            button.title = label;
+          }, 1800);
+        });
+      }
+    </script>
+  </body>
+</html>

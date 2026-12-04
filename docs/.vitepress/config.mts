@@ -4,8 +4,9 @@ import { openapi } from './openapi'
 
 // The docs site. Pages live next to this folder as Markdown; asvs.md and
 // server-creation.md keep their old paths because code comments link to them.
-// DOCS_BASE is the path the site is served under: /gamepanel/ on GitHub Pages
-// (.github/workflows/docs.yml), / everywhere else.
+// DOCS_BASE is the path the site is served under: /gamepanel/docs/ on GitHub
+// Pages, next to the marketing site in site/ (.github/workflows/docs.yml), and
+// / everywhere else.
 const base = process.env.DOCS_BASE ?? '/'
 
 export default defineConfig({

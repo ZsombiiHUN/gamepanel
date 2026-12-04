@@ -18,17 +18,18 @@
   <img src="https://img.shields.io/badge/go-1.27-00ADD8.svg?logo=go&logoColor=white" alt="Go 1.27">
 </p>
 <p align="center">
-  <a href="https://zsombiihun.github.io/gamepanel/"><img src="https://img.shields.io/badge/docs-read-5b5bd6.svg?logo=readthedocs&logoColor=white" alt="Documentation"></a>
+  <a href="https://zsombiihun.github.io/gamepanel/docs/"><img src="https://img.shields.io/badge/docs-read-5b5bd6.svg?logo=readthedocs&logoColor=white" alt="Documentation"></a>
   <a href="https://github.com/ZsombiiHUN/gamepanel/pkgs/container/gamepanel"><img src="https://img.shields.io/badge/ghcr.io-gamepanel-2496ED.svg?logo=docker&logoColor=white" alt="Container image on GHCR"></a>
   <a href="https://github.com/ZsombiiHUN/gamepanel/discussions"><img src="https://img.shields.io/github/discussions/ZsombiiHUN/gamepanel?logo=github&label=discussions" alt="GitHub Discussions"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/ZsombiiHUN/gamepanel"><img src="https://api.scorecard.dev/projects/github.com/ZsombiiHUN/gamepanel/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
 <p align="center">
-  <a href="https://zsombiihun.github.io/gamepanel/"><b>Documentation</b></a> ·
+  <a href="https://zsombiihun.github.io/gamepanel/"><b>Website</b></a> ·
+  <a href="https://zsombiihun.github.io/gamepanel/docs/"><b>Documentation</b></a> ·
   <a href="#quick-start"><b>Install</b></a> ·
   <a href="#try-it-from-source"><b>Try it</b></a> ·
-  <a href="https://zsombiihun.github.io/gamepanel/guides/compare"><b>Compare</b></a> ·
+  <a href="https://zsombiihun.github.io/gamepanel/docs/guides/compare"><b>Compare</b></a> ·
   <a href="https://github.com/ZsombiiHUN/gamepanel/discussions"><b>Discussions</b></a> ·
   <a href="https://github.com/ZsombiiHUN/gamepanel/issues/new/choose"><b>Report a bug</b></a>
 </p>
@@ -39,7 +40,7 @@
 
 GamePanel has two parts. The **panel** is one Go binary that serves the API and the web UI. The **daemon** runs on each machine that hosts servers and drives Docker. You manage everything from the browser: start and stop servers, watch the console, edit files, take backups, and share access.
 
-It is a simpler, stricter alternative to [Pterodactyl](https://github.com/pterodactyl/panel) and Pelican. It reads their egg files as they are, so the games you already run keep working. See [how it compares](https://zsombiihun.github.io/gamepanel/guides/compare), including where it is still behind.
+It is a simpler, stricter alternative to [Pterodactyl](https://github.com/pterodactyl/panel) and Pelican. It reads their egg files as they are, so the games you already run keep working. See [how it compares](https://zsombiihun.github.io/gamepanel/docs/guides/compare), including where it is still behind.
 
 ## Quick start
 
@@ -58,7 +59,7 @@ The installer walks you through it:
 5. **It installs with live progress**, sets up HTTPS with Caddy on Debian and Ubuntu, and shows a setup code at the end.
 6. **You finish in the browser**: open `https://<your domain>/setup`, enter the code, and make your admin account, pick the games and add the first node.
 
-Run it again to upgrade, repair, change the domain or a node's token, or uninstall ([how](https://zsombiihun.github.io/gamepanel/panel/managing)). For scripted installs, every option and Docker Compose, see [Install](#install).
+Run it again to upgrade, repair, change the domain or a node's token, or uninstall ([how](https://zsombiihun.github.io/gamepanel/docs/panel/managing)). For scripted installs, every option and Docker Compose, see [Install](#install).
 
 > [!WARNING]
 > **Pre-alpha.** It works end to end and is well tested, but it has not been run in production and the API may change. Read [Status](#status) before you trust it with anything you care about.
@@ -70,7 +71,7 @@ Run it again to upgrade, repair, change the domain or a node's token, or uninsta
 
 - **One binary, one SQLite file.** No PHP, no Redis, no queue workers. Back up one database and one key file.
 - **Eggs import unchanged.** Pterodactyl PTDL v1 and v2 eggs, including install scripts and config file rules, work as they are.
-- **Moves a Pterodactyl panel in one go.** Accounts keep their passwords, servers keep their UUIDs, ports and files. See [Coming from Pterodactyl](https://zsombiihun.github.io/gamepanel/guides/from-pterodactyl).
+- **Moves a Pterodactyl panel in one go.** Accounts keep their passwords, servers keep their UUIDs, ports and files. See [Coming from Pterodactyl](https://zsombiihun.github.io/gamepanel/docs/guides/from-pterodactyl).
 - **The daemon dials out.** Each node opens one websocket to the panel, so a node needs no inbound control port. Uploads and downloads stream through the panel on a separate connection the node also opens itself.
 - **Safe where it matters.** File access goes through `os.Root` and is tested against hostile symlinks (the class of bug behind the Wings CVEs). Egg variables never reach a shell. Containers drop all capabilities.
 - **Light and dark.** Follows your system, or pick one; both themes pass the same accessibility checks.
@@ -79,7 +80,7 @@ Run it again to upgrade, repair, change the domain or a node's token, or uninsta
 
 ## What can it run?
 
-- **Minecraft, with extra care.** GamePanel ships its own eggs for Paper, Purpur, Folia, Vanilla, Fabric, Forge, NeoForge, Velocity and BungeeCord, on Java 8 to 25. They size the JVM to fit the container, write the port before every start, and check every download against its published checksum. See [Minecraft eggs](https://zsombiihun.github.io/gamepanel/admin/minecraft-eggs).
+- **Minecraft, with extra care.** GamePanel ships its own eggs for Paper, Purpur, Folia, Vanilla, Fabric, Forge, NeoForge, Velocity and BungeeCord, on Java 8 to 25. They size the JVM to fit the container, write the port before every start, and check every download against its published checksum. See [Minecraft eggs](https://zsombiihun.github.io/gamepanel/docs/admin/minecraft-eggs).
 - **Anything with a Pterodactyl egg.** The [pelican-eggs](https://github.com/pelican-eggs) library covers Steam games (Rust, ARK, Valheim and many more), plus applications, bots and databases. Eggs that pass the port on the command line work as they are, and eggs that write it into a config file (`config.files`) get it written before each start, as in Pterodactyl.
 
 ## Features
@@ -186,7 +187,7 @@ Then import a Pterodactyl egg under **Eggs** and choose **New server**.
 
 ## Documentation
 
-The full documentation is at **[zsombiihun.github.io/gamepanel](https://zsombiihun.github.io/gamepanel/)**, built from [`docs/`](docs/): installing the panel and nodes behind HTTPS, every setting, eggs, backups, the API, troubleshooting and the security model. Read it as a site with `cd docs && pnpm install && pnpm dev`. Start with the [introduction](docs/getting-started/introduction.md) or the [production checklist](docs/getting-started/production-checklist.md).
+The full documentation is at **[zsombiihun.github.io/gamepanel/docs](https://zsombiihun.github.io/gamepanel/docs/)**, built from [`docs/`](docs/): installing the panel and nodes behind HTTPS, every setting, eggs, backups, the API, troubleshooting and the security model. Read it as a site with `cd docs && pnpm install && pnpm dev`. Start with the [introduction](docs/getting-started/introduction.md) or the [production checklist](docs/getting-started/production-checklist.md).
 
 ## Configuration
 
@@ -201,7 +202,7 @@ All settings are environment variables. These are the ones most setups touch:
 | `GAMEPANEL_REQUIRE_MFA` | `admins` or `all` to require a second factor |
 | `GAMEPANEL_NODE_TOKEN`, `GAMEPANEL_PANEL_URL` | On each node: the token from **Nodes → Create node**, and where to reach the panel |
 
-Every setting, with its default, is in [Panel configuration](https://zsombiihun.github.io/gamepanel/panel/configuration) and [Node configuration](https://zsombiihun.github.io/gamepanel/nodes/configuration). For production, run the panel behind a TLS reverse proxy and point each daemon at it with `wss://`.
+Every setting, with its default, is in [Panel configuration](https://zsombiihun.github.io/gamepanel/docs/panel/configuration) and [Node configuration](https://zsombiihun.github.io/gamepanel/docs/nodes/configuration). For production, run the panel behind a TLS reverse proxy and point each daemon at it with `wss://`.
 
 ## How it works
 
@@ -221,7 +222,7 @@ flowchart LR
   PL -- "game ports" --> C2
 ```
 
-The browser only ever talks to the panel. Each node opens its own connection out to the panel, so nodes need no inbound control port and can sit behind NAT. See [How it works](https://zsombiihun.github.io/gamepanel/getting-started/architecture) for the details.
+The browser only ever talks to the panel. Each node opens its own connection out to the panel, so nodes need no inbound control port and can sit behind NAT. See [How it works](https://zsombiihun.github.io/gamepanel/docs/getting-started/architecture) for the details.
 
 - **Stack:** Go `net/http` with [huma](https://github.com/danielgtaylor/huma), SQLite ([modernc](https://gitlab.com/cznic/sqlite)) with goose, coder/websocket, Docker through `moby/moby/client`. The UI is React 19, Vite, TanStack Query and Router, Tailwind 4, xterm.js and CodeMirror, embedded with `go:embed`.
 - **Eggs:** `{{VAR}}` becomes `${VAR}`, and values reach the process only as environment variables. A variable can never inject shell syntax, and no secret is ever substituted into a script.
@@ -234,7 +235,7 @@ The browser only ever talks to the panel. Each node opens its own connection out
 - ✅ **Docker runtime** is checked against a real engine by [`scripts/docker-smoke.sh`](scripts/docker-smoke.sh): image pulls, environment, memory, CPU and process limits, dropped capabilities, ports, console input, stats, stop, restart, kill and cleanup.
 - ✅ **Server databases** are checked against a real MariaDB (`TestServerDatabases`), including that a database's user cannot reach anything else.
 - ✅ **S3 backups** are checked against a real S3-compatible store (`TestS3Backups`), and request signing against AWS's published example.
-- ✅ **Network limits** are checked with iperf3 by [`scripts/bandwidth-smoke.sh`](scripts/bandwidth-smoke.sh). At 10 and 100 Mbit/s, both directions hold at about 96% of the limit, including after restarts. They need root, `tc`, `ip` and `nsenter` on the node; see [Network limits](https://zsombiihun.github.io/gamepanel/nodes/network-limits).
+- ✅ **Network limits** are checked with iperf3 by [`scripts/bandwidth-smoke.sh`](scripts/bandwidth-smoke.sh). At 10 and 100 Mbit/s, both directions hold at about 96% of the limit, including after restarts. They need root, `tc`, `ip` and `nsenter` on the node; see [Network limits](https://zsombiihun.github.io/gamepanel/docs/nodes/network-limits).
 - ⚠️ **Not verified:** Windows and macOS Docker hosts, Podman, and bind-mount edge cases.
 - 🚧 **Not built yet:** Pterodactyl's console websocket, Postgres, Windows servers, CurseForge.
 
@@ -254,7 +255,7 @@ Want to help with one? Issues labelled [help wanted](https://github.com/ZsombiiH
 <details>
 <summary><b>Can I move over from Pterodactyl or Pelican?</b></summary>
 
-From Pterodactyl, yes, in one go. `panel import-pterodactyl --apply` brings over accounts (with their passwords and two-factor), nodes, eggs, servers, subusers, schedules and databases. On each node, `install.sh node --adopt-wings` takes over the files Wings kept, so every server keeps its UUID, port and world and nothing is reinstalled. Running servers are stopped with their egg's stop command and started again under GamePanel. See [Coming from Pterodactyl](https://zsombiihun.github.io/gamepanel/guides/from-pterodactyl). From Pelican, import your eggs under **Eggs** and move servers over with SFTP.
+From Pterodactyl, yes, in one go. `panel import-pterodactyl --apply` brings over accounts (with their passwords and two-factor), nodes, eggs, servers, subusers, schedules and databases. On each node, `install.sh node --adopt-wings` takes over the files Wings kept, so every server keeps its UUID, port and world and nothing is reinstalled. Running servers are stopped with their egg's stop command and started again under GamePanel. See [Coming from Pterodactyl](https://zsombiihun.github.io/gamepanel/docs/guides/from-pterodactyl). From Pelican, import your eggs under **Eggs** and move servers over with SFTP.
 </details>
 
 <details>
@@ -272,19 +273,19 @@ One panel with one SQLite file handles many nodes and servers, and backing it up
 <details>
 <summary><b>Will my Pterodactyl bot or app work?</b></summary>
 
-If it uses the REST client API (`/api/client`), it does: give it a GamePanel API key. Billing modules (WHMCS, Paymenter, Blesta) work too, through the application API with an admin's API key; see [Pterodactyl API](https://zsombiihun.github.io/gamepanel/api/pterodactyl). Bots that stream the console over Pterodactyl's websocket ([#89](https://github.com/ZsombiiHUN/gamepanel/issues/89)) do not work yet.
+If it uses the REST client API (`/api/client`), it does: give it a GamePanel API key. Billing modules (WHMCS, Paymenter, Blesta) work too, through the application API with an admin's API key; see [Pterodactyl API](https://zsombiihun.github.io/gamepanel/docs/api/pterodactyl). Bots that stream the console over Pterodactyl's websocket ([#89](https://github.com/ZsombiiHUN/gamepanel/issues/89)) do not work yet.
 </details>
 
 <details>
 <summary><b>Is it ready for production?</b></summary>
 
-Not yet. It is pre-alpha: well tested, but it has not run in production. If you try it with real players, go through the [production checklist](https://zsombiihun.github.io/gamepanel/getting-started/production-checklist) first, and keep backups.
+Not yet. It is pre-alpha: well tested, but it has not run in production. If you try it with real players, go through the [production checklist](https://zsombiihun.github.io/gamepanel/docs/getting-started/production-checklist) first, and keep backups.
 </details>
 
 <details>
 <summary><b>Does it run on Windows?</b></summary>
 
-No. The panel and nodes run on Linux, and game servers run in Docker. For Windows game servers, look at Crafty Controller (Minecraft only) or AMP. See [how GamePanel compares](https://zsombiihun.github.io/gamepanel/guides/compare).
+No. The panel and nodes run on Linux, and game servers run in Docker. For Windows game servers, look at Crafty Controller (Minecraft only) or AMP. See [how GamePanel compares](https://zsombiihun.github.io/gamepanel/docs/guides/compare).
 </details>
 
 ## Development

@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { Nav } from '../components/Nav';
+import { Footer } from '../components/Closing';
+import { docs, url } from '../data/site';
+---
+<Base title="Page not found · GamePanel" description="This page doesn't exist.">
+  <Nav />
+  <main class="wrap pad" style="text-align:center">
+    <h1 style="font-size:clamp(36px,5vw,56px);letter-spacing:-.03em">Page not found</h1>
+    <p class="lead" style="margin-top:16px">It may have moved. The docs now live under <a href={docs()}>/docs</a>.</p>
+    <div class="actions" style="margin-top:32px">
+      <a class="btn primary" href={url()}>Home</a>
+      <a class="btn secondary" href={docs()}>Docs</a>
+    </div>
+  </main>
+  <Footer />
+</Base>
