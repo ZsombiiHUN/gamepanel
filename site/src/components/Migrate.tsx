@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { docs, repo } from '../data/site';
 import { CopyButton } from './CopyButton';
+import { track } from '../data/analytics';
 import { Tick } from './Icons';
 import { SectionHead } from './SectionHead';
 
@@ -56,9 +57,9 @@ export function Migrate() {
               <div className="cmd" key={c.n} style={{ '--d': `${c.d}s` } as CSSProperties}>
                 <div className="cmd-head">
                   <strong>{c.n}</strong><span>{c.label}</span><span className="where">on {c.where}</span>
-                  <CopyButton text={c.code} label={`Copy step ${c.n}`} />
+                  <CopyButton text={c.code} label={`Copy step ${c.n}`} event={`copy-migrate-${c.n}`} />
                 </div>
-                <pre><span className="prompt">$ </span>{c.code}</pre>
+                <pre tabIndex={0}><span className="prompt">$ </span>{c.code}</pre>
                 {c.out && <div className="cmd-out" style={{ '--d': `${c.d + 0.45}s` } as CSSProperties}><span className="prompt">output · </span>{c.out}</div>}
               </div>
             ))}
@@ -76,7 +77,7 @@ export function Migrate() {
           <div className="moves-foot">
             <span><span className="muted">Not brought over:</span> activity history and mounts</span>
             <span>Selling servers? Point your WHMCS, Paymenter or Blesta Pterodactyl module at GamePanel.</span>
-            <a className="btn secondary" href={docs('guides/from-pterodactyl')}>Read the migration guide</a>
+            <a className="btn secondary" href={docs('guides/from-pterodactyl')} {...track('migration-guide')}>Read the migration guide</a>
           </div>
         </div>
       </div>

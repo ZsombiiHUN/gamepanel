@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { url, version } from '../data/site';
+import { track } from '../data/analytics';
 import { Tick } from './Icons';
 import { SectionHead } from './SectionHead';
 
@@ -95,7 +96,7 @@ export function Compare() {
             ))}
             <div role="row" className="cmp-row">
               <span role="cell" />
-              <div role="cell" className="cmp-ours cmp-foot"><a className="btn primary" href={url('#top')}>Install GamePanel</a></div>
+              <div role="cell" className="cmp-ours cmp-foot"><a className="btn primary" href={url('#top')} {...track('install', { from: 'compare' })}>Install GamePanel</a></div>
               <span role="cell" /><span role="cell" />
             </div>
           </div>

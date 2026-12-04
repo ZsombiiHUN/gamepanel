@@ -1,4 +1,5 @@
 import { docs, repo, url } from '../data/site';
+import { track } from '../data/analytics';
 
 export function Cta() {
   return (
@@ -12,9 +13,9 @@ export function Cta() {
           </p>
         </div>
         <div className="actions">
-          <a className="btn primary" href={docs('panel/installing')}>Install guide</a>
-          <a className="btn secondary" href={`${repo}/issues/new/choose`}>Report a bug</a>
-          <a className="btn secondary" href={`${repo}/discussions`}>Discussions</a>
+          <a className="btn primary" href={docs('panel/installing')} {...track('install-guide', { from: 'closing' })}>Install guide</a>
+          <a className="btn secondary" href={`${repo}/issues/new/choose`} {...track('report-bug')}>Report a bug</a>
+          <a className="btn secondary" href={`${repo}/discussions`} {...track('discussions')}>Discussions</a>
         </div>
       </div>
     </section>
@@ -24,7 +25,7 @@ export function Cta() {
 const columns: [string, [string, string][]][] = [
   ['Product', [
     ['Why GamePanel', url('#why')], ['Tour', url('#tour')], ['Compare', url('#compare')],
-    ['Changelog', `${repo}/blob/main/CHANGELOG.md`],
+    ['Changelog', url('changelog/')], ['Pterodactyl alternative', url('pterodactyl-alternative/')],
   ]],
   ['Docs', [
     ['Install', docs('panel/installing')], ['From Pterodactyl', docs('guides/from-pterodactyl')],

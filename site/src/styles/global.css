@@ -98,7 +98,7 @@ h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -.0
 .copy > svg { grid-area: 1 / 1; transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
 .copy .copy-done, .copy.done .copy-icon { opacity: 0; transform: scale(.8); }
 .copy.done .copy-done { opacity: 1; transform: none; }
-.prompt { color: var(--fainter); user-select: none; }
+.prompt { color: var(--faint); user-select: none; }
 
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
 .dot.green { background: var(--green); }
@@ -147,7 +147,11 @@ h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -.0
 .nav-cta svg { transition: transform .15s; }
 .nav-cta:hover svg { transform: translateX(2px); }
 @supports (animation-timeline: scroll()) {
-  .nav { animation: nav-dock linear both; animation-timeline: scroll(root); animation-range: 0 140px; }
+  .nav { animation: nav-dock linear both; animation-range: 0 140px; }
+  /* Timelines sit in their own rules: the minifier would otherwise fold them
+     into the animation shorthand, which Safari rejects, dropping the whole
+     animation. */
+  :root .nav { animation-timeline: scroll(root); }
   @keyframes nav-dock {
     from {
       max-width: 1200px; background: rgba(11, 11, 10, 0); border-color: rgba(42, 42, 39, 0);
@@ -208,8 +212,9 @@ h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -.0
 @supports (animation-timeline: view()) {
   .shot {
     transform: perspective(1800px) rotateX(18deg) scale(.92);
-    animation: flatten linear both; animation-timeline: view(); animation-range: cover 0% cover 42%;
+    animation: flatten linear both; animation-range: cover 0% cover 42%;
   }
+  :root .shot { animation-timeline: view(); }
   @keyframes flatten { to { transform: perspective(1800px) rotateX(0deg) scale(1); } }
 }
 
@@ -510,3 +515,38 @@ code.box { font-size: 13px; font-weight: 500; color: var(--ink); }
   .dialout-diagram { display: none; }
   .moves-foot .btn { margin-left: 0; }
 }
+
+/* Changelog page (pages/changelog.astro) */
+.changelog-head { max-width: 720px; margin-bottom: 64px; }
+.changelog-head h1 { font-size: clamp(40px, 5vw, 60px); line-height: 1.02; letter-spacing: -.035em; margin-bottom: 16px; }
+.changelog-head a, .release-meta a, .prose a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--border-hi); text-underline-offset: 3px; }
+.changelog-head a:hover, .release-meta a:hover, .prose a:hover { text-decoration-color: currentColor; }
+.release { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 16px 56px; padding-block: 48px; border-top: 1px solid var(--border); }
+.release-meta { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--subtle); align-self: start; position: sticky; top: 96px; }
+.release-meta h2 { font-size: 32px; letter-spacing: -.03em; line-height: 1.1; color: var(--ink); }
+.release-meta h2 a { text-decoration: none; color: inherit; }
+.release-latest { align-self: start; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--green-text); font-size: 13px; }
+.prose { max-width: 720px; font-size: 16px; line-height: 1.65; color: var(--muted); }
+.prose h3 { margin: 32px 0 12px; font-size: 18px; color: var(--ink); font-weight: 600; }
+.prose h3:first-child { margin-top: 0; }
+.prose ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+.prose li::marker { color: var(--faint); }
+.prose p { margin: 12px 0; }
+.prose code { font: .9em var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+.prose strong { color: var(--ink); }
+@media (max-width: 860px) {
+  .release { grid-template-columns: 1fr; }
+  .release-meta { position: static; }
+}
+
+/* Pterodactyl alternative page (pages/pterodactyl-alternative.astro) */
+.alt-head { max-width: 860px; padding-bottom: 72px; }
+.alt-kicker { font-size: 14px; color: var(--subtle); margin-bottom: 16px; }
+.alt-head h1 { font-size: clamp(40px, 5.4vw, 64px); line-height: 1.02; letter-spacing: -.035em; margin-bottom: 20px; }
+.alt-head .actions { margin-top: 32px; justify-content: flex-start; }
+.alt-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 48px 56px; padding-bottom: 112px; }
+.alt-lists h2 { font-size: 24px; letter-spacing: -.02em; margin-bottom: 8px; }
+.alt-lists dl { margin: 0; }
+.alt-lists dl > div { padding: 18px 0; border-top: 1px solid var(--border); }
+.alt-lists dt { font-weight: 600; color: var(--ink); }
+.alt-lists dd { margin: 6px 0 0; color: var(--subtle); font-size: 15px; line-height: 1.55; }

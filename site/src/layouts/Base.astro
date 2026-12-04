@@ -3,6 +3,7 @@ import '../styles/global.css';
 import monaSans from '@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2?url';
 
 import { repo, version } from '../data/site';
+import { analyticsOn, umami } from '../data/analytics';
 
 interface Props { title: string; description: string; noindex?: boolean }
 const { title, description, noindex = false } = Astro.props;
@@ -58,6 +59,10 @@ const jsonLd = {
     <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
     <link rel="sitemap" href={`${base}sitemap-index.xml`} />
     {!noindex && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    {analyticsOn && (
+      <script is:inline defer src={umami.src} data-website-id={umami.websiteId}
+        data-domains="zsombiihun.github.io" data-do-not-track="true" />
+    )}
   </head>
   <body>
     <slot />
