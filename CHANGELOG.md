@@ -11,6 +11,15 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Added
+
+- Tests that the node's connection to the panel and SFTP use hybrid
+  post-quantum key exchange (X25519 + ML-KEM-768). GamePanel has used it since
+  Go 1.24 and `x/crypto` added it; the tests keep it from being turned off.
+  [Post-quantum encryption](docs/security/post-quantum.md) explains what is
+  covered, how to get it between browsers and an nginx proxy, and what is not
+  post-quantum yet (signatures).
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
