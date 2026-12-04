@@ -78,7 +78,7 @@ export function Compare() {
               <div role="rowgroup" key={name} className="cmp-group">
                 <div role="row" className="cmp-row cmp-group-head">
                   <span role="rowheader" className="cmp-label">{name}</span>
-                  <span className="cmp-ours" /><span /><span />
+                  <span role="cell" className="cmp-ours" /><span role="cell" /><span role="cell" />
                 </div>
                 {rows.map(([label, ...values]) => (
                   <div role="row" className="cmp-row" key={label}>
@@ -93,10 +93,10 @@ export function Compare() {
                 <div className="cmp-row cmp-gap" aria-hidden="true"><span /><span className="cmp-ours" /><span /><span /></div>
               </div>
             ))}
-            <div className="cmp-row">
-              <span />
-              <div className="cmp-ours cmp-foot"><a className="btn primary" href={url('#top')}>Install GamePanel</a></div>
-              <span /><span />
+            <div role="row" className="cmp-row">
+              <span role="cell" />
+              <div role="cell" className="cmp-ours cmp-foot"><a className="btn primary" href={url('#top')}>Install GamePanel</a></div>
+              <span role="cell" /><span role="cell" />
             </div>
           </div>
         </div>

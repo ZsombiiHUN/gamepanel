@@ -12,5 +12,8 @@ export default defineConfig({
   site: 'https://zsombiihun.github.io',
   base: process.env.SITE_BASE ?? '/',
   trailingSlash: 'ignore',
-  integrations: [react(), sitemap()],
+  // One page with one stylesheet: inline it, so the first paint doesn't
+  // wait for a second request.
+  build: { inlineStylesheets: 'always' },
+  integrations: [react(), sitemap({ filter: (page) => page.endsWith('/') && !page.includes('/404') })],
 });

@@ -1,4 +1,6 @@
-import consoleShot from '../assets/screenshots/console-dark.webp';
+import { shots } from '../data/images';
+
+const consoleShot = shots.console;
 import { docs, installCommand, releases, repo, version } from '../data/site';
 import { CopyButton } from './CopyButton';
 
@@ -33,7 +35,7 @@ export function Hero() {
       <div className="stage">
         <div className="lift">
           <figure className="shot">
-            <img src={consoleShot.src} width={consoleShot.width} height={consoleShot.height} fetchPriority="high"
+            <img src={consoleShot.src} srcSet={consoleShot.srcSet} sizes="(min-width: 1260px) 1200px, 96vw" width={consoleShot.width} height={consoleShot.height} fetchPriority="high"
               alt="A running Paper server in GamePanel: the live console beside CPU, memory and storage charts" />
           </figure>
         </div>

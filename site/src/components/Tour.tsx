@@ -1,27 +1,24 @@
-import backups from '../assets/screenshots/backups-dark.webp';
-import consoleShot from '../assets/screenshots/console-dark.webp';
-import files from '../assets/screenshots/files-dark.webp';
-import nodes from '../assets/screenshots/nodes-dark.webp';
+import { shots } from '../data/images';
 import { SectionHead } from './SectionHead';
 
 const tours = [
   {
-    img: consoleShot, title: 'See what your server is doing', spot: [75.7, 25.5, 22, 63],
+    img: shots.console, title: 'See what your server is doing', spot: [75.7, 25.5, 22, 63],
     body: 'Start, stop and restart, type into the live console, and see CPU, memory and disk over the last 30 days.',
     ticks: ['Limits so one server can’t slow down the rest', 'See who restarted it or uploaded what', 'Schedules that say in plain words when they run'],
   },
   {
-    img: files, title: 'Edit files without extra tools', spot: [18.6, 25.4, 44.4, 5.8],
+    img: shots.files, title: 'Edit files without extra tools', spot: [18.6, 25.4, 44.4, 5.8],
     body: 'Fix a config, search every folder, drag in a whole world, unzip it, or download from a link. SFTP is still there for huge worlds.',
     ticks: ['Select and move many files at once', 'Unpack zip and tar archives', 'Install mods from Modrinth, checked to be the real file'],
   },
   {
-    img: backups, title: 'Backups you can actually restore', spot: [18.6, 45.4, 79.1, 21],
+    img: shots.backups, title: 'Backups you can actually restore', spot: [18.6, 45.4, 79.1, 21],
     body: 'Back up before an update, lock the ones you want to keep, and restore from the same page. Keep them on the machine or in cloud storage.',
     ticks: ['Works with AWS, Cloudflare R2, Backblaze B2, Wasabi, MinIO', 'Your cloud keys stay on the panel, not on game machines', 'Download any backup to your computer'],
   },
   {
-    img: nodes, title: 'Know what fits before you create a server', spot: [18.6, 17.5, 39.7, 26],
+    img: shots.nodes, title: 'Know what fits before you create a server', spot: [18.6, 17.5, 39.7, 26],
     body: 'Each machine shows its free memory, disk and ports, so you know whether there’s room for one more.',
     ticks: ['Add another machine with one command', 'Or run everything on a single machine'],
   },
@@ -52,7 +49,7 @@ export function Tour() {
                   <ul>{t.ticks.map((x) => <li key={x}>{x}</li>)}</ul>
                 </div>
                 <figure className="frame tour-inline">
-                  <img src={t.img.src} width={t.img.width} height={t.img.height} alt={t.title} loading="lazy" />
+                  <img src={t.img.src} srcSet={t.img.srcSet} sizes="92vw" width={t.img.width} height={t.img.height} alt={t.title} loading="lazy" decoding="async" />
                 </figure>
               </div>
             ))}
@@ -60,7 +57,7 @@ export function Tour() {
           <div className="tour-stage">
             <figure className="frame">
               {tours.map((t) => (
-                <img key={t.title} className="tour-img" src={t.img.src} width={t.img.width} height={t.img.height}
+                <img key={t.title} className="tour-img" src={t.img.src} srcSet={t.img.srcSet} sizes="(min-width: 1240px) 760px, 62vw" width={t.img.width} height={t.img.height} decoding="async"
                   alt={t.title} loading="lazy" data-spot={t.spot.join(' ')} />
               ))}
               <span className="tour-spot" aria-hidden="true" />

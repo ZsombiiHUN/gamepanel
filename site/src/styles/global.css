@@ -233,11 +233,11 @@ h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -.0
 .os {
   margin-top: 6px; height: 34px; display: flex; align-items: center; justify-content: center;
   background: var(--well); border: 1px solid var(--surface-3); border-radius: 8px;
-  font: 12px var(--mono); color: var(--fainter);
+  font: 12px var(--mono); color: var(--faint);
 }
 .empty {
   margin-top: 32px; flex: 1; min-height: 200px; display: flex; align-items: center; justify-content: center;
-  border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 14px; color: var(--fainter);
+  border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 14px; color: var(--faint);
 }
 .panel-proc {
   margin-top: 6px; height: 64px; padding: 0 18px; display: flex; align-items: center; gap: 14px;
@@ -314,7 +314,7 @@ code.box { font-size: 13px; font-weight: 500; color: var(--ink); }
 .cmd + .cmd { border-top: 1px solid var(--surface-3); }
 .cmd-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 0 24px; font-size: 13px; color: var(--muted); }
 .cmd-head strong { color: var(--ink); }
-.cmd-head .where { color: var(--fainter); }
+.cmd-head .where { color: var(--faint); }
 .cmd-head .copy { margin-left: auto; }
 .cmd pre { margin: 0; padding: 4px 24px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.75; color: var(--ink-2); }
 .cmd-out { margin: -8px 24px 18px; padding-top: 10px; border-top: 1px dashed var(--border); font: 13px var(--mono); color: var(--green-text); }
@@ -461,8 +461,10 @@ code.box { font-size: 13px; font-weight: 500; color: var(--ink); }
 .is-pinned .tour-rail { display: block; position: absolute; left: 0; top: 35vh; bottom: 35vh; width: 2px; border-radius: 1px; background: var(--border); }
 .is-pinned .tour-fill { display: block; height: 100%; background: var(--ink); transform-origin: top; transform: scaleY(0); border-radius: inherit; }
 .is-pinned .tour { min-height: 70vh; flex-direction: column; justify-content: center; align-items: stretch; }
-.is-pinned .tour-text { flex: none; opacity: .3; transition: opacity .5s var(--ease-out); }
-.is-pinned .tour.is-active .tour-text { opacity: 1; }
+.is-pinned .tour-text { flex: none; }
+/* Inactive steps dim by colour, not opacity, so their text keeps AA contrast. */
+.is-pinned .tour-text :is(h3, p, li) { transition: color .5s var(--ease-out); }
+.is-pinned .tour:not(.is-active) .tour-text :is(h3, p, li) { color: var(--faint); }
 .is-pinned .tour li::before { transition: background-color .5s var(--ease-out); }
 .is-pinned .tour.is-active li::before { background: var(--green); }
 .is-pinned .tour-inline { display: none; }
