@@ -709,19 +709,38 @@ func powerFailure(action string, err error) string {
 }
 
 // serverName trims a server name and refuses one that is empty, spans lines,
-// or holds control or text-direction characters. Those last can make one
-// server's name read like another's in lists and in the activity log.
+// holds control or text-direction characters, or has nothing visible in it.
+// Control and direction characters can make one server's name read like
+// another's in lists and in the activity log; a name of only zero-width or
+// blank characters shows as an empty card nobody can tell apart.
 func serverName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" || strings.ContainsAny(name, "\r\n\t") {
 		return "", huma.Error422UnprocessableEntity("give the server a name on one line")
 	}
+	seen := false
 	for _, r := range name {
 		if unicode.IsControl(r) || isBidiControl(r) {
 			return "", huma.Error422UnprocessableEntity("the name has a control or text-direction character; use plain text")
 		}
+		seen = seen || isVisible(r)
+	}
+	if !seen {
+		return "", huma.Error422UnprocessableEntity("the name has no visible characters; use letters, numbers or symbols")
 	}
 	return name, nil
+}
+
+// isVisible reports whether r draws something on its own: a letter, number,
+// punctuation mark or symbol. Spaces, zero-width and other format characters,
+// and combining marks with nothing to sit on do not, nor do the letters that
+// fonts draw blank (Hangul fillers, the blank Braille pattern).
+func isVisible(r rune) bool {
+	switch r {
+	case '\u115f', '\u1160', '\u3164', '\uffa0', '\u2800':
+		return false
+	}
+	return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S)
 }
 
 // isBidiControl reports the invisible characters that change text direction.

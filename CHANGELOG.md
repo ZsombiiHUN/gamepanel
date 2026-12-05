@@ -11,6 +11,13 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Fixed
+
+- A server name must have at least one visible character. A name made only
+  of zero-width or blank-looking characters (such as `U+200B` or the Hangul
+  filler `U+3164`) was accepted and showed as an empty card. Emoji joined
+  with zero-width joiners still work. Existing names are not changed.
+
 ## [0.4.1] - 2026-12-05
 
 A patch release. Upgrade the panel and every node with `install.sh upgrade`;
