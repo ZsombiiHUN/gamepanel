@@ -50,7 +50,9 @@ A bind mount has no quota of its own, so the daemon enforces each server's disk 
 - before a server starts,
 - regularly while it runs, **stopping** a server that has grown past its limit.
 
-Between checks a game can go a little over; the regular check bounds how far.
+The regular check measures each server every 30 seconds, and every 5 seconds once it is near its limit: at 80% of it, growing fast enough to reach it within a minute, or when the disk as a whole has grown by enough that it might be. A server that writes steadily is stopped within a few seconds of passing its limit.
+
+The limit is not a hard quota, though. A game can still go over by whatever it writes between two checks, so one that writes very fast (hundreds of megabytes in a second) can pass its limit by that much before it is stopped. Keep some free space on the node beyond the sum of the limits.
 
 ## Moving or rebuilding a node
 

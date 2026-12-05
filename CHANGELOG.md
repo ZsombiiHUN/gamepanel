@@ -11,6 +11,20 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Fixed
+
+- A server that fills its disk limit is stopped within a few seconds of
+  passing it, not half a minute later. Its folder was measured every 30
+  seconds, so a game writing 10 MB a second reached 386 MB on a 200 MB limit
+  before it was stopped. A running server is now measured every 5 seconds
+  once it is near its limit: at 80% of it, growing toward it fast, or when
+  the node's disk as a whole has grown by enough that it might be (a cheap
+  check that catches a server filling up between two measurements). The
+  same game is now stopped at 211 to 236 MB. Servers far from their limit
+  are still measured every 30 seconds, so large worlds are not walked more
+  often. The limit is still not a hard quota: see
+  [Disk usage](docs/nodes/data-directory.md#disk-usage).
+
 ## [0.4.1] - 2026-12-05
 
 A patch release. Upgrade the panel and every node with `install.sh upgrade`;
