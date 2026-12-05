@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"os"
-	"path"
+	posixpath "path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -71,7 +71,7 @@ func (d *Docker) tmpfs(volumes []string) map[string]string {
 	opts := "rw,exec,nosuid,nodev,size=" + strconv.FormatInt(d.tmpMB(), 10) + "m"
 	m := map[string]string{"/tmp": opts}
 	for _, v := range volumes {
-		v = path.Clean("/" + v)
+		v = posixpath.Clean("/" + v) // a path inside the container
 		if v != "/" && v != mountPoint {
 			m[v] = opts
 		}
@@ -297,14 +297,14 @@ func (d *Docker) Create(ctx context.Context, s Spec) error {
 	return d.syncFirewall(ctx)
 }
 
-func dirOwner(dir string) (string, error) {
-	fi, err := os.Stat(dir)
+func dirOwner(path string) (string, error) {
+	fi, err := os.Stat(path)
 	if err != nil {
 		return "", err
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok {
-		return "", fmt.Errorf("cannot determine owner of %s", dir)
+		return "", fmt.Errorf("cannot determine owner of %s", path)
 	}
 	return fmt.Sprintf("%d:%d", st.Uid, st.Gid), nil
 }
