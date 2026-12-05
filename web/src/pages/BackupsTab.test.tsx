@@ -27,12 +27,12 @@ function backup(over: Partial<Backup> & { name: string }): Backup {
   } as Backup;
 }
 
-function setup(list: Backup[]) {
+function setup(list: Backup[], state = "offline") {
   const api = new FakeApi({
     [`GET /api/servers/${srv.uuid}`]: srv,
     [`GET /api/servers/${srv.uuid}/backups`]: list,
   }).install();
-  renderWithClient(<BackupsTab uuid={srv.uuid} />);
+  renderWithClient(<BackupsTab uuid={srv.uuid} state={state} />);
   return api;
 }
 
@@ -55,6 +55,12 @@ describe("BackupsTab restores", () => {
     expect(
       api.callsTo(`POST /api/servers/${srv.uuid}/backups/b-nightly/restore`).map((c) => c.body),
     ).toEqual([{ truncate: false }]);
+  });
+
+  it("asks to stop a running server before a restore", async () => {
+    setup([backup({ name: "nightly" })], "running");
+    expect(await screen.findByRole("button", { name: "Restore nightly" })).toBeDisabled();
+    expect(screen.getByText("Stop the server to restore a backup.")).toBeInTheDocument();
   });
 
   it("shows why a restore failed", async () => {

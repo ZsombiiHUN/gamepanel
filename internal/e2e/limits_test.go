@@ -166,15 +166,22 @@ func TestDiskLimitEnforcement(t *testing.T) {
 	os.Remove(filepath.Join(dir, "world.dat"))
 	waitFor(t, "usage drops again", func() bool { st := s.view().Stats; return st != nil && st.DiskBytes < 1<<20 })
 
-	// a restore that would not fit is refused instead of filling the disk
+	// restoring over the files a backup was taken from adds nothing, so it
+	// fits even when the backup is bigger than the free space
 	s.write("keep.bin", strings.Repeat("k", 600_000))
 	b := s.makeBackup(map[string]any{"name": "fits"})
+	if r := s.restore(b.UUID, false); r.RestoreStatus != store.BackupOK {
+		t.Fatalf("restoring over the same files failed: %+v", r)
+	}
+	// a restore that would not fit is refused instead of filling the disk:
+	// keep.bin is gone, so restoring it adds 600 KB to the 700 KB there
+	s.admin.do("DELETE", srv+"/files?path=keep.bin", nil, 204)
 	os.WriteFile(filepath.Join(dir, "extra.bin"), []byte(strings.Repeat("e", 700_000)), 0o644)
-	waitFor(t, "usage includes the extra file", func() bool { st := s.view().Stats; return st != nil && st.DiskBytes > 1<<20 })
+	waitFor(t, "usage includes the extra file", func() bool { st := s.view().Stats; return st != nil && st.DiskBytes >= 700_000 })
 	if r := s.restore(b.UUID, false); r.RestoreStatus != store.BackupFailed || !strings.Contains(r.RestoreError, "disk limit") {
 		t.Fatalf("restore should fail on the disk limit: %+v", r)
 	}
-	if _, code := s.read("extra.bin"); code != 200 {
+	if _, code := s.read("keep.bin"); code != 404 {
 		t.Fatal("a restore that did not fit changed the server's files")
 	}
 	// ... but a truncating restore replaces everything, so it fits

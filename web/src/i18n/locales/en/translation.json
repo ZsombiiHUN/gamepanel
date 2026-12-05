@@ -922,6 +922,7 @@
     "restore": "Restore",
     "restoreName": "Restore {{name}}",
     "restoreStopTheServerFirst": "Restore (stop the server first)",
+    "stopToRestore": "Stop the server to restore a backup.",
     "downloadName": "Download {{name}}",
     "unlockName": "Unlock {{name}}",
     "lockName": "Lock {{name}}",
