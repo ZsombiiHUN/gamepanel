@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/ZsombiiHUN/gamepanel/internal/panel/store"
 )
 
 func TestRenameAndOwner(t *testing.T) {
@@ -95,5 +98,17 @@ func TestServerActivity(t *testing.T) {
 	json.Unmarshal(s.admin.do("GET", srv+"/activity?q=mkdir", nil, 200), &es)
 	if len(es) != 1 || es[0].IP == "" {
 		t.Fatalf("owner search %+v", es)
+	}
+	// A deleted schedule is named, as a created one is (not "1").
+	var sch store.Schedule
+	json.Unmarshal(s.admin.do("POST", srv+"/schedules", map[string]any{
+		"name": "nightly", "cron": "0 4 * * *", "enabled": false,
+		"tasks": []map[string]any{{"action": "command", "payload": "say hi"}},
+	}, 201), &sch)
+	s.admin.do("DELETE", srv+"/schedules/"+strconv.FormatInt(sch.ID, 10), nil, 204)
+	var del []struct{ Action, Detail string }
+	json.Unmarshal(s.admin.do("GET", srv+"/activity?q=schedule.delete", nil, 200), &del)
+	if len(del) != 1 || del[0].Detail != "nightly" {
+		t.Fatalf("schedule.delete activity: %+v", del)
 	}
 }
