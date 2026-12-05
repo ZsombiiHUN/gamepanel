@@ -156,7 +156,10 @@ func (s *Store) CompleteSetup(ctx context.Context, f FirstRun) (SetupResult, err
 			return SetupResult{}, userErr("the last port must not be below the first")
 		}
 	}
-	hash := hashPassword(f.Password)
+	hash, err := hashPassword(ctx, f.Password)
+	if err != nil {
+		return SetupResult{}, err
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return SetupResult{}, err

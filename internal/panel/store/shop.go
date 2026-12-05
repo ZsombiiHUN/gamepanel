@@ -149,12 +149,16 @@ type NewAccount struct {
 // CreateAccount makes an account for someone else (an admin or a shop).
 func (s *Store) CreateAccount(ctx context.Context, n NewAccount) (Account, error) {
 	email := strings.ToLower(strings.TrimSpace(n.Email))
-	hash, has := hashPassword(randomSecret()), false
+	hash, has := noPassword, false
 	if n.Password != "" {
 		if err := ValidatePassword(n.Password, email); err != nil {
 			return Account{}, err
 		}
-		hash, has = hashPassword(n.Password), true
+		h, err := hashPassword(ctx, n.Password)
+		if err != nil {
+			return Account{}, err
+		}
+		hash, has = h, true
 	}
 	res, err := s.exec(ctx, `INSERT INTO users(email,password_hash,is_admin,external_id,has_password,created_at) VALUES(?,?,?,?,?,?)`,
 		email, hash, n.Admin, nullable(n.ExternalID), has, now())
@@ -189,6 +193,26 @@ type AccountChange struct {
 // UpdateAccount changes an account's email, external id or password. A new
 // password signs the account out everywhere.
 func (s *Store) UpdateAccount(ctx context.Context, id int64, c AccountChange) (Account, error) {
+	// A new password is checked and hashed before the transaction holds the
+	// database's only write connection (see Register). The policy check needs
+	// the email the account will have; inside the transaction it is checked
+	// again in case the email changed meanwhile.
+	var hash string
+	if c.Password != nil {
+		email := ""
+		if c.Email != nil {
+			email = strings.ToLower(strings.TrimSpace(*c.Email))
+		} else if err := s.RO.QueryRowContext(ctx, `SELECT email FROM users WHERE id=?`, id).Scan(&email); err != nil {
+			return Account{}, nf(err)
+		}
+		if err := ValidatePassword(*c.Password, email); err != nil {
+			return Account{}, err
+		}
+		var err error
+		if hash, err = hashPassword(ctx, *c.Password); err != nil {
+			return Account{}, err
+		}
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Account{}, err
@@ -213,7 +237,7 @@ func (s *Store) UpdateAccount(ctx context.Context, id int64, c AccountChange) (A
 		if err := ValidatePassword(*c.Password, email); err != nil {
 			return Account{}, err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash=?, has_password=1 WHERE id=?`, hashPassword(*c.Password), id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash=?, has_password=1 WHERE id=?`, hash, id); err != nil {
 			return Account{}, err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, id); err != nil {

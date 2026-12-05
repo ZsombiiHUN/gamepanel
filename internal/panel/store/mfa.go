@@ -364,17 +364,23 @@ func (s *Store) DisableTOTP(ctx context.Context, userID int64) error {
 }
 
 // CheckPassword verifies a user's current password (for sensitive actions).
-func (s *Store) CheckPassword(ctx context.Context, userID int64, pw string) bool {
+// It returns ErrBadPassword for a wrong one, and ErrBusy (or the context's
+// error) when the password could not be checked.
+func (s *Store) CheckPassword(ctx context.Context, userID int64, pw string) error {
 	var enc string
 	if s.RO.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id=?`, userID).Scan(&enc) != nil {
-		checkPassword(pw, dummyHash)
-		return false
+		if _, err := checkPassword(ctx, pw, dummyHash()); err != nil {
+			return err
+		}
+		return ErrBadPassword
 	}
-	if !checkPassword(pw, enc) {
-		return false
+	if ok, err := checkPassword(ctx, pw, enc); err != nil {
+		return err
+	} else if !ok {
+		return ErrBadPassword
 	}
 	s.upgradeHash(ctx, userID, pw, enc)
-	return true
+	return nil
 }
 
 // UserIDByEmail is used by the offline reset command.
