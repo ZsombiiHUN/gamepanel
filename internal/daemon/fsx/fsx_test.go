@@ -113,7 +113,7 @@ func TestArchiveRoundTripIgnoreAndSymlinks(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "dst")
 	e, _ := Open(dst)
 	defer e.Close()
-	if err := e.Extract(bytes.NewReader(buf.Bytes()), false, 0); err != nil {
+	if err := e.Extract(bytes.NewReader(buf.Bytes()), false, 0, -1); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"a.txt", "world/level.dat"} {
@@ -145,7 +145,7 @@ func TestExtractRejectsEscapesAndBombs(t *testing.T) {
 	d, _ := Open(filepath.Join(base, "data"))
 	defer d.Close()
 	for _, name := range []string{"../evil.txt", "/abs.txt", "a/../../evil.txt"} {
-		if err := d.Extract(mk(map[string]string{name: "x"}), false, 0); err == nil {
+		if err := d.Extract(mk(map[string]string{name: "x"}), false, 0, -1); err == nil {
 			t.Errorf("accepted %q", name)
 		}
 	}
@@ -161,16 +161,16 @@ func TestExtractRejectsEscapesAndBombs(t *testing.T) {
 	tw.Write([]byte("x"))
 	tw.Close()
 	gz.Close()
-	d.Extract(bytes.NewReader(b.Bytes()), false, 0)
+	d.Extract(bytes.NewReader(b.Bytes()), false, 0, -1)
 	if _, err := os.Stat(filepath.Join(base, "pwned")); err == nil {
 		t.Fatal("wrote through an archived symlink")
 	}
-	if err := d.Extract(mk(map[string]string{"big": strings.Repeat("a", 1000)}), false, 100); !errors.Is(err, ErrArchiveTooLarge) {
+	if err := d.Extract(mk(map[string]string{"big": strings.Repeat("a", 1000)}), false, 100, -1); !errors.Is(err, ErrArchiveTooLarge) {
 		t.Fatalf("size cap not enforced: %v", err)
 	}
 	// truncate empties the directory first
 	d.Write("old.txt", []byte("old"))
-	if err := d.Extract(mk(map[string]string{"new.txt": "n"}), true, 0); err != nil {
+	if err := d.Extract(mk(map[string]string{"new.txt": "n"}), true, 0, -1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(base, "data", "old.txt")); err == nil {
@@ -212,7 +212,7 @@ func TestExtractChangesNothingWhenItCannotFinish(t *testing.T) {
 		"unsafe path": {tarGz(t, map[string]string{"ok.txt": "x", "../evil": "x"}), 0, nil},
 	}
 	for name, c := range cases {
-		err := d.Extract(bytes.NewReader(c.archive), true, c.max)
+		err := d.Extract(bytes.NewReader(c.archive), true, c.max, -1)
 		if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
 			t.Fatalf("%s: got %v", name, err)
 		}
@@ -268,7 +268,7 @@ func TestEverythingCreatedIsAdopted(t *testing.T) {
 	}
 	f.Close()
 	expect("sftp upload", "up.bin")
-	if err := d.Extract(bytes.NewReader(tarGz(t, map[string]string{"w/level.dat": "x"})), false, 0); err != nil {
+	if err := d.Extract(bytes.NewReader(tarGz(t, map[string]string{"w/level.dat": "x"})), false, 0, -1); err != nil {
 		t.Fatal(err)
 	}
 	expect("restore", "w", "w/level.dat")
@@ -296,7 +296,7 @@ func TestRootDaemonHandsNewFilesToTheGameUser(t *testing.T) {
 	d.Mkdir("plugins/a")
 	f, _ := d.OpenFile("upload.jar", os.O_WRONLY|os.O_CREATE, 0o644)
 	f.Close()
-	d.Extract(bytes.NewReader(tarGz(t, map[string]string{"world/level.dat": "w"})), false, 0)
+	d.Extract(bytes.NewReader(tarGz(t, map[string]string{"world/level.dat": "w"})), false, 0, -1)
 	for _, p := range []string{"cfg", "cfg/server.properties", "plugins", "plugins/a", "upload.jar", "world", "world/level.dat"} {
 		fi, err := os.Lstat(filepath.Join(data, p))
 		if err != nil {
@@ -305,5 +305,34 @@ func TestRootDaemonHandsNewFilesToTheGameUser(t *testing.T) {
 		if st := fi.Sys().(*syscall.Stat_t); st.Uid != game || st.Gid != game {
 			t.Errorf("%s belongs to %d:%d, want %d:%d", p, st.Uid, st.Gid, game, game)
 		}
+	}
+}
+
+func TestExtractGrowth(t *testing.T) {
+	d, _ := newDir(t)
+	mustWrite(t, d, "same.bin", strings.Repeat("a", 1000))
+	arc := func() *bytes.Reader {
+		return bytes.NewReader(tarGz(t, map[string]string{"same.bin": strings.Repeat("b", 1000), "new.bin": strings.Repeat("c", 100)}))
+	}
+	// Overwriting same.bin costs nothing; new.bin adds 100.
+	if err := d.Extract(arc(), false, 0, 99); !errors.Is(err, ErrArchiveTooLarge) {
+		t.Fatalf("growth 100 over a cap of 99: %v", err)
+	}
+	if b, _ := d.Read("same.bin"); string(b[:1]) != "a" {
+		t.Fatal("a refused restore changed a file")
+	}
+	if err := d.Extract(arc(), false, 0, 100); err != nil {
+		t.Fatalf("growth 100 within a cap of 100: %v", err)
+	}
+	if b, _ := d.Read("same.bin"); string(b[:1]) != "b" {
+		t.Fatal("same.bin not restored")
+	}
+	// With truncate nothing is credited: the whole archive counts.
+	if err := d.Extract(arc(), true, 0, 1099); !errors.Is(err, ErrArchiveTooLarge) {
+		t.Fatalf("truncate with a cap below the archive: %v", err)
+	}
+	// The total cap still applies when growth is free.
+	if err := d.Extract(arc(), false, 1099, -1); !errors.Is(err, ErrArchiveTooLarge) {
+		t.Fatalf("total cap: %v", err)
 	}
 }

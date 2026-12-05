@@ -272,3 +272,43 @@ func TestRepliesCarryErrorCodes(t *testing.T) {
 		t.Fatalf("code not on the wire: %s", b)
 	}
 }
+
+// A restore is held to the disk limit by what it adds, not by the size of the
+// whole backup: restoring over the files it was taken from must not need room
+// for a second copy.
+func TestRestoreCountsGrowthAgainstDiskLimit(t *testing.T) {
+	t.Parallel()
+	d := newTestDaemon(t, runtime.NewFake())
+	id := uuidN(1)
+	addServer(t, d, id, 1) // 1 MiB
+	ctx := context.Background()
+	write := func(path string, n int) {
+		t.Helper()
+		if _, err := d.dispatch(ctx, req(proto.ReqFilesWrite, proto.FileReq{UUID: id, Path: path, Content: make([]byte, n)})); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+	}
+	write("world.bin", 700<<10)
+	backup := proto.BackupReq{UUID: id, BackupID: uuidN(2)}
+	if _, err := d.backupCreate(backup); err != nil {
+		t.Fatal(err)
+	}
+	// 700 KiB used, 324 KiB free: the old check refused this.
+	if err := d.backupRestore(ctx, backup); err != nil {
+		t.Fatalf("restoring over the same files: %v", err)
+	}
+	// Now the restore really grows the server past its limit.
+	write("world.bin", 1<<10)
+	d.cacheFor(id).invalidate() // usage is cached; measure the shrink
+	write("other.bin", 600<<10)
+	d.cacheFor(id).invalidate()
+	err := d.backupRestore(ctx, backup)
+	if proto.CodeOf(err) != proto.CodeDiskFull || !strings.Contains(err.Error(), "delete all current files first") {
+		t.Fatalf("restore past the limit: %v (code %q)", err, proto.CodeOf(err))
+	}
+	// Deleting everything first leaves room.
+	backup.Truncate = true
+	if err := d.backupRestore(ctx, backup); err != nil {
+		t.Fatalf("clean restore: %v", err)
+	}
+}

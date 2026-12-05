@@ -137,21 +137,24 @@ func (d *Daemon) backupRestore(ctx context.Context, b proto.BackupReq) error {
 		return err
 	}
 	defer dir.Close()
-	limit := int64(maxRestoreBytes)
+	// The disk limit counts what the restore adds: files it overwrites free
+	// their space, and with Truncate everything is deleted first.
+	growth := int64(-1)
 	if room := d.diskHeadroom(b.UUID); room >= 0 {
+		growth = room
 		if b.Truncate {
-			room = d.diskLimitBytes(b.UUID) // everything is deleted first
-		}
-		limit = min(limit, room)
-		if limit == 0 {
-			limit = 1 // 0 would mean unlimited to Extract; 1 byte stops it at the first file
+			growth = d.diskLimitBytes(b.UUID)
 		}
 	}
 	// Extract checks the whole archive (integrity, paths, size) before it
 	// changes anything, so a failure here leaves the server as it was.
-	err = dir.Extract(f, b.Truncate, limit)
-	if errors.Is(err, fsx.ErrArchiveTooLarge) && d.diskLimitBytes(b.UUID) > 0 {
-		err = &proto.Error{Code: proto.CodeDiskFull, Msg: "restoring this backup would exceed the server's disk limit"}
+	err = dir.Extract(f, b.Truncate, maxRestoreBytes, growth)
+	if errors.Is(err, fsx.ErrArchiveTooLarge) && growth >= 0 {
+		msg := "restoring this backup would exceed the server's disk limit"
+		if !b.Truncate {
+			msg += "; free some space, or restore with \"delete all current files first\""
+		}
+		err = &proto.Error{Code: proto.CodeDiskFull, Msg: msg}
 	}
 	d.cacheFor(b.UUID).invalidate()
 	return err

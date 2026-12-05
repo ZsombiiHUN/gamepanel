@@ -13,6 +13,15 @@ Upgrade the panel and every node to the same version together. See
 
 ### Fixed
 
+- A backup can be restored over the server's files when it is bigger than
+  the free space. The disk limit counted the whole backup on top of the
+  current usage, as if the files it overwrites took no room, so a world
+  backup (most of a server's usage) could only be restored with
+  **delete all current files first**. Now only what the restore adds counts,
+  and when a restore really would not fit, the error suggests that option.
+- The **Restore** button is disabled while the server runs, with a note to
+  stop it first. The node already refused such restores; the button looked
+  usable and the refusal only showed afterwards.
 - The release binaries and Docker images show the web interface again. Every
   release from 0.1.0 to 0.4.0 served a blank page: the built JavaScript and
   CSS were never committed (an unanchored `dist/` in `.gitignore` matched
