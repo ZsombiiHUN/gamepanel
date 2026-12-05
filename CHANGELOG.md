@@ -11,6 +11,16 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Fixed
+
+- Servers on a node that goes offline show as unknown, not with the last
+  state the node reported. A server whose node had lost its connection kept
+  showing "running" (and its last CPU and memory figures) though nobody
+  could tell, and the panel acted on it: a schedule set to run only while
+  the server is online still ran, and the Pterodactyl-compatible API said it
+  was running. Open consoles are told straight away; webhooks are not, since
+  nothing happened to the server itself.
+
 ## [0.4.1] - 2026-12-05
 
 A patch release. Upgrade the panel and every node with `install.sh upgrade`;

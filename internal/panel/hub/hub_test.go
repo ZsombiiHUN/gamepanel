@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -252,5 +253,48 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("timed out")
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// When a node goes away, its servers' last state and stats are no longer
+// known: they read as unknown, viewers are told, and webhooks are not. A
+// server on another node keeps its state.
+func TestOfflineNodesServersBecomeUnknown(t *testing.T) {
+	const a, b = "11111111-2222-4333-8444-555555555551", "11111111-2222-4333-8444-555555555552"
+	h := New(quiet())
+	var hooked []string
+	var hookMu sync.Mutex
+	h.OnState = func(uuid, state string) { hookMu.Lock(); hooked = append(hooked, state); hookMu.Unlock() }
+	one, two := connect(t, h, 1), connect(t, h, 2)
+	one.send(proto.Envelope{Type: proto.EvtState, Data: proto.Marshal(proto.State{UUID: a, State: "running"})})
+	one.send(proto.Envelope{Type: proto.EvtStats, Data: proto.Marshal(proto.Stats{UUID: a, CPUPct: 50})})
+	two.send(proto.Envelope{Type: proto.EvtState, Data: proto.Marshal(proto.State{UUID: b, State: "running"})})
+	waitFor(t, func() bool { _, ok := h.Stats(a); return ok && h.State(a) == "running" && h.State(b) == "running" })
+	sub, _ := h.Subscribe(a)
+	defer h.Unsubscribe(sub)
+
+	one.ws.CloseNow()
+	waitFor(t, func() bool { return !h.Online(1) })
+	if st := h.State(a); st != StateUnknown {
+		t.Fatalf("server on the offline node: %q, want unknown", st)
+	}
+	if _, ok := h.Stats(a); ok {
+		t.Fatal("server on the offline node kept its stats")
+	}
+	if st := h.State(b); st != "running" {
+		t.Fatalf("server on the other node: %q, want running", st)
+	}
+	select {
+	case ev := <-sub.C:
+		if ev.Type != "state" || !strings.Contains(string(ev.Data), `"unknown"`) {
+			t.Fatalf("viewer got %s %s, want state unknown", ev.Type, ev.Data)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the viewer was not told")
+	}
+	hookMu.Lock()
+	defer hookMu.Unlock()
+	if len(hooked) != 2 {
+		t.Fatalf("OnState saw %q, want only the two reports", hooked)
 	}
 }
