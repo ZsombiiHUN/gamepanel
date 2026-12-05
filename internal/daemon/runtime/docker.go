@@ -297,14 +297,14 @@ func (d *Docker) Create(ctx context.Context, s Spec) error {
 	return d.syncFirewall(ctx)
 }
 
-func dirOwner(path string) (string, error) {
-	fi, err := os.Stat(path)
+func dirOwner(dir string) (string, error) {
+	fi, err := os.Stat(dir)
 	if err != nil {
 		return "", err
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok {
-		return "", fmt.Errorf("cannot determine owner of %s", path)
+		return "", fmt.Errorf("cannot determine owner of %s", dir)
 	}
 	return fmt.Sprintf("%d:%d", st.Uid, st.Gid), nil
 }
