@@ -22,7 +22,9 @@ docs/.vitepress/dist/
 # docker compose settings
 /.env
 /panel.env
-dist/
+
+# GoReleaser output. Anchored: internal/web/dist is the embedded UI and is committed.
+/dist/
 
 # GitHub Pages output (site + docs), from site/scripts/assemble-pages.mjs
 /_site/

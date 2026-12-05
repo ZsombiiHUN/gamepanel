@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -65,3 +66,26 @@ func TestEmbeddedIndex(t *testing.T) {
 		t.Skip("the embedded app has no inline script")
 	}
 }
+
+// TestEmbeddedAssets catches a binary whose index.html loads files that were
+// not embedded: the SPA fallback would answer them with index.html, and the
+// browser would show a blank page. Releases v0.1.0 to v0.4.0 shipped that way
+// because the built JS and CSS were never committed.
+func TestEmbeddedAssets(t *testing.T) {
+	h := Handler()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", http.NoBody))
+	refs := assetRef.FindAllStringSubmatch(rec.Body.String(), -1)
+	if len(refs) == 0 {
+		t.Fatal("index.html loads no /assets/ files; run `make web`")
+	}
+	for _, m := range refs {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, m[1], http.NoBody))
+		if ct := rec.Header().Get("Content-Type"); rec.Code != http.StatusOK || strings.HasPrefix(ct, "text/html") {
+			t.Errorf("index.html loads %s, which is not embedded (%d %s); run `make web` and commit internal/web/dist", m[1], rec.Code, ct)
+		}
+	}
+}
+
+var assetRef = regexp.MustCompile(`(?:src|href)="(/assets/[^"]+)"`)

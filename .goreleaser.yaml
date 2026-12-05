@@ -6,8 +6,11 @@ project_name: gamepanel
 
 before:
   hooks:
-    # The UI is embedded from internal/web/dist; it must match web/.
+    # The UI is embedded from internal/web/dist as committed (CI checks it
+    # matches web/). Refuse to release a binary whose index.html loads
+    # files that are not there: v0.1.0 to v0.4.0 showed a blank page.
     - go mod verify
+    - go test -count=1 -run TestEmbeddedAssets ./internal/web/
 
 builds:
   - id: panel

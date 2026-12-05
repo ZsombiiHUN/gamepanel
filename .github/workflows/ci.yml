@@ -69,6 +69,15 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm build
+      - name: Committed UI matches web/
+        # The binaries and images embed internal/web/dist as committed; nothing rebuilds it.
+        run: |
+          changes=$(git status --porcelain -- ../internal/web/dist)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::internal/web/dist is out of date. Run 'make web' and commit internal/web/dist."
+            exit 1
+          fi
       - run: pnpm test
   e2e:
     # Real browser against a real panel with a fake daemon: layout, keyboard, search, accessibility.
