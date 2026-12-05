@@ -78,14 +78,17 @@ type Hub struct {
 	srvNode map[string]int64 // server uuid -> node, cached results of Locate
 	states  map[string]string
 	stats   map[string]proto.Stats
-	backlog map[string][]string
-	subs    map[string]map[*Sub]struct{}
+	// reporter: server uuid -> the node whose connection reported its state
+	// or stats, so they can be dropped when that node disconnects.
+	reporter map[string]int64
+	backlog  map[string][]string
+	subs     map[string]map[*Sub]struct{}
 }
 
 func New(log *slog.Logger) *Hub {
 	return &Hub{
 		log: log, nodes: map[int64]*nodeConn{}, sftp: map[int64]int{}, version: map[int64]string{}, srvNode: map[string]int64{}, RequestTimeout: DefaultRequestTimeout,
-		states: map[string]string{}, stats: map[string]proto.Stats{},
+		states: map[string]string{}, stats: map[string]proto.Stats{}, reporter: map[string]int64{},
 		backlog: map[string][]string{}, subs: map[string]map[*Sub]struct{}{},
 	}
 }
@@ -132,13 +135,33 @@ func (h *Hub) SFTPPort(nodeID int64) (port int, ok bool) {
 	return h.sftp[nodeID], true
 }
 
+// StateUnknown is the state of a server whose node is offline, or has not
+// reported it yet since connecting.
+const StateUnknown = "unknown"
+
 func (h *Hub) State(uuid string) string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	if s, ok := h.states[uuid]; ok {
 		return s
 	}
-	return "unknown"
+	return StateUnknown
+}
+
+// dropReportsLocked forgets the state and stats node reported, and returns
+// the servers they were for. h.mu is held.
+func (h *Hub) dropReportsLocked(node int64) []string {
+	var uuids []string
+	for uuid, n := range h.reporter {
+		if n != node {
+			continue
+		}
+		delete(h.states, uuid)
+		delete(h.stats, uuid)
+		delete(h.reporter, uuid)
+		uuids = append(uuids, uuid)
+	}
+	return uuids
 }
 
 func (h *Hub) Stats(uuid string) (proto.Stats, bool) {
@@ -212,12 +235,21 @@ func (h *Hub) Serve(ctx context.Context, ws *websocket.Conn, nodeID int64) {
 	h.log.Info("node connected", "node", nodeID)
 	defer func() {
 		h.mu.Lock()
+		var stale []string
 		if h.nodes[nodeID] == nc {
 			delete(h.nodes, nodeID)
 			delete(h.sftp, nodeID)
 			delete(h.version, nodeID)
+			stale = h.dropReportsLocked(nodeID)
 		}
 		h.mu.Unlock()
+		// What the node last said is no longer known: a server shown as
+		// running may have stopped with it. Viewers see it as unknown until
+		// the node is back and reports again. Not passed to OnState: nothing
+		// happened to the server itself, so webhooks stay quiet.
+		for _, uuid := range stale {
+			h.publish(uuid, Event{Type: "state", Data: proto.Marshal(proto.State{UUID: uuid, State: StateUnknown})})
+		}
 		nc.pmu.Lock()
 		for _, ch := range nc.pending {
 			select {
@@ -287,6 +319,7 @@ func (h *Hub) route(ctx context.Context, nc *nodeConn, env proto.Envelope) {
 		}
 		h.mu.Lock()
 		h.states[s.UUID] = s.State
+		h.reporter[s.UUID] = nc.id
 		h.mu.Unlock()
 		h.publish(s.UUID, Event{Type: "state", Data: proto.Marshal(s)})
 		if h.OnState != nil {
@@ -322,6 +355,7 @@ func (h *Hub) stat(ctx context.Context, nc *nodeConn, s proto.Stats) {
 	}
 	h.mu.Lock()
 	h.stats[s.UUID] = s
+	h.reporter[s.UUID] = nc.id
 	h.mu.Unlock()
 	h.publish(s.UUID, Event{Type: "stats", Data: proto.Marshal(s)})
 	if h.OnStats != nil {
@@ -429,6 +463,7 @@ func (h *Hub) Forget(uuid string) {
 	defer h.mu.Unlock()
 	delete(h.states, uuid)
 	delete(h.stats, uuid)
+	delete(h.reporter, uuid)
 	delete(h.backlog, uuid)
 	delete(h.srvNode, uuid)
 }

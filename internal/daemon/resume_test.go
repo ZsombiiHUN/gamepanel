@@ -165,3 +165,81 @@ func TestResumeSkips(t *testing.T) {
 		t.Errorf("resume started %d servers, want none", n)
 	}
 }
+
+// Many servers all come back, and a server queued for its turn reports
+// "starting" to the panel, not "offline".
+func TestResumeStartsManyAndReportsQueuedAsStarting(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	rt := runtime.NewFake()
+	d := newTestDaemon(t, rt)
+	var ids []string
+	for i := 1; i <= 3*resumeParallel; i++ {
+		id := uuidN(i)
+		ids = append(ids, id)
+		addServer(t, d, id, 0)
+		if err := power(d, id, "start"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d2 := reboot(t, d, rt, nil)
+
+	d2.mu.Lock()
+	d2.servers[ids[0]].resuming = true
+	d2.mu.Unlock()
+	if st, _ := d2.reportedState(ctx, ids[0]); st != runtime.StateStarting {
+		t.Fatalf("queued server reports %q, want starting", st)
+	}
+	if st, _ := d2.reportedState(ctx, ids[1]); st != runtime.StateOffline {
+		t.Fatalf("server not queued reports %q, want offline", st)
+	}
+
+	if n := d2.resume(ctx); n != len(ids) {
+		t.Fatalf("resume started %d servers, want %d", n, len(ids))
+	}
+	for _, id := range ids {
+		if d2.isResuming(id) {
+			t.Errorf("server %s still queued after resume", id)
+		}
+		if st, _ := rt.State(ctx, id); st != runtime.StateRunning {
+			t.Errorf("server %s: %s, want running", id, st)
+		}
+	}
+}
+
+// Someone acting on a server before its turn wins: a stop leaves it down,
+// and an action still in progress is not interrupted.
+func TestResumeYieldsToWhatPeopleDid(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	rt := runtime.NewFake()
+	d := newTestDaemon(t, rt)
+	stopped, busy, plain := uuidN(1), uuidN(2), uuidN(3)
+	for _, id := range []string{stopped, busy, plain} {
+		addServer(t, d, id, 0)
+		if err := power(d, id, "start"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d2 := reboot(t, d, rt, nil)
+	if err := d2.stop(ctx, stopped); err != nil {
+		t.Fatal(err)
+	}
+	end, err := d2.begin(busy, opRestore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := d2.resume(ctx)
+	end()
+	for id, want := range map[string]string{stopped: runtime.StateOffline, busy: runtime.StateOffline, plain: runtime.StateRunning} {
+		if st, _ := rt.State(ctx, id); st != want {
+			t.Errorf("server %s: %s, want %s", id[len(id)-1:], st, want)
+		}
+	}
+	if n != 1 {
+		t.Errorf("resume started %d servers, want 1", n)
+	}
+	if !d2.shouldRun(busy) {
+		t.Error("the busy server lost its marker; it should still start at the next reboot")
+	}
+}

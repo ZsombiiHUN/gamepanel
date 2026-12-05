@@ -13,6 +13,33 @@ Upgrade the panel and every node to the same version together. See
 
 ### Fixed
 
+- Many sign-ins, sign-ups or password changes at the same moment no longer
+  use up the panel machine's memory. Each password hash takes 64 MiB, and
+  nothing limited how many ran at once: 20 at the same time took the panel
+  past 2 GB, and 50 to 5 GB, which it kept afterwards. Now one hash runs per
+  4 CPU cores (1 to 4), the rest wait their turn, and the memory is handed
+  back once they are done. The same 50 now peak at about 160 MiB and finish
+  three times sooner. A request that waits more than 15 seconds gets `503`
+  with `Retry-After`; it does not count as a wrong password.
+- Saving a new password no longer holds up the panel's other database
+  writes while it is hashed.
+- Accounts made without a password (single sign-on, or by the API without
+  one) no longer spend a password hash on a random one.
+- A node comes back online within a second of a reboot, however many servers
+  it has. The daemon used to start every server that had been running, one at
+  a time, before it connected to the panel: with 96 servers the node showed
+  offline, and every server unknown, for close to a minute, and nobody could
+  act on any of them. It now connects first and starts them 4 at a time in
+  the background (96 servers in about 17 seconds); the ones still waiting
+  show as starting. A server someone stops or acts on before its turn is
+  left as they chose.
+- Servers on a node that goes offline show as unknown, not with the last
+  state the node reported. A server whose node had lost its connection kept
+  showing "running" (and its last CPU and memory figures) though nobody
+  could tell, and the panel acted on it: a schedule set to run only while
+  the server is online still ran, and the Pterodactyl-compatible API said it
+  was running. Open consoles are told straight away; webhooks are not, since
+  nothing happened to the server itself.
 - A server name must have at least one visible character. A name made only
   of zero-width or blank-looking characters (such as `U+200B` or the Hangul
   filler `U+3164`) was accepted and showed as an empty card. Emoji joined

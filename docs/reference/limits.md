@@ -7,6 +7,8 @@ Every fixed limit in one place. Limits an admin sets per server are on [Console 
 | Limit | Value |
 |---|---|
 | Password length | 12 to 256 characters |
+| Passwords checked or saved at once | One per 4 CPU cores, 1 to 4 (each uses 64 MiB of memory); the rest wait their turn |
+| Wait for a turn to check a password | 15 seconds, then `503` with `Retry-After` |
 | Sign-in attempts per client address | 10 per minute |
 | Wrong passwords or codes per account | 20 per 15 minutes |
 | Wrong authenticator codes in a row before waits | 5, then 1 min, 2 min, 4 min ... up to 24 h |
