@@ -264,7 +264,7 @@ func TestOfflineNodesServersBecomeUnknown(t *testing.T) {
 	h := New(quiet())
 	var hooked []string
 	var hookMu sync.Mutex
-	h.OnState = func(uuid, state string) { hookMu.Lock(); hooked = append(hooked, state); hookMu.Unlock() }
+	h.OnState = func(_, state string) { hookMu.Lock(); hooked = append(hooked, state); hookMu.Unlock() }
 	one, two := connect(t, h, 1), connect(t, h, 2)
 	one.send(proto.Envelope{Type: proto.EvtState, Data: proto.Marshal(proto.State{UUID: a, State: "running"})})
 	one.send(proto.Envelope{Type: proto.EvtStats, Data: proto.Marshal(proto.Stats{UUID: a, CPUPct: 50})})
