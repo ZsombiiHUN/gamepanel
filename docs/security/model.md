@@ -22,12 +22,12 @@ Each game server runs in its own Docker container with:
 - **every Linux capability dropped**, and `no-new-privileges`;
 - the user that owns its folder, not root: a system user of its own (`gamepanel-game`, made by the installer), not a person's account;
 - an init process, a process limit (1024 by default) and a memory limit, with no swap unless an admin allows it;
-- only its own folder mounted, and a read-only root filesystem: besides its folder it can write only to a `/tmp` held in memory (100 MB, counted against its memory limit);
+- only its own folder mounted, and a read-only root filesystem: besides its folder it can write only to a `/tmp` held in memory (100 MB, counted against its memory limit), and to `VOLUME`s its image declares, which are held in memory the same way;
 - its own ports published, nothing else;
 - a log that rotates (3 × 10 MB), so console output cannot fill the node's disk;
 - a network of its own kind: it cannot reach other servers' unpublished ports, the node's own services (SSH, the panel, SFTP, databases) or cloud metadata addresses. See [Server isolation](/nodes/isolation).
 
-Install scripts run in a separate container with the same restrictions and network, a 30-minute limit and at least 1 GB of memory.
+Install scripts run in a separate container on the same network, with `no-new-privileges`, only the capabilities that installing packages and handing files to the game's user need, a 30-minute limit and at least 1 GB of memory. Its root filesystem is writable, so scripts can install packages, and it is removed when the script ends.
 
 Containers share the host kernel. A kernel bug can still let a container escape; keep nodes patched, and do not run game servers on a machine that holds anything more valuable than other game servers.
 

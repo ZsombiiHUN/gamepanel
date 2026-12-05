@@ -19,7 +19,15 @@ Upgrade the panel and every node to the same version together. See
   in Docker's own storage, outside its disk limit, so one server could fill
   the node through `/tmp`. `/tmp` counts against the server's memory limit.
   The server's own folder is unchanged. Each server's container is rebuilt
-  the next time it starts.
+  the next time it starts. A `VOLUME` the game's image declares is held in
+  memory the same way, instead of becoming an unbounded Docker volume.
+
+### Upgrade notes
+
+- When a server's container is rebuilt at its next start, anything its game
+  wrote outside `/home/container` (in the container itself) is gone, and
+  `/tmp` is emptied at every start from then on. Eggs that keep state
+  elsewhere must keep it under `/home/container`. Backups never held it.
 
 ## [0.4.2] - 2026-12-05
 

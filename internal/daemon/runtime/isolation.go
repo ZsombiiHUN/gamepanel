@@ -63,6 +63,9 @@ const (
 	// memory) and are rebuilt at their next start.
 	labelLayout   = "gamepanel.layout"
 	currentLayout = "3"
+	// labelTmp is the size of the container's /tmp (GAMEPANEL_TMP_MB): a
+	// container with another one is rebuilt at its next start too.
+	labelTmp = "gamepanel.tmp_mb"
 	// labelPorts lists a server's published ports ("25565/tcp,25565/udp"),
 	// which GAMEPANEL-INPUT lets servers reach.
 	labelPorts = "gamepanel.ports"
@@ -423,7 +426,7 @@ func portsLabel(ports []string) string {
 }
 
 // Outdated lists servers whose containers were built by an earlier version
-// of the daemon (a missing or older labelLayout).
+// of the daemon (a missing or older labelLayout), or with another /tmp size.
 func (d *Docker) Outdated(ctx context.Context) ([]string, error) {
 	res, err := d.cli.ContainerList(ctx, client.ContainerListOptions{
 		All: true, Filters: client.Filters{"label": {labelServer: true}},
@@ -433,7 +436,7 @@ func (d *Docker) Outdated(ctx context.Context) ([]string, error) {
 	}
 	var out []string
 	for _, c := range res.Items {
-		if id := c.Labels[labelServer]; id != "" && c.Labels[labelLayout] != currentLayout {
+		if id := c.Labels[labelServer]; id != "" && (c.Labels[labelLayout] != currentLayout || c.Labels[labelTmp] != strconv.FormatInt(d.tmpMB(), 10)) {
 			out = append(out, id)
 		}
 	}

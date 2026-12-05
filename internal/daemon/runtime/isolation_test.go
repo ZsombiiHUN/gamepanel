@@ -116,7 +116,7 @@ func (f *fakeIPT) run(_ context.Context, stdin, name string, args ...string) err
 	return nil
 }
 
-const containerList = `[{"Id":"a","Labels":{"gamepanel.server":"11111111-2222-4333-8444-555555555555","gamepanel.ports":"25565/tcp,25565/udp","gamepanel.layout":"3"}},
+const containerList = `[{"Id":"a","Labels":{"gamepanel.server":"11111111-2222-4333-8444-555555555555","gamepanel.ports":"25565/tcp,25565/udp","gamepanel.layout":"3","gamepanel.tmp_mb":"100"}},
 {"Id":"b","Labels":{"gamepanel.server":"22222222-2222-4333-8444-555555555555","gamepanel.ports":"25570/tcp"}}]`
 
 func TestSyncFirewall(t *testing.T) {
@@ -171,6 +171,35 @@ func TestOutdated(t *testing.T) {
 	ids, err := d.Outdated(context.Background())
 	if err != nil || len(ids) != 1 || ids[0] != "22222222-2222-4333-8444-555555555555" {
 		t.Fatalf("outdated = %v, %v", ids, err)
+	}
+	// Another /tmp size (GAMEPANEL_TMP_MB changed) rebuilds it too.
+	d.TmpMB = 200
+	if ids, _ := d.Outdated(context.Background()); len(ids) != 2 {
+		t.Fatalf("outdated after a new /tmp size = %v", ids)
+	}
+}
+
+// An image's VOLUMEs become /tmp-sized tmpfs mounts, except the server's own
+// folder, which stays its bind mount; old anonymous volumes go with their
+// container.
+func TestImageVolumesAreTmpfs(t *testing.T) {
+	ctx := context.Background()
+	d, _ := newFakeDocker(t, nil)
+	rec := &recordingEngine{image: `{"Config":{"Volumes":{"/data":{},"/home/container":{},"/var/lib/x/../y/":{}}}}`}
+	d.cli = newFakeDockerHandler(t, rec)
+	d.iso = Isolation{Network: DefaultNetwork}
+	d.TmpMB = 64
+	spec := Spec{ServerSpec: proto.ServerSpec{UUID: "11111111-2222-4333-8444-555555555555", Image: "example/game:1"}, DataDir: t.TempDir()}
+	if err := d.Create(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	body := rec.createBody()
+	want := `"Tmpfs":{"/data":"rw,exec,nosuid,nodev,size=64m","/tmp":"rw,exec,nosuid,nodev,size=64m","/var/lib/y":"rw,exec,nosuid,nodev,size=64m"}`
+	if !strings.Contains(body, want) || !strings.Contains(body, `"gamepanel.tmp_mb":"64"`) {
+		t.Fatalf("container create:\n%s", body)
+	}
+	if !strings.Contains(rec.removeQuery(), "v=1") {
+		t.Fatalf("the old container's volumes were kept: %q", rec.removeQuery())
 	}
 }
 
@@ -262,6 +291,14 @@ func newFakeDockerHandler(t *testing.T, h http.Handler) *client.Client {
 type recordingEngine struct {
 	mu     sync.Mutex
 	create string
+	image  string // the image inspect answer ({} when empty)
+	remove string // the container delete request's query
+}
+
+func (e *recordingEngine) removeQuery() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.remove
 }
 
 func (e *recordingEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -277,6 +314,17 @@ func (e *recordingEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/json") {
 		w.Write([]byte(`[]`))
+		return
+	}
+	if r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/containers/") {
+		e.mu.Lock()
+		e.remove = r.URL.RawQuery
+		e.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/images/") && e.image != "" {
+		w.Write([]byte(e.image))
 		return
 	}
 	w.Write([]byte(`{}`))
