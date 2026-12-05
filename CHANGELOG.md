@@ -11,6 +11,11 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-05
+
+A patch release for panels and nodes under load. Upgrade the panel and every
+node with `install.sh upgrade`.
+
 ### Fixed
 
 - Many sign-ins, sign-ups or password changes at the same moment no longer
@@ -429,7 +434,8 @@ tested, but it has not run in production yet.
   `[gamepanel] install complete` on its console, like one that has.
 - "Backups kept" counted "of 20" in English in every language.
 
-[Unreleased]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.2.1...v0.3.0
