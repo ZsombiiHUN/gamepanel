@@ -92,31 +92,63 @@ func importPterodactyl(args []string) error {
 	return applyImport(ctx, plan)
 }
 
-// panelEnvFile is where the installer keeps the panel's settings.
-const panelEnvFile = "/etc/gamepanel/panel.env"
+// panelEnvFile is where the installer keeps the panel's settings; tests
+// point it elsewhere.
+var panelEnvFile = "/etc/gamepanel/panel.env"
 
-// applyImport writes the plan into this panel's database.
-func applyImport(ctx context.Context, plan *ptero.Plan) error {
+// existingPanelDB finds the database of the panel that runs here, for a
+// command that works on it: GAMEPANEL_DB, else the installer's panel.env (so
+// a plain `sudo panel reset-2fa ...` finds it, with the panel's other
+// settings). It never creates one: a command against a new, empty database would
+// only report "no such user", and leave a stray panel.db behind.
+func existingPanelDB() (string, os.FileInfo, error) {
+	return panelDB(false)
+}
+
+// panelDB is existingPanelDB; with create, a database that does not exist yet
+// is fine (fi is nil) and is made by the command: create-admin before the
+// panel's first start, as install.sh --email does. Not by root in a folder
+// the panel's user owns, though: the panel could not open a root-owned file.
+func panelDB(create bool) (string, os.FileInfo, error) {
 	dbPath := os.Getenv("GAMEPANEL_DB")
 	if dbPath == "" {
-		// Installed with install.sh: use the panel's own settings, so a
-		// plain `sudo panel import-pterodactyl ... --apply` finds them.
 		if env, err := readDotEnv(panelEnvFile); err == nil && env["GAMEPANEL_DB"] != "" {
 			dbPath = env["GAMEPANEL_DB"]
-			if k := env["GAMEPANEL_SECRET_KEY"]; k != "" && os.Getenv("GAMEPANEL_SECRET_KEY") == "" {
-				_ = os.Setenv("GAMEPANEL_SECRET_KEY", k)
+			// The panel's other settings too (GAMEPANEL_SECRET_KEY, the public
+			// address for reset links); ones set in the environment win.
+			for k, v := range env {
+				if strings.HasPrefix(k, "GAMEPANEL_") && os.Getenv(k) == "" {
+					_ = os.Setenv(k, v)
+				}
 			}
 		} else {
 			dbPath = "./panel.db"
 		}
 	}
 	fi, err := os.Stat(dbPath) //nolint:gosec // G703: the admin's own setting, run by the admin
+	if create && errors.Is(err, os.ErrNotExist) {
+		if dir, derr := os.Stat(filepath.Dir(dbPath)); derr == nil && os.Geteuid() == 0 { //nolint:gosec // G703: as below
+			if st, ok := dir.Sys().(*syscall.Stat_t); ok && st.Uid != 0 {
+				return "", nil, fmt.Errorf("%s does not exist yet, and the panel could not open it if root made it; run this as the panel's user (runuser -u gamepanel -- panel <command>)", dbPath)
+			}
+		}
+		return dbPath, nil, nil
+	}
 	if err != nil {
-		return fmt.Errorf("%s: %w. Set GAMEPANEL_DB to the panel's database (see %s), and start the panel once first", dbPath, err, panelEnvFile)
+		return "", nil, fmt.Errorf("%s: %w. Set GAMEPANEL_DB to the panel's database (see %s), and start the panel once first", dbPath, err, panelEnvFile)
 	}
 	if _, err := os.Stat(dbPath + ".key"); err != nil && os.Getenv("GAMEPANEL_SECRET_KEY") == "" { //nolint:gosec // G703: as above
 		// loadSecretKey would make a new key the panel then cannot read.
-		return fmt.Errorf("%s.key: %w. Start the panel once first, or set GAMEPANEL_SECRET_KEY as the panel has it", dbPath, err)
+		return "", nil, fmt.Errorf("%s.key: %w. Start the panel once first, or set GAMEPANEL_SECRET_KEY as the panel has it", dbPath, err)
+	}
+	return dbPath, fi, nil
+}
+
+// applyImport writes the plan into this panel's database.
+func applyImport(ctx context.Context, plan *ptero.Plan) error {
+	dbPath, fi, err := existingPanelDB()
+	if err != nil {
+		return err
 	}
 	st, err := store.Open(dbPath)
 	if err != nil {

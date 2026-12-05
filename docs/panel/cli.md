@@ -2,16 +2,18 @@
 
 `panel` with no arguments runs the panel. It also has a few commands for the panel host, for jobs you cannot do from the browser.
 
-Every command opens the same database as the running panel, so it needs the same settings: at least `GAMEPANEL_DB`, and `GAMEPANEL_SECRET_KEY` if you use it. Run commands as the panel's user. With the setup from [Installing the panel](/panel/installing):
+Every command works on the running panel's database. On a panel installed with `install.sh`, run them as root and they find it through `/etc/gamepanel/panel.env`:
 
 ```sh
-sudo -u gamepanel sh -c 'set -a; . /etc/gamepanel/panel.env; exec /usr/local/bin/panel <command> <args>'
+sudo panel <command> <args>
 ```
+
+Otherwise they need the panel's settings: at least `GAMEPANEL_DB`, and `GAMEPANEL_SECRET_KEY` if you use it. Set in the environment, these win over `panel.env`. Run commands as the panel's user, or as root.
 
 The commands are safe to run while the panel is running.
 
-::: warning
-Without `GAMEPANEL_DB`, a command opens (and creates) `./panel.db` in the current folder, and a `panel.db.key` next to it. `version`, `help`, `healthcheck` and `import-pterodactyl` are the exceptions: they open nothing (`import-pterodactyl --apply` opens the existing database and never creates one).
+::: tip
+Only `create-admin` starts a new database, since the first admin can be made before the panel's first start. The other commands stop with an error when they find no database, instead of creating an empty one and answering "no such user". `version`, `help`, `healthcheck` and `import-pterodactyl` open no database (`import-pterodactyl --apply` opens the existing one, found the same way).
 :::
 
 ## `panel version`

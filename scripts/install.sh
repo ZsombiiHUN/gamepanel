@@ -895,7 +895,10 @@ container_user() {
 
 daemon_files() {
 	install -m 0755 "$TMP/daemon" "$BIN/gamepanel-daemon"
-	install -d -m 0700 "$ETC" "$DAEMON_DATA"
+	# A panel on this machine lets its group into $ETC (panel_files) to read
+	# panel.env; keep that. daemon.env itself is root-only.
+	[ -d "$ETC" ] || install -d -m 0700 "$ETC"
+	install -d -m 0700 "$DAEMON_DATA"
 	if [ ! -f "$ETC/daemon.env" ]; then
 		echo "Writing $ETC/daemon.env"
 		umask 077
@@ -1115,6 +1118,7 @@ cmd_upgrade() {
 	rule "Upgrading to $VERSION"
 
 	if [ $has_panel -eq 1 ]; then
+		fix_etc_access
 		from=$(installed_version "$BIN/panel")
 		if [ "$from" = "$VERSION" ]; then
 			check_line ok "The panel already runs $VERSION"
@@ -1136,6 +1140,17 @@ cmd_upgrade() {
 		fi
 	fi
 	printf '\n  %s%s Up to date: GamePanel %s%s\n\n' "$ACC$BOLD" "$OK" "$VERSION" "$RST"
+}
+
+# fix_etc_access gives the panel's group back its way into $ETC. Before
+# v0.4.1, installing a node on the panel's machine made it root-only, so the
+# panel's commands could not read panel.env as the panel's user.
+fix_etc_access() {
+	id gamepanel >/dev/null 2>&1 && [ -d "$ETC" ] || return 0
+	[ "$(stat -c %a:%U:%G "$ETC")" != 750:root:gamepanel ] || return 0
+	chown root:gamepanel "$ETC"
+	chmod 0750 "$ETC"
+	check_line ok "Let the panel's user read $ETC again"
 }
 
 # ---------------------------------------------------------------- repair

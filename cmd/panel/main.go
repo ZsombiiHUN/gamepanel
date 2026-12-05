@@ -74,6 +74,16 @@ func run(args []string) error {
 		return importPterodactyl(args[1:])
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	commands := map[string]func(*store.Store, []string) error{
+		"reset-2fa": reset2FA, "reset-link": resetLink, "create-admin": createAdmin, "setup-code": setupCode,
+	}
+	if len(args) > 0 {
+		if cmd, ok := commands[args[0]]; ok {
+			// Only create-admin may start a database: the first admin can be
+			// made before the panel's first start.
+			return runCommand(log, cmd, args[0] == "create-admin", args[1:])
+		}
+	}
 	dbPath := env("GAMEPANEL_DB", "./panel.db")
 	st, err := store.Open(dbPath)
 	if err != nil {
@@ -88,15 +98,34 @@ func run(args []string) error {
 	if err := loadSecretKey(st, dbPath); err != nil {
 		return err
 	}
-	commands := map[string]func(*store.Store, []string) error{
-		"reset-2fa": reset2FA, "reset-link": resetLink, "create-admin": createAdmin, "setup-code": setupCode,
-	}
-	if len(args) > 0 {
-		if cmd, ok := commands[args[0]]; ok {
-			return cmd(st, args[1:])
-		}
-	}
 	return serve(st, log, args)
+}
+
+// runCommand runs a maintenance command against the running panel's
+// database (existingPanelDB). Run as root, the files SQLite makes beside the
+// database are given back to the panel's user afterwards.
+func runCommand(log *slog.Logger, cmd func(*store.Store, []string) error, create bool, args []string) error {
+	dbPath, fi, err := panelDB(create)
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(dbPath)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	if fi != nil {
+		defer giveBack(dbPath, fi)
+	}
+	defer func() {
+		if err := st.Close(); err != nil {
+			log.Error("close database", "err", err)
+		}
+	}()
+	st.Log = log
+	if err := loadSecretKey(st, dbPath); err != nil {
+		return err
+	}
+	return cmd(st, args)
 }
 
 const usage = `Usage: panel [command]
@@ -419,11 +448,11 @@ func loadSecretKey(st *store.Store, dbPath string) error {
 		return st.SetSecretKey(k)
 	}
 	path := dbPath + ".key"
-	b, err := os.ReadFile(path) //nolint:gosec // G703: next to the database the admin configured
+	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		k := make([]byte, 32)
 		rand.Read(k)
-		if err := os.WriteFile(path, []byte(hex.EncodeToString(k)), 0o600); err != nil { //nolint:gosec // G703: as above
+		if err := os.WriteFile(path, []byte(hex.EncodeToString(k)), 0o600); err != nil {
 			return fmt.Errorf("create %s: %w", path, err)
 		}
 		return st.SetSecretKey(k)
