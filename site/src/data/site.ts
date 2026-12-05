@@ -9,7 +9,7 @@ export const repo = 'https://github.com/ZsombiiHUN/gamepanel';
  * if GitHub can't be reached, the build falls back to `fallbackVersion`.
  * release.yml reruns docs.yml once a release is published.
  */
-const fallbackVersion = '0.4.0';
+const fallbackVersion = '0.4.1';
 
 async function latestRelease(): Promise<string> {
   if (process.env.SITE_VERSION) return process.env.SITE_VERSION;

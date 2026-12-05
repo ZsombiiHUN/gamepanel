@@ -11,17 +11,13 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-05
+
+A patch release. Upgrade the panel and every node with `install.sh upgrade`;
+on a machine with both, that also repairs `/etc/gamepanel` (see below).
+
 ### Fixed
 
-- A backup can be restored over the server's files when it is bigger than
-  the free space. The disk limit counted the whole backup on top of the
-  current usage, as if the files it overwrites took no room, so a world
-  backup (most of a server's usage) could only be restored with
-  **delete all current files first**. Now only what the restore adds counts,
-  and when a restore really would not fit, the error suggests that option.
-- The **Restore** button is disabled while the server runs, with a note to
-  stop it first. The node already refused such restores; the button looked
-  usable and the refusal only showed afterwards.
 - The release binaries and Docker images show the web interface again. Every
   release from 0.1.0 to 0.4.0 served a blank page: the built JavaScript and
   CSS were never committed (an unanchored `dist/` in `.gitignore` matched
@@ -35,6 +31,15 @@ Upgrade the panel and every node to the same version together. See
   `Could not resolve host`, and the only way out was
   `GAMEPANEL_BLOCK_PRIVATE=0`. The daemon now lets port 53 through to the
   node's resolvers, and only those.
+- A backup can be restored over the server's files when it is bigger than
+  the free space. The disk limit counted the whole backup on top of the
+  current usage, as if the files it overwrites took no room, so a world
+  backup (most of a server's usage) could only be restored with
+  **delete all current files first**. Now only what the restore adds counts,
+  and when a restore really would not fit, the error suggests that option.
+- The **Restore** button is disabled while the server runs, with a note to
+  stop it first. The node already refused such restores; the button looked
+  usable and the refusal only showed afterwards.
 - `panel reset-2fa`, `reset-link`, `create-admin` and `setup-code` find the
   panel's database through `/etc/gamepanel/panel.env` when `GAMEPANEL_DB` is
   not set, so `sudo panel reset-2fa <email>` works on an installed panel.
@@ -379,7 +384,8 @@ tested, but it has not run in production yet.
   `[gamepanel] install complete` on its console, like one that has.
 - "Backups kept" counted "of 20" in English in every language.
 
-[Unreleased]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ZsombiiHUN/gamepanel/compare/v0.2.0...v0.2.1
