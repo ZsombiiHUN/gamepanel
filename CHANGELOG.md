@@ -13,6 +13,18 @@ Upgrade the panel and every node to the same version together. See
 
 ### Fixed
 
+- Many sign-ins, sign-ups or password changes at the same moment no longer
+  use up the panel machine's memory. Each password hash takes 64 MiB, and
+  nothing limited how many ran at once: 20 at the same time took the panel
+  past 2 GB, and 50 to 5 GB, which it kept afterwards. Now one hash runs per
+  4 CPU cores (1 to 4), the rest wait their turn, and the memory is handed
+  back once they are done. The same 50 now peak at about 160 MiB and finish
+  three times sooner. A request that waits more than 15 seconds gets `503`
+  with `Retry-After`; it does not count as a wrong password.
+- Saving a new password no longer holds up the panel's other database
+  writes while it is hashed.
+- Accounts made without a password (single sign-on, or by the API without
+  one) no longer spend a password hash on a random one.
 - A node comes back online within a second of a reboot, however many servers
   it has. The daemon used to start every server that had been running, one at
   a time, before it connected to the panel: with 96 servers the node showed

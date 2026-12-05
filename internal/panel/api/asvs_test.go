@@ -337,7 +337,7 @@ func TestPasswordChangeNeedsSecondFactor(t *testing.T) {
 	}
 	unchanged := func(step string) {
 		t.Helper()
-		if !e.st.CheckPassword(ctx, id, bobPW) {
+		if e.st.CheckPassword(ctx, id, bobPW) != nil {
 			t.Fatalf("%s: password changed", step)
 		}
 		if c, _ := b.do("GET", "/api/auth/me", nil, nil); c != 200 {
@@ -365,7 +365,7 @@ func TestPasswordChangeNeedsSecondFactor(t *testing.T) {
 	if c, out := change(bobPW, next, totpAt(t, secret, 1)); c != 204 {
 		t.Fatalf("password and authenticator code: %d %s", c, out)
 	}
-	if !e.st.CheckPassword(ctx, id, next) {
+	if e.st.CheckPassword(ctx, id, next) != nil {
 		t.Fatal("password not changed")
 	}
 	if c, _ := b.do("GET", "/api/auth/me", nil, nil); c != 401 {
