@@ -205,15 +205,14 @@ func parseHash(enc string) (salt, key []byte, ok bool) {
 
 // dummyHash is checked when there is no real hash to check (an unknown email,
 // an account without a password), so every answer takes the same time and
-// does not tell which accounts exist. It is made the first time it is needed,
-// not when the program starts: command-line tools that never check a password
-// no longer spend a hash on it.
-var dummyHash = sync.OnceValue(func() string {
-	salt := make([]byte, 16)
-	rand.Read(salt)
-	passes, memory, threads := argonParams()
-	return fmt.Sprintf("argon2id$%x$%x", salt, argon2.IDKey([]byte("dummy-password-for-timing"), salt, passes, memory, threads, argKey))
-})
+// does not tell which accounts exist. Checking it costs a full hash, in a
+// slot like any other; what it was made from does not matter (no password
+// signs in with it, since it is never stored), so it is a constant rather
+// than made at start-up, which cost every program, command-line tools too,
+// a hash outside the slots.
+func dummyHash() string {
+	return "argon2id$9b1f6e0d4c2a8e7f3b5d1c9a0e6f4b2d$" + strings.Repeat("5a", argKey)
+}
 
 // Accounts imported from Pterodactyl keep the bcrypt hash Laravel stored
 // ("$2y$10$..."), so their owners sign in with the password they already

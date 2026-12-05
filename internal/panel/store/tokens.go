@@ -72,9 +72,16 @@ func (s *Store) ResetPassword(ctx context.Context, token, password string) (User
 		return User{}, err
 	}
 	defer tx.Rollback()
-	// The link may have been spent while the hash was made.
-	if again, err := resetUser(ctx, tx, token); err != nil || again.ID != u.ID {
+	// The link may have been spent, or the email changed, while the hash was made.
+	again, err := resetUser(ctx, tx, token)
+	if err != nil || again.ID != u.ID {
 		return u, ErrBadLink
+	}
+	if again.Email != u.Email {
+		if err := ValidatePassword(password, again.Email); err != nil {
+			return u, err
+		}
+		u = again
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash=?, has_password=1 WHERE id=?`, hash, u.ID); err != nil {
 		return u, err

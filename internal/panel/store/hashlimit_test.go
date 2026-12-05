@@ -40,17 +40,17 @@ func TestHashWaitsForASlot(t *testing.T) {
 
 	old := hashWait
 	hashWait = 50 * time.Millisecond
-	defer func() { hashWait = old }()
 	if _, err := checkPassword(context.Background(), "pw", dummyHash()); !errors.Is(err, ErrBusy) {
+		hashWait = old
 		t.Fatalf("all slots taken for longer than hashWait: %v, want ErrBusy", err)
 	}
+	hashWait = old // the full wait: whenever the slots are freed, the hash gets one
 
 	done := make(chan error, 1)
 	go func() {
 		_, err := hashPassword(context.Background(), "a-long-enough-password")
 		done <- err
 	}()
-	time.Sleep(20 * time.Millisecond)
 	free()
 	if err := <-done; err != nil {
 		t.Fatalf("slot freed, hash still failed: %v", err)
@@ -72,5 +72,33 @@ func TestAccountWithoutPasswordCannotSignIn(t *testing.T) {
 		if _, err := s.Login(ctx, "nopw@b.co", pw); err == nil {
 			t.Fatalf("signed in with %q", pw)
 		}
+	}
+}
+
+// A prepared password is checked against the policy and hashed before
+// anything is spent on the change; SetPassword then only stores it.
+func TestPreparedPasswordChange(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := open(t)
+	u, err := s.CreateUser(ctx, "prep@b.co", "first-long-password-1", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.PreparePassword(ctx, "short", u.Email); err == nil {
+		t.Fatal("a password failing the policy was prepared")
+	}
+	if err := s.SetPassword(ctx, u.ID, PreparedPassword{}, ""); err == nil {
+		t.Fatal("an unprepared password was stored")
+	}
+	p, err := s.PreparePassword(ctx, "second-long-password-2", u.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPassword(ctx, u.ID, p, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Login(ctx, u.Email, "second-long-password-2"); err != nil {
+		t.Fatalf("new password refused: %v", err)
 	}
 }

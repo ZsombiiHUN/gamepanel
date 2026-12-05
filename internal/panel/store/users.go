@@ -1,6 +1,9 @@
 package store
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 type User struct {
 	ID      int64  `json:"id"`
@@ -32,6 +35,9 @@ func (s *Store) upgradeHash(ctx context.Context, userID int64, pw, enc string) {
 	}
 	hash, err := hashPassword(ctx, pw)
 	if err != nil {
+		if s.Log != nil {
+			s.Log.Info("password hash not upgraded this time; the next sign-in tries again", "user", userID, "err", err)
+		}
 		return
 	}
 	// The WHERE on the old hash keeps a password change made in between.
@@ -98,14 +104,34 @@ func (s *Store) ChangePassword(ctx context.Context, userID int64, current, next,
 	} else if !ok {
 		return ErrBadPassword
 	}
-	if err := ValidatePassword(next, email); err != nil {
-		return err
-	}
-	hash, err := hashPassword(ctx, next)
+	p, err := s.PreparePassword(ctx, next, email)
 	if err != nil {
 		return err
 	}
-	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=?`, hash, userID); err != nil {
+	return s.SetPassword(ctx, userID, p, keepToken)
+}
+
+// PreparedPassword is a new password that passed the policy, already hashed.
+type PreparedPassword struct{ hash string }
+
+// PreparePassword checks pw against the policy for the account's email and
+// hashes it. Hashing can fail with ErrBusy, so a caller that spends
+// something to change a password (a one-time code) prepares it first.
+func (s *Store) PreparePassword(ctx context.Context, pw, email string) (PreparedPassword, error) {
+	if err := ValidatePassword(pw, email); err != nil {
+		return PreparedPassword{}, err
+	}
+	hash, err := hashPassword(ctx, pw)
+	return PreparedPassword{hash}, err
+}
+
+// SetPassword stores a prepared password and revokes every session except
+// keepToken (the caller's own).
+func (s *Store) SetPassword(ctx context.Context, userID int64, p PreparedPassword, keepToken string) error {
+	if p.hash == "" {
+		return errors.New("password not prepared")
+	}
+	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=?`, p.hash, userID); err != nil {
 		return err
 	}
 	return s.DeleteOtherSessions(ctx, userID, keepToken)
