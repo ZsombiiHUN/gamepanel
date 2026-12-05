@@ -11,6 +11,17 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Fixed
+
+- A node comes back online within a second of a reboot, however many servers
+  it has. The daemon used to start every server that had been running, one at
+  a time, before it connected to the panel: with 96 servers the node showed
+  offline, and every server unknown, for close to a minute, and nobody could
+  act on any of them. It now connects first and starts them 4 at a time in
+  the background (96 servers in about 17 seconds); the ones still waiting
+  show as starting. A server someone stops or acts on before its turn is
+  left as they chose.
+
 ## [0.4.1] - 2026-12-05
 
 A patch release. Upgrade the panel and every node with `install.sh upgrade`;
