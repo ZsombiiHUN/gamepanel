@@ -24,9 +24,12 @@ import (
 // error to return.
 func (d *Daemon) Run(ctx context.Context) {
 	d.markOutdated(ctx)
-	if n := d.resume(ctx); n > 0 {
-		d.log.Info("started servers that were running before the restart", "count", n)
-	}
+	queued := d.queueResume()
+	go func() {
+		if n := d.resumeQueued(ctx, queued); n > 0 {
+			d.log.Info("started servers that were running before the restart", "count", n)
+		}
+	}()
 	backoff := time.Second
 	for ctx.Err() == nil {
 		start := time.Now()
@@ -301,11 +304,15 @@ func (d *Daemon) refreshStates(ctx context.Context) {
 }
 
 // reportedState is the state to tell the panel for an installed server. One
-// whose container is missing is offline, since starting it rebuilds the
+// queued to start again after a reboot is starting. One whose container is
+// missing is offline, since starting it rebuilds the
 // container (#121). Other errors, such as Docker being unreachable, report
 // nothing, so the panel keeps showing the state as unknown.
 func (d *Daemon) reportedState(ctx context.Context, uuid string) (string, bool) {
 	st, err := d.rt.State(ctx, uuid)
+	if st == runtime.StateOffline && err == nil && d.isResuming(uuid) {
+		return runtime.StateStarting, true
+	}
 	switch {
 	case err == nil:
 		return st, true
