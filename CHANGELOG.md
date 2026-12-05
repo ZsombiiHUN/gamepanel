@@ -45,6 +45,8 @@ Upgrade the panel and every node to the same version together. See
   out of `/etc/gamepanel`, which broke the documented way to run panel
   commands ("Permission denied" reading `panel.env`). `install.sh upgrade`
   repairs machines installed before.
+- A deleted schedule shows by name in the server's activity, like a created
+  one, instead of by its number ("deleted a schedule · 1").
 
 ## [0.4.0] - 2026-12-04
 

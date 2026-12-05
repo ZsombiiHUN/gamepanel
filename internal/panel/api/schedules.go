@@ -171,10 +171,15 @@ func (a *App) deleteSchedule(ctx context.Context, in *scheduleIn) (*struct{}, er
 	if err != nil {
 		return nil, err
 	}
+	// The activity log names the schedule, as create and update do.
+	name := fmt.Sprint(in.ID)
+	if sc, err := a.Store.GetSchedule(ctx, srv.UUID, in.ID); err == nil {
+		name = sc.Name
+	}
 	if err := a.Store.DeleteSchedule(ctx, srv.UUID, in.ID); err != nil {
 		return nil, huma.Error404NotFound("schedule not found")
 	}
-	a.audit(ctx, user, "schedule.delete", srv.UUID, fmt.Sprint(in.ID))
+	a.audit(ctx, user, "schedule.delete", srv.UUID, name)
 	return nil, nil
 }
 
