@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os/exec"
 	"sort"
 	"strconv"
@@ -128,6 +129,10 @@ type Isolation struct {
 	// (on unless GAMEPANEL_BLOCK_PRIVATE=0). Other servers' published ports
 	// stay reachable: their DNAT exception comes first.
 	BlockPrivate bool
+	// Resolvers lists the DNS servers game servers' lookups go to (see
+	// HostResolvers). Each sync asks again, so a resolver that DHCP changes
+	// is followed. DNS to them (port 53) passes the drops.
+	Resolvers func() []netip.Addr
 }
 
 // iptablesRunner runs iptables(-restore); tests replace it.
@@ -295,7 +300,11 @@ func (d *Docker) syncFirewall(ctx context.Context) error {
 	if bin == "" {
 		bin = "iptables"
 	}
-	if err := run(ctx, firewallRules(d.iso, published), bin+"-restore", "-w", "--noflush"); err != nil {
+	var dns []netip.Addr
+	if d.iso.Resolvers != nil {
+		dns = d.iso.Resolvers()
+	}
+	if err := run(ctx, firewallRules(d.iso, published, dns), bin+"-restore", "-w", "--noflush"); err != nil {
 		return err
 	}
 	for _, j := range [][2]string{{"INPUT", chainInput}, {"DOCKER-USER", chainForward}} {
@@ -311,8 +320,8 @@ func (d *Docker) syncFirewall(ctx context.Context) error {
 }
 
 // firewallRules is the iptables-restore input for both chains. published
-// holds labelPorts values.
-func firewallRules(iso Isolation, published []string) string {
+// holds labelPorts values; dns the resolvers servers may query.
+func firewallRules(iso Isolation, published []string, dns []netip.Addr) string {
 	type port struct {
 		n     int
 		proto string
@@ -349,6 +358,12 @@ func firewallRules(iso Isolation, published []string) string {
 	w("-F %s", chainInput)
 	w("-F %s", chainForward)
 	w("-A %s -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", chainInput)
+	// A resolver on one of the node's own addresses (dnsmasq on the LAN IP).
+	for _, a := range dns {
+		for _, proto := range []string{"udp", "tcp"} {
+			w("-A %s -d %s/32 -p %s --dport 53 -j ACCEPT", chainInput, a, proto)
+		}
+	}
 	for _, p := range ports {
 		w("-A %s -p %s --dport %d -j ACCEPT", chainInput, p.proto, p.n)
 	}
@@ -365,6 +380,13 @@ func firewallRules(iso Isolation, published []string) string {
 	}
 	w("-A %s -j DROP", chainInput)
 	w("-A %s -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN", chainForward)
+	// Docker's embedded DNS forwards lookups from the container, so they come
+	// through here; the node's resolver may be link-local or private.
+	for _, a := range dns {
+		for _, proto := range []string{"udp", "tcp"} {
+			w("-A %s -d %s/32 -p %s --dport 53 -j RETURN", chainForward, a, proto)
+		}
+	}
 	w("-A %s -d 169.254.0.0/16 -j DROP", chainForward)
 	// A port another container publishes on the node is DNATed to that
 	// container before INPUT, so it passes here instead: only other game

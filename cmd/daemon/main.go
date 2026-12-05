@@ -131,6 +131,7 @@ func isolation() (runtime.Isolation, error) {
 		Bridge:       env("GAMEPANEL_NETWORK_BRIDGE", runtime.DefaultBridge),
 		Firewall:     os.Getenv("GAMEPANEL_FIREWALL") != "off",
 		BlockPrivate: os.Getenv("GAMEPANEL_BLOCK_PRIVATE") != "0",
+		Resolvers:    runtime.HostResolvers,
 	}
 	var err error
 	iso.HostPorts, err = runtime.ParsePortRanges(os.Getenv("GAMEPANEL_HOST_PORTS"))
