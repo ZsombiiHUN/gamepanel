@@ -78,6 +78,9 @@ func newRef() string {
 // userErr answers with status when err's message is written for people
 // (see safeMessage), 404 for store.ErrNotFound, and a hidden 500 otherwise.
 func userErr(status int, err error) error {
+	if busy := hashBusy(err); busy != nil {
+		return busy
+	}
 	if msg, ok := safeMessage(err); ok {
 		return huma.NewError(status, msg)
 	}
@@ -132,4 +135,14 @@ func failureText(err error) string {
 		return msg
 	}
 	return "unexpected error, reference " + logRef("background job failed", err)
+}
+
+// hashBusy answers 503 when a password could not be checked or hashed because
+// too many were queued (store.ErrBusy), and nil for any other error. It is not
+// a wrong password, so callers must not count it as a failed attempt.
+func hashBusy(err error) error {
+	if !errors.Is(err, store.ErrBusy) {
+		return nil
+	}
+	return huma.ErrorWithHeaders(huma.NewError(http.StatusServiceUnavailable, store.ErrBusy.Error()), http.Header{"Retry-After": {"5"}})
 }

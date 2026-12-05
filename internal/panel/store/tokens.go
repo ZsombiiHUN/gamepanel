@@ -40,24 +40,43 @@ func (s *Store) newResetToken(ctx context.Context, userID int64, ttl time.Durati
 	return tok, tx.Commit()
 }
 
+// resetUser finds the account a reset token is for.
+func resetUser(ctx context.Context, q querier, token string) (User, error) {
+	var u User
+	err := q.QueryRowContext(ctx, `SELECT u.id,u.email,u.is_admin,u.totp_enabled FROM user_tokens t JOIN users u ON u.id=t.user_id
+		WHERE t.token_hash=? AND t.kind='reset' AND t.expires_at>?`, HashToken(token), now()).Scan(&u.ID, &u.Email, &u.IsAdmin, &u.TOTPEnabled)
+	if err != nil {
+		return u, ErrBadLink
+	}
+	return u, nil
+}
+
 // ResetPassword uses a reset token: it sets the password, signs the account
 // out everywhere and spends every reset token the account had.
 func (s *Store) ResetPassword(ctx context.Context, token, password string) (User, error) {
+	// The link and the password are checked, and the hash made, before the
+	// transaction holds the database's only write connection (see Register).
+	u, err := resetUser(ctx, s.RO, token)
+	if err != nil {
+		return u, err
+	}
+	if err := ValidatePassword(password, u.Email); err != nil {
+		return u, err
+	}
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return u, err
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, err
 	}
 	defer tx.Rollback()
-	var u User
-	err = tx.QueryRowContext(ctx, `SELECT u.id,u.email,u.is_admin,u.totp_enabled FROM user_tokens t JOIN users u ON u.id=t.user_id
-		WHERE t.token_hash=? AND t.kind='reset' AND t.expires_at>?`, HashToken(token), now()).Scan(&u.ID, &u.Email, &u.IsAdmin, &u.TOTPEnabled)
-	if err != nil {
+	// The link may have been spent while the hash was made.
+	if again, err := resetUser(ctx, tx, token); err != nil || again.ID != u.ID {
 		return u, ErrBadLink
 	}
-	if err := ValidatePassword(password, u.Email); err != nil {
-		return u, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash=?, has_password=1 WHERE id=?`, hashPassword(password), u.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash=?, has_password=1 WHERE id=?`, hash, u.ID); err != nil {
 		return u, err
 	}
 	// Whoever had the old password (or a session made with it) is out.
@@ -171,25 +190,57 @@ func (s *Store) DeleteInvite(ctx context.Context, server string, id int64) error
 // invited email (whatever was typed), and the server access the invite
 // carries; every other invite to that email is honoured too.
 func (s *Store) Register(ctx context.Context, token, email, password string) (User, error) {
+	// Everything that can refuse the request is checked before the password
+	// is hashed, and the hash is made before the transaction starts: a hash
+	// takes a moment (longer when others are queued), and the transaction
+	// holds the database's only write connection. register checks the
+	// invite again inside the transaction.
+	email, _, err := s.registerEmail(ctx, s.RO, token, email)
+	if err != nil {
+		return User{}, err
+	}
+	if err := ValidatePassword(password, email); err != nil {
+		return User{}, err
+	}
+	var taken bool
+	if err := s.RO.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE email=?)`, email).Scan(&taken); err != nil {
+		return User{}, err
+	}
+	if taken {
+		return User{}, ErrAccountExists
+	}
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return User{}, err
+	}
+	return s.register(ctx, token, email, hash)
+}
+
+// registerEmail returns the email an account made with token gets (the
+// invited one, whatever was typed) and whether the invite makes an admin.
+func (s *Store) registerEmail(ctx context.Context, q querier, token, email string) (string, bool, error) {
+	admin := false
+	if token != "" {
+		err := q.QueryRowContext(ctx, `SELECT email,is_admin FROM user_tokens WHERE token_hash=? AND kind='invite' AND expires_at>?`, HashToken(token), now()).Scan(&email, &admin)
+		if err != nil {
+			return "", false, ErrBadLink
+		}
+	}
+	return strings.ToLower(strings.TrimSpace(email)), admin, nil
+}
+
+// register inserts the account with an already made password hash.
+func (s *Store) register(ctx context.Context, token, email, hash string) (User, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, err
 	}
 	defer tx.Rollback()
-	admin := false
-	if token != "" {
-		var e string
-		err := tx.QueryRowContext(ctx, `SELECT email,is_admin FROM user_tokens WHERE token_hash=? AND kind='invite' AND expires_at>?`, HashToken(token), now()).Scan(&e, &admin)
-		if err != nil {
-			return User{}, ErrBadLink
-		}
-		email = e
-	}
-	email = strings.ToLower(strings.TrimSpace(email))
-	if err := ValidatePassword(password, email); err != nil {
+	email, admin, err := s.registerEmail(ctx, tx, token, email)
+	if err != nil {
 		return User{}, err
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO users(email,password_hash,is_admin,created_at) VALUES(?,?,?,?)`, email, hashPassword(password), admin, now())
+	res, err := tx.ExecContext(ctx, `INSERT INTO users(email,password_hash,is_admin,created_at) VALUES(?,?,?,?)`, email, hash, admin, now())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return User{}, ErrAccountExists

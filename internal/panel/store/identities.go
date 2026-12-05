@@ -2,8 +2,6 @@ package store
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"strings"
 )
 
@@ -93,10 +91,8 @@ func (s *Store) CreateSSOUser(ctx context.Context, email, provider, subject, inv
 			return User{}, userErr("this invitation is for " + inv.Email + ", but that sign-in belongs to " + email)
 		}
 	}
-	// An unusable password: no one can sign in with it until a real one is set.
-	b := make([]byte, 32)
-	rand.Read(b)
-	u, err := s.Register(ctx, invite, email, "sso-only-"+hex.EncodeToString(b))
+	// No password: no one can sign in with one until a real one is set.
+	u, err := s.register(ctx, invite, email, noPassword)
 	if err != nil {
 		return u, err
 	}
@@ -123,7 +119,11 @@ func (s *Store) SetFirstPassword(ctx context.Context, userID int64, password str
 	if err := ValidatePassword(password, u.Email); err != nil {
 		return err
 	}
-	res, err := s.exec(ctx, `UPDATE users SET password_hash=?, has_password=1 WHERE id=? AND has_password=0`, hashPassword(password), userID)
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return err
+	}
+	res, err := s.exec(ctx, `UPDATE users SET password_hash=?, has_password=1 WHERE id=? AND has_password=0`, hash, userID)
 	if err != nil {
 		return err
 	}

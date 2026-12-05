@@ -30,8 +30,12 @@ func (s *Store) upgradeHash(ctx context.Context, userID int64, pw, enc string) {
 	if !isBcrypt(enc) {
 		return
 	}
+	hash, err := hashPassword(ctx, pw)
+	if err != nil {
+		return
+	}
 	// The WHERE on the old hash keeps a password change made in between.
-	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=? AND password_hash=?`, hashPassword(pw), userID, enc); err != nil && s.Log != nil {
+	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=? AND password_hash=?`, hash, userID, enc); err != nil && s.Log != nil {
 		s.Log.Warn("upgrade password hash", "user", userID, "err", err)
 	}
 }
@@ -40,8 +44,12 @@ func (s *Store) CreateUser(ctx context.Context, email, password string, admin bo
 	if err := ValidatePassword(password, email); err != nil {
 		return User{}, err
 	}
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return User{}, err
+	}
 	res, err := s.exec(ctx, `INSERT INTO users(email,password_hash,is_admin,created_at) VALUES(?,?,?,?)`,
-		email, hashPassword(password), admin, now())
+		email, hash, admin, now())
 	if err != nil {
 		return User{}, err
 	}
@@ -53,18 +61,20 @@ func (s *Store) CountUsers(ctx context.Context) (int, error) {
 	return count(ctx, s.RO, `SELECT COUNT(*) FROM users`)
 }
 
-// dummyHash lets Login spend the same time for unknown emails (no user enumeration by timing).
-var dummyHash = hashPassword("dummy-password-for-timing")
-
 func (s *Store) Login(ctx context.Context, email, password string) (User, error) {
 	var u User
 	err := s.RO.QueryRowContext(ctx, `SELECT id,email,is_admin,totp_enabled,EXISTS(SELECT 1 FROM passkeys p WHERE p.user_id=users.id),password_hash FROM users WHERE email=?`, email).
 		Scan(&u.ID, &u.Email, &u.IsAdmin, &u.TOTPEnabled, &u.HasPasskey, &u.hash)
 	if err != nil {
-		checkPassword(password, dummyHash)
+		// The same time as a real check, so the answer does not tell which emails have accounts.
+		if _, err := checkPassword(ctx, password, dummyHash()); err != nil {
+			return User{}, err
+		}
 		return User{}, userErr("invalid email or password")
 	}
-	if !checkPassword(password, u.hash) {
+	if ok, err := checkPassword(ctx, password, u.hash); err != nil {
+		return User{}, err
+	} else if !ok {
 		return User{}, userErr("invalid email or password")
 	}
 	s.upgradeHash(ctx, u.ID, password, u.hash)
@@ -76,18 +86,26 @@ func (s *Store) Login(ctx context.Context, email, password string) (User, error)
 func (s *Store) ChangePassword(ctx context.Context, userID int64, current, next, keepToken string) error {
 	var enc, email string
 	if err := s.RO.QueryRowContext(ctx, `SELECT password_hash,email FROM users WHERE id=?`, userID).Scan(&enc, &email); err != nil {
-		checkPassword(current, dummyHash)
+		if _, err := checkPassword(ctx, current, dummyHash()); err != nil {
+			return err
+		}
 		return ErrBadPassword
 	}
 	// Check the current password first, so the policy message for the new one
 	// is only shown to someone who has proved who they are.
-	if !checkPassword(current, enc) {
+	if ok, err := checkPassword(ctx, current, enc); err != nil {
+		return err
+	} else if !ok {
 		return ErrBadPassword
 	}
 	if err := ValidatePassword(next, email); err != nil {
 		return err
 	}
-	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=?`, hashPassword(next), userID); err != nil {
+	hash, err := hashPassword(ctx, next)
+	if err != nil {
+		return err
+	}
+	if _, err := s.exec(ctx, `UPDATE users SET password_hash=? WHERE id=?`, hash, userID); err != nil {
 		return err
 	}
 	return s.DeleteOtherSessions(ctx, userID, keepToken)

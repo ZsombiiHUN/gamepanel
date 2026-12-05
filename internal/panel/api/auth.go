@@ -69,6 +69,9 @@ func (a *App) login(ctx context.Context, in *loginIn) (*loginOut, error) {
 		return nil, huma.Error429TooManyRequests("too many failed attempts for this account, try again later")
 	}
 	user, err := a.Store.Login(ctx, email, in.Body.Password)
+	if busy := hashBusy(err); busy != nil {
+		return nil, busy
+	}
 	if err != nil {
 		a.fails.add(email)
 		a.audit(ctx, store.User{Email: email}, "login.fail", email, "")
@@ -191,7 +194,9 @@ func (a *App) changePassword(ctx context.Context, in *passwordIn) (*struct{}, er
 		if in.Body.Code == "" {
 			return nil, huma.Error403Forbidden("totp_required")
 		}
-		if !a.Store.CheckPassword(ctx, user.ID, in.Body.Current) {
+		if err := a.Store.CheckPassword(ctx, user.ID, in.Body.Current); hashBusy(err) != nil {
+			return nil, hashBusy(err)
+		} else if err != nil {
 			a.fails.add(user.Email)
 			a.audit(ctx, user, "password.change.fail", user.Email, "")
 			return nil, huma.Error403Forbidden("current password is incorrect")
@@ -204,6 +209,9 @@ func (a *App) changePassword(ctx context.Context, in *passwordIn) (*struct{}, er
 		}
 	}
 	if err := a.Store.ChangePassword(ctx, user.ID, in.Body.Current, in.Body.New, sessionToken(ctx)); err != nil {
+		if busy := hashBusy(err); busy != nil {
+			return nil, busy
+		}
 		if errors.Is(err, store.ErrBadPassword) {
 			a.fails.add(user.Email)
 			a.audit(ctx, user, "password.change.fail", user.Email, "")
