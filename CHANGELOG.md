@@ -11,6 +11,15 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Fixed
+
+- The release binaries and Docker images show the web interface again. Every
+  release from 0.1.0 to 0.4.0 served a blank page: the built JavaScript and
+  CSS were never committed (an unanchored `dist/` in `.gitignore` matched
+  `internal/web/dist/assets`), so the panel answered them with `index.html`.
+  A test now fails when `index.html` loads a file that is not embedded, the
+  release runs it, and CI fails when the committed UI does not match `web/`.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
