@@ -175,17 +175,38 @@ func Scan(r io.Reader) (int64, error) {
 }
 
 // Extract unpacks a tar.gz stream into the directory. The whole archive is
-// checked first (Scan): a damaged archive, an unsafe path, or one bigger than
-// maxBytes (0 = unlimited) fails before any file is touched, so a bad backup
-// never leaves a server emptied or half-restored. If truncate is set the
-// directory is emptied before unpacking. Only plain files and directories are
-// restored; links and devices are ignored.
-func (d *Dir) Extract(r io.ReadSeeker, truncate bool, maxBytes int64) error {
-	total, err := Scan(r)
+// checked first: a damaged archive, an unsafe path, or one past a limit fails
+// before any file is touched, so a bad backup never leaves a server emptied or
+// half-restored. If truncate is set the directory is emptied before unpacking.
+// Only plain files and directories are restored; links and devices are
+// ignored.
+//
+// maxBytes caps the total size of the archive's files (0 = unlimited).
+// maxGrowth caps how much the directory may grow (negative = unlimited): a
+// file replaces the one at its path, so only the difference counts. Without
+// it, restoring a backup over the files it was taken from would need room for
+// a second copy.
+func (d *Dir) Extract(r io.ReadSeeker, truncate bool, maxBytes, maxGrowth int64) error {
+	var total, growth int64
+	err := entries(r, func(h *tar.Header, name string, body io.Reader) error {
+		if h.Typeflag != tar.TypeReg {
+			return nil
+		}
+		total += h.Size
+		growth += h.Size
+		if !truncate {
+			growth -= d.regularSize(name)
+		}
+		// Read the body so a truncated or corrupt stream is caught here.
+		if _, err := io.Copy(io.Discard, body); err != nil {
+			return fmt.Errorf("damaged archive: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	if maxBytes > 0 && total > maxBytes {
+	if (maxBytes > 0 && total > maxBytes) || (maxGrowth >= 0 && growth > maxGrowth) {
 		return ErrArchiveTooLarge
 	}
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
@@ -197,16 +218,18 @@ func (d *Dir) Extract(r io.ReadSeeker, truncate bool, maxBytes int64) error {
 		}
 	}
 	var written int64
+	growth = 0
 	return entries(r, func(h *tar.Header, name string, body io.Reader) error {
 		switch h.Typeflag {
 		case tar.TypeDir:
 			return d.mkdirAll(name)
 		case tar.TypeReg:
-			// The archive was scanned, but a file could change underneath us.
-			if maxBytes > 0 && written+h.Size > maxBytes {
+			// The archive was checked, but files could change underneath us.
+			written += h.Size
+			growth += h.Size - d.regularSize(name)
+			if (maxBytes > 0 && written > maxBytes) || (maxGrowth >= 0 && growth > maxGrowth) {
 				return ErrArchiveTooLarge
 			}
-			written += h.Size
 			if err := d.mkdirAll(path.Dir(name)); err != nil {
 				return err
 			}
@@ -224,6 +247,16 @@ func (d *Dir) Extract(r io.ReadSeeker, truncate bool, maxBytes int64) error {
 		}
 		return nil // symlinks, hardlinks, devices: not restored
 	})
+}
+
+// regularSize is the size of the regular file at name, or 0 if there is none
+// (a missing path, a folder, a link).
+func (d *Dir) regularSize(name string) int64 {
+	fi, err := d.root.Lstat(name)
+	if err != nil || !fi.Mode().IsRegular() {
+		return 0
+	}
+	return fi.Size()
 }
 
 func (d *Dir) clear() error {

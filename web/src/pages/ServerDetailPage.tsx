@@ -137,7 +137,7 @@ export function ServerDetailPage() {
         </Suspense>
       )}
       {tab === "mods" && can("files.write") && <ModsTab uuid={uuid} />}
-      {tab === "backups" && <BackupsTab uuid={uuid} />}
+      {tab === "backups" && <BackupsTab uuid={uuid} state={state} />}
       {tab === "schedules" && <SchedulesTab uuid={uuid} />}
       {tab === "startup" && can("startup.read") && <StartupTab uuid={uuid} />}
       {tab === "network" && can("network.read") && <NetworkTab uuid={uuid} />}

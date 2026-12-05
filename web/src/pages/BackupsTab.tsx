@@ -20,8 +20,10 @@ import { formatBytes } from "../lib/format";
 import { useDetailsPopover } from "../hooks/useDetailsPopover";
 import { useTranslation } from "react-i18next";
 
-export function BackupsTab({ uuid }: { uuid: string }) {
+export function BackupsTab({ uuid, state }: { uuid: string; state: string }) {
   const { t } = useTranslation();
+  // The node refuses to restore under a running game; say so before the click.
+  const stopped = state === "offline" || state === "crashed";
   const server = useQuery(serverQuery(uuid));
   const meta = invalidates(keys.backups(uuid));
   const [name, setName] = useState("");
@@ -264,8 +266,8 @@ export function BackupsTab({ uuid }: { uuid: string }) {
                   type="button"
                   className="btn !min-h-8"
                   aria-label={t("backupsTab.restoreName", { name: b.name })}
-                  title={t("backupsTab.restoreStopTheServerFirst")}
-                  disabled={b.status !== "ok" || restore.isPending || restoring}
+                  title={stopped ? undefined : t("backupsTab.restoreStopTheServerFirst")}
+                  disabled={b.status !== "ok" || restore.isPending || restoring || !stopped}
                   onClick={() => doRestore(b.uuid, b.name)}
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden /> {t("backupsTab.restore")}
@@ -324,6 +326,9 @@ export function BackupsTab({ uuid }: { uuid: string }) {
           {t("backupsTab.whenRestoringDeleteAllCurrent")}
         </label>
       </section>
+      {!stopped && (list.data?.length ?? 0) > 0 && (
+        <p className="text-[13px] text-warn-text">{t("backupsTab.stopToRestore")}</p>
+      )}
       <p className="text-[12.5px] text-zinc-500">{t("backupsTab.restoringReplacesTheServerS")}</p>
     </div>
   );
