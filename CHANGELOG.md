@@ -35,6 +35,16 @@ Upgrade the panel and every node to the same version together. See
   `Could not resolve host`, and the only way out was
   `GAMEPANEL_BLOCK_PRIVATE=0`. The daemon now lets port 53 through to the
   node's resolvers, and only those.
+- `panel reset-2fa`, `reset-link`, `create-admin` and `setup-code` find the
+  panel's database through `/etc/gamepanel/panel.env` when `GAMEPANEL_DB` is
+  not set, so `sudo panel reset-2fa <email>` works on an installed panel.
+  Before, a command run without the panel's settings created an empty
+  `panel.db` in the current folder and answered "no such user". Now only
+  `create-admin` may start a new database; the others say what is missing.
+- Installing a node on the panel's machine no longer locks the panel's user
+  out of `/etc/gamepanel`, which broke the documented way to run panel
+  commands ("Permission denied" reading `panel.env`). `install.sh upgrade`
+  repairs machines installed before.
 
 ## [0.4.0] - 2026-12-04
 
