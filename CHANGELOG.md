@@ -19,6 +19,13 @@ Upgrade the panel and every node to the same version together. See
   `internal/web/dist/assets`), so the panel answered them with `index.html`.
   A test now fails when `index.html` loads a file that is not embedded, the
   release runs it, and CI fails when the committed UI does not match `web/`.
+- Game servers can resolve names on nodes whose DNS server has a private or
+  link-local address: Google Cloud (`169.254.169.254`), AWS (the VPC
+  resolver), and home or Proxmox networks where the router answers DNS. The
+  servers' firewall dropped those lookups, so installs failed with
+  `Could not resolve host`, and the only way out was
+  `GAMEPANEL_BLOCK_PRIVATE=0`. The daemon now lets port 53 through to the
+  node's resolvers, and only those.
 
 ## [0.4.0] - 2026-12-04
 

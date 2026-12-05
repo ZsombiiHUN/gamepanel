@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -41,7 +42,7 @@ func TestParsePortRanges(t *testing.T) {
 
 func TestFirewallRules(t *testing.T) {
 	iso := Isolation{Bridge: "gp0", HostPorts: []PortRange{{3306, 3306, "tcp"}, {9000, 9010, ""}}}
-	rules := firewallRules(iso, []string{"25565/tcp,25565/udp", "25566/tcp,25565/tcp", "bogus,0/tcp,70000/udp,1/icmp", ""})
+	rules := firewallRules(iso, []string{"25565/tcp,25565/udp", "25566/tcp,25565/tcp", "bogus,0/tcp,70000/udp,1/icmp", ""}, nil)
 	for _, want := range []string{
 		"-F GAMEPANEL-INPUT",
 		"-A GAMEPANEL-INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
@@ -80,7 +81,7 @@ func TestFirewallRules(t *testing.T) {
 		t.Errorf("the DNAT drop is not after its exceptions:\n%s", rules)
 	}
 	// Replies to connections from private networks must still leave.
-	priv := firewallRules(Isolation{BlockPrivate: true}, nil)
+	priv := firewallRules(Isolation{BlockPrivate: true}, nil, nil)
 	if !strings.Contains(priv, "-d 10.0.0.0/8 -j DROP") || strings.Index(priv, "ESTABLISHED,RELATED -j RETURN") > strings.Index(priv, "10.0.0.0/8") {
 		t.Errorf("private ranges not dropped after the established return:\n%s", priv)
 	}
@@ -123,13 +124,20 @@ func TestSyncFirewall(t *testing.T) {
 	d.cli = newFakeDockerWith(t, map[string]string{"GET /containers/json": containerList})
 	ipt := &fakeIPT{have: map[string]bool{}}
 	d.ipt = ipt.run
-	d.iso = Isolation{Network: DefaultNetwork, Bridge: "gp0", Firewall: true}
+	asked := 0
+	d.iso = Isolation{Network: DefaultNetwork, Bridge: "gp0", Firewall: true, Resolvers: func() []netip.Addr {
+		asked++
+		return []netip.Addr{netip.MustParseAddr("169.254.169.254")}
+	}}
 	ctx := context.Background()
 	if err := d.syncFirewall(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(ipt.calls[0].stdin, "--dport 25570 -j ACCEPT") || ipt.calls[0].cmd != "iptables-restore -w --noflush" {
 		t.Fatalf("first call: %+v", ipt.calls[0])
+	}
+	if !strings.Contains(ipt.calls[0].stdin, "-d 169.254.169.254/32 -p udp --dport 53 -j RETURN") || asked != 1 {
+		t.Fatalf("resolvers not allowed (asked %d times):\n%s", asked, ipt.calls[0].stdin)
 	}
 	if !ipt.have["INPUT -i gp0 -j GAMEPANEL-INPUT"] || !ipt.have["DOCKER-USER -i gp0 -j GAMEPANEL-FORWARD"] {
 		t.Fatalf("jumps not inserted: %v", ipt.have)
