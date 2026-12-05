@@ -18,6 +18,7 @@ The daemon is configured only through environment variables. With systemd, put t
 | `GAMEPANEL_NETWORK` | `gamepanel0` | The Docker network servers join. The daemon creates it; an existing one must have inter-container traffic off |
 | `GAMEPANEL_NETWORK_BRIDGE` | `gp0` | The host interface name the daemon gives that network when creating it |
 | `GAMEPANEL_RESUME` | on | `off` keeps servers offline when the daemon starts. Otherwise servers that were running when the node or Docker went down start again |
+| `GAMEPANEL_TMP_MB` | `100` | Size of each server's `/tmp`, in MB. A server's root filesystem is read-only, so `/tmp` is the one place it can write besides its own folder. It is held in memory and counts against the server's memory limit |
 
 Docker's own variables (`DOCKER_HOST`, `DOCKER_API_VERSION`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY`) are honoured, so the daemon can use a non-default socket.
 

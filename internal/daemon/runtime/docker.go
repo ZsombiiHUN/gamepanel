@@ -40,6 +40,26 @@ type Docker struct {
 	iso    Isolation  // set by Isolate; see isolation.go
 	ipt    iptablesRunner
 	iptBin string // the iptables variant Docker uses (findIPTables)
+
+	// TmpMB is the size of each server's /tmp (DefaultTmpMB when 0).
+	TmpMB int64
+}
+
+// DefaultTmpMB is the size of a server's /tmp unless GAMEPANEL_TMP_MB says
+// otherwise: the same as Wings, so eggs that unpack a little there work.
+const DefaultTmpMB = 100
+
+// tmpfs is the /tmp mount of a server's container. Its root filesystem is
+// read-only: anything written there would land in Docker's storage, outside
+// the server's disk limit and every other server's way. /tmp is the one
+// writable place besides the server's folder, and lives in memory that the
+// server's own memory limit pays for, so its size is bounded twice.
+func (d *Docker) tmpfs() map[string]string {
+	mb := d.TmpMB
+	if mb <= 0 {
+		mb = DefaultTmpMB
+	}
+	return map[string]string{"/tmp": "rw,exec,nosuid,nodev,size=" + strconv.FormatInt(mb, 10) + "m"}
 }
 
 func NewDocker() (*Docker, error) {
@@ -172,10 +192,12 @@ func (d *Docker) Create(ctx context.Context, s Spec) error {
 	}
 	useInit := true
 	hc := &container.HostConfig{
-		Binds:        []string{s.DataDir + ":" + mountPoint},
-		PortBindings: bindings,
-		NetworkMode:  container.NetworkMode(netName),
-		LogConfig:    logConfig(),
+		Binds:          []string{s.DataDir + ":" + mountPoint},
+		ReadonlyRootfs: true,
+		Tmpfs:          d.tmpfs(),
+		PortBindings:   bindings,
+		NetworkMode:    container.NetworkMode(netName),
+		LogConfig:      logConfig(),
 		// Defence in depth: game servers are untrusted code.
 		CapDrop:     []string{"ALL"},
 		SecurityOpt: []string{"no-new-privileges"},

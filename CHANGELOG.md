@@ -11,6 +11,16 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Changed
+
+- Game servers run with a read-only root filesystem and a `/tmp` held in
+  memory (100 MB, `GAMEPANEL_TMP_MB`), as Pterodactyl's Wings runs them.
+  Before, a server could write anywhere in its container: those files landed
+  in Docker's own storage, outside its disk limit, so one server could fill
+  the node through `/tmp`. `/tmp` counts against the server's memory limit.
+  The server's own folder is unchanged. Each server's container is rebuilt
+  the next time it starts.
+
 ## [0.4.2] - 2026-12-05
 
 A patch release for panels and nodes under load. Upgrade the panel and every

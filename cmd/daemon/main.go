@@ -92,6 +92,10 @@ func main() {
 			log.Error("cannot reach the Docker daemon (is it running? try GAMEPANEL_RUNTIME=fake for development)", "err", err)
 			os.Exit(1)
 		}
+		if d.TmpMB, err = tmpMB(os.Getenv("GAMEPANEL_TMP_MB")); err != nil {
+			log.Error("bad GAMEPANEL_TMP_MB", "err", err)
+			os.Exit(1)
+		}
 		iso, err := isolation()
 		if err != nil {
 			log.Error("bad network isolation settings", "err", err)
@@ -256,4 +260,16 @@ func adoptWings(args []string) error {
 		fmt.Println("Now start the daemon: systemctl enable --now gamepanel-daemon")
 	}
 	return err
+}
+
+// tmpMB parses GAMEPANEL_TMP_MB, the size of each server's /tmp in MB.
+func tmpMB(v string) (int64, error) {
+	if v == "" {
+		return runtime.DefaultTmpMB, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 1 || n > 1<<20 {
+		return 0, fmt.Errorf("%q is not a size in MB from 1 to 1048576", v)
+	}
+	return n, nil
 }

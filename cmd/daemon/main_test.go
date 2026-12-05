@@ -33,3 +33,16 @@ func TestIsolationSettings(t *testing.T) {
 		t.Fatal("a bad port list was accepted")
 	}
 }
+
+func TestTmpMB(t *testing.T) {
+	for in, want := range map[string]int64{"": 100, "1": 1, "512": 512} {
+		if n, err := tmpMB(in); err != nil || n != want {
+			t.Errorf("%q: %d %v", in, n, err)
+		}
+	}
+	for _, bad := range []string{"0", "-5", "1.5", "100M", "2000000"} {
+		if _, err := tmpMB(bad); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+}

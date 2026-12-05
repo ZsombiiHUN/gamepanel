@@ -116,7 +116,7 @@ func (f *fakeIPT) run(_ context.Context, stdin, name string, args ...string) err
 	return nil
 }
 
-const containerList = `[{"Id":"a","Labels":{"gamepanel.server":"11111111-2222-4333-8444-555555555555","gamepanel.ports":"25565/tcp,25565/udp","gamepanel.layout":"2"}},
+const containerList = `[{"Id":"a","Labels":{"gamepanel.server":"11111111-2222-4333-8444-555555555555","gamepanel.ports":"25565/tcp,25565/udp","gamepanel.layout":"3"}},
 {"Id":"b","Labels":{"gamepanel.server":"22222222-2222-4333-8444-555555555555","gamepanel.ports":"25570/tcp"}}]`
 
 func TestSyncFirewall(t *testing.T) {
@@ -209,7 +209,7 @@ func TestEnsureNetwork(t *testing.T) {
 }
 
 // Containers are created only once the network is known, on it, with a
-// bounded log and the layout and ports labels the firewall needs.
+// bounded log, a read-only root with /tmp in memory, and the layout and ports labels the firewall needs.
 func TestCreateIsolated(t *testing.T) {
 	ctx := context.Background()
 	spec := Spec{ServerSpec: proto.ServerSpec{
@@ -233,7 +233,7 @@ func TestCreateIsolated(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := rec.createBody()
-	for _, want := range []string{`"NetworkMode":"gamepanel0"`, `"Type":"local"`, `"max-size":"10m"`, `"gamepanel.layout":"2"`, `"gamepanel.ports":"25565/tcp,25565/udp"`, `"HOME=/home/container"`} {
+	for _, want := range []string{`"NetworkMode":"gamepanel0"`, `"Type":"local"`, `"max-size":"10m"`, `"gamepanel.layout":"3"`, `"ReadonlyRootfs":true`, `"Tmpfs":{"/tmp":"rw,exec,nosuid,nodev,size=100m"}`, `"gamepanel.ports":"25565/tcp,25565/udp"`, `"HOME=/home/container"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("container create lacks %s:\n%s", want, body)
 		}

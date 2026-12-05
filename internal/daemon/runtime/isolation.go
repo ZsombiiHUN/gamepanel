@@ -59,9 +59,10 @@ const (
 	chainForward = "GAMEPANEL-FORWARD"
 	// labelLayout marks how a container was built. Containers with another
 	// value predate a change to how they are built (here: the isolated
-	// network and log limits) and are rebuilt at their next start.
+	// network and log limits; since 3, the read-only root and /tmp in
+	// memory) and are rebuilt at their next start.
 	labelLayout   = "gamepanel.layout"
-	currentLayout = "2"
+	currentLayout = "3"
 	// labelPorts lists a server's published ports ("25565/tcp,25565/udp"),
 	// which GAMEPANEL-INPUT lets servers reach.
 	labelPorts = "gamepanel.ports"
