@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/ZsombiiHUN/gamepanel/internal/daemon/fsx"
@@ -17,7 +19,9 @@ import (
 //   - before any write through the panel, SFTP or a backup restore,
 //   - before a server starts, and
 //   - periodically while it runs, stopping a server that grows past its limit.
-// Between measurements a game can overshoot a little; the periodic check bounds it.
+// Between measurements a game can overshoot a little; the periodic check
+// bounds it, and runs every stats tick for a server near its limit
+// (enforceAge).
 
 // Defaults; Config can override both (tests do).
 const (
@@ -60,6 +64,20 @@ type diskCache struct {
 	// count as grown for it.
 	pending int64
 	renames int // renames in progress (see renaming)
+
+	// took is how long the last walk ran, walked when it ended (invalidate
+	// leaves it), and prev and prevAt the figure and time of the walk before.
+	// enforceAge uses them to measure a running server more often when it
+	// nears its limit.
+	took   time.Duration
+	walked time.Time
+	prev   int64
+	prevAt time.Time
+	// fsBase is how much of the filesystem was in use when the last walk
+	// started (-1 = unknown). Nothing on the disk can have grown by more than
+	// the filesystem did since, so it bounds how much the server can have
+	// grown without a walk.
+	fsBase int64
 
 	// shape orders SFTP writes against the operations that shrink files
 	// (truncate, remove, overwrite by rename). Writes hold it shared from the
@@ -202,15 +220,21 @@ func (d *Daemon) measure(uuid string, c *diskCache) *measurement {
 	m := &measurement{done: make(chan struct{})}
 	c.run, c.grown, c.freed, c.moved = m, c.pending, false, c.renames > 0
 	gen := c.gen
+	fsBase := d.fsUsed(uuid)
 	go func() {
+		began := time.Now()
 		n, err := d.walk(uuid)
 		c.mu.Lock()
 		if err == nil {
 			if c.moved { // the walk may have missed what was moved
 				n = max(n+c.grown, c.bytes) - c.grown
 			}
+			if !c.walked.IsZero() {
+				c.prev, c.prevAt = c.bytes, c.walked
+			}
 			c.bytes = n + c.grown
 			c.at = time.Now()
+			c.walked, c.took, c.fsBase = c.at, c.at.Sub(began), fsBase
 			if c.gen != gen { // invalidated mid-walk: the walk may predate the change
 				c.at = time.Time{}
 			}
@@ -348,12 +372,18 @@ func (d *Daemon) diskHeadroom(uuid string) int64 {
 // enforceDisk runs from the stats loop: it reports usage for every server and
 // gracefully stops a running one that has outgrown its limit.
 func (d *Daemon) enforceDisk(ctx context.Context, uuid string, running bool) (int64, bool) {
-	// The estimate keeps the loop from stalling on one server's walk.
-	used, err := d.diskEstimate(uuid)
+	limit := d.diskLimitBytes(uuid)
+	maxAge, wait := d.cfg.diskTTL(), false
+	if running && limit > 0 {
+		maxAge, wait = d.enforceAge(uuid, limit)
+	}
+	// Not waiting for a walk keeps the loop from stalling on one server; a
+	// server near its limit whose walks are quick is waited for, so what it
+	// wrote counts this tick rather than the next.
+	used, err := d.usage(uuid, maxAge, wait)
 	if err != nil {
 		return 0, false
 	}
-	limit := d.diskLimitBytes(uuid)
 	if running && limit > 0 && used > limit {
 		d.mu.Lock()
 		m := d.servers[uuid]
@@ -379,6 +409,69 @@ func (d *Daemon) enforceDisk(ctx context.Context, uuid string, running bool) (in
 		return used, true
 	}
 	return used, false
+}
+
+// Near its limit, a running server is measured every stats tick rather than
+// every diskTTL. The game writes straight to its folder, so only a walk sees
+// what it wrote; at the full interval a server could write for about 35
+// seconds past its limit before it was stopped. Near means: within
+// nearLimitPct of the limit, growing fast enough to reach it soon, or the
+// whole filesystem has grown by more than the room the server had left at
+// its last walk, less that margin (a cheap check that catches a server
+// filling up between walks).
+const (
+	nearLimitPct = 80 // percent of the limit from which a server counts as near
+	// growthWindows: a server growing fast enough to reach its limit within
+	// this many diskTTLs also counts as near.
+	growthWindows = 2
+)
+
+// enforceAge is how old the figure enforceDisk uses for a running server may
+// be, and whether to wait for a walk. It is the stats interval for a server
+// near its limit, and diskTTL otherwise, so a large world far from its limit
+// is not walked every few seconds. A slow walk is never repeated more often
+// than every four times its length, and only a quick one is waited for.
+func (d *Daemon) enforceAge(uuid string, limit int64) (time.Duration, bool) {
+	ttl, tick := d.cfg.diskTTL(), d.cfg.statsEvery()
+	c := d.cacheFor(uuid)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	fast := max(tick, 4*c.took)
+	if fast >= ttl || c.at.IsZero() {
+		return ttl, false
+	}
+	near := limit / 100 * nearLimitPct
+	grew := int64(0)
+	if c.fsBase >= 0 {
+		if now := d.fsUsed(uuid); now >= 0 {
+			grew = max(now-c.fsBase, 0)
+		}
+	}
+	isNear := c.bytes+grew >= near
+	if !isNear && !c.prevAt.IsZero() && c.walked.After(c.prevAt) && c.bytes > c.prev {
+		perSec := float64(c.bytes-c.prev) / c.walked.Sub(c.prevAt).Seconds()
+		isNear = float64(c.bytes)+perSec*(growthWindows*ttl).Seconds() >= float64(limit)
+	}
+	if !isNear {
+		return ttl, false
+	}
+	// A walk ends a little after the tick that started it, so its figure is
+	// slightly younger than fast at the next tick and would be kept: every
+	// other tick would walk. Half a tick less makes each tick walk.
+	return fast - tick/2, c.took <= tick/10
+}
+
+// fsUsed is how many bytes of the filesystem holding the server's folder are
+// in use, or -1 if that cannot be read. A test can replace it (fsUsedHook).
+func (d *Daemon) fsUsed(uuid string) int64 {
+	if d.fsUsedHook != nil {
+		return d.fsUsedHook()
+	}
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(filepath.Dir(d.serverDir(uuid)), &st); err != nil || st.Bsize <= 0 {
+		return -1
+	}
+	return int64(st.Blocks-st.Bfree) * st.Bsize //nolint:gosec // G115: block counts of a real filesystem fit in int64
 }
 
 func (c Config) diskTTL() time.Duration {

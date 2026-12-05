@@ -201,8 +201,9 @@ type Daemon struct {
 
 	sftp *sftpServer // set by StartSFTP; nil when SFTP is off
 
-	walkHook func(uuid string) (int64, error) // tests: replaces the disk walk
-	sendHook func(proto.Envelope)             // tests: receives what would be sent
+	walkHook   func(uuid string) (int64, error) // tests: replaces the disk walk
+	fsUsedHook func() int64                     // tests: replaces reading the filesystem's usage
+	sendHook   func(proto.Envelope)             // tests: receives what would be sent
 }
 
 func New(cfg Config, rt runtime.Runtime, log *slog.Logger) (*Daemon, error) {
