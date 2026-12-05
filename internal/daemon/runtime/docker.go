@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"os"
+	posixpath "path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -40,6 +41,59 @@ type Docker struct {
 	iso    Isolation  // set by Isolate; see isolation.go
 	ipt    iptablesRunner
 	iptBin string // the iptables variant Docker uses (findIPTables)
+
+	// TmpMB is the size of each server's /tmp (DefaultTmpMB when 0).
+	TmpMB int64
+}
+
+// DefaultTmpMB is the size of a server's /tmp unless GAMEPANEL_TMP_MB says
+// otherwise: the same as Wings, so eggs that unpack a little there work.
+const DefaultTmpMB = 100
+
+func (d *Docker) tmpMB() int64 {
+	if d.TmpMB <= 0 {
+		return DefaultTmpMB
+	}
+	return d.TmpMB
+}
+
+// tmpfs is the in-memory mounts of a server's container. Its root filesystem
+// is read-only: anything written there would land in Docker's storage,
+// outside the server's disk limit and every other server's way. /tmp is the
+// one writable place besides the server's folder, and lives in memory that
+// the server's own memory limit pays for, so its size is bounded twice.
+//
+// An image may declare VOLUMEs. Docker would mount each as a writable
+// anonymous volume in its own storage, unbounded, whatever the root is; so
+// each gets a /tmp-sized tmpfs instead (cleared at every start, as /tmp is).
+// The server's folder itself stays the bind mount.
+func (d *Docker) tmpfs(volumes []string) map[string]string {
+	opts := "rw,exec,nosuid,nodev,size=" + strconv.FormatInt(d.tmpMB(), 10) + "m"
+	m := map[string]string{"/tmp": opts}
+	for _, v := range volumes {
+		v = posixpath.Clean("/" + v) // a path inside the container
+		if v != "/" && v != mountPoint {
+			m[v] = opts
+		}
+	}
+	return m
+}
+
+// imageVolumes lists the VOLUME paths an image declares.
+func (d *Docker) imageVolumes(ctx context.Context, image string) ([]string, error) {
+	res, err := d.cli.ImageInspect(ctx, image)
+	if err != nil {
+		return nil, fmt.Errorf("inspect %s: %w", image, err)
+	}
+	if res.Config == nil {
+		return nil, nil
+	}
+	vols := make([]string, 0, len(res.Config.Volumes))
+	for v := range res.Config.Volumes {
+		vols = append(vols, v)
+	}
+	sort.Strings(vols)
+	return vols, nil
 }
 
 func NewDocker() (*Docker, error) {
@@ -123,6 +177,10 @@ func (d *Docker) Create(ctx context.Context, s Spec) error {
 	if err := d.pull(ctx, s.Image); err != nil {
 		return err
 	}
+	volumes, err := d.imageVolumes(ctx, s.Image)
+	if err != nil {
+		return err
+	}
 	// Replace any previous container for this server (e.g. changed settings).
 	if err := d.Remove(ctx, s.UUID); err != nil {
 		return err
@@ -172,10 +230,12 @@ func (d *Docker) Create(ctx context.Context, s Spec) error {
 	}
 	useInit := true
 	hc := &container.HostConfig{
-		Binds:        []string{s.DataDir + ":" + mountPoint},
-		PortBindings: bindings,
-		NetworkMode:  container.NetworkMode(netName),
-		LogConfig:    logConfig(),
+		Binds:          []string{s.DataDir + ":" + mountPoint},
+		ReadonlyRootfs: true,
+		Tmpfs:          d.tmpfs(volumes),
+		PortBindings:   bindings,
+		NetworkMode:    container.NetworkMode(netName),
+		LogConfig:      logConfig(),
 		// Defence in depth: game servers are untrusted code.
 		CapDrop:     []string{"ALL"},
 		SecurityOpt: []string{"no-new-privileges"},
@@ -223,6 +283,7 @@ func (d *Docker) Create(ctx context.Context, s Spec) error {
 			Labels: map[string]string{
 				labelServer: s.UUID, labelBandwidth: strconv.FormatInt(s.BandwidthMbit, 10),
 				labelLayout: currentLayout, labelPorts: portsLabel(published),
+				labelTmp: strconv.FormatInt(d.tmpMB(), 10),
 			},
 		},
 		HostConfig: hc,
@@ -266,7 +327,9 @@ func (d *Docker) Kill(ctx context.Context, uuid string) error {
 // Remove deletes the server's container. A container that does not exist
 // counts as removed.
 func (d *Docker) Remove(ctx context.Context, uuid string) error {
-	_, err := d.cli.ContainerRemove(ctx, name(uuid), client.ContainerRemoveOptions{Force: true})
+	// RemoveVolumes takes anonymous volumes with it: containers built before
+	// image VOLUMEs became tmpfs (layout 3) left one per rebuild otherwise.
+	_, err := d.cli.ContainerRemove(ctx, name(uuid), client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	if cerrdefs.IsNotFound(err) {
 		return nil
 	}

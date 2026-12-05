@@ -13,6 +13,8 @@
 #   - a port another container publishes on the node (a database run by
 #     Compose, say), on its own network or docker0 must be unreachable,
 #     unless it is in GAMEPANEL_HOST_PORTS
+#   - the container's root filesystem               must be read-only, and
+#     /tmp writable only up to GAMEPANEL_TMP_MB
 #   - a machine on a private network (10.99.0.2, another namespace) must be
 #     unreachable, and reachable with GAMEPANEL_BLOCK_PRIVATE=0
 #
@@ -79,7 +81,7 @@ TOK=$(c -d '{"name":"local","port_start":25600,"port_end":25610}' $B/nodes | pyt
 DP=
 start_daemon(){
   GAMEPANEL_PANEL_URL=ws://127.0.0.1:18093/daemon/connect GAMEPANEL_NODE_TOKEN=$TOK GAMEPANEL_SFTP_ADDR=off \
-    GAMEPANEL_DATA_DIR=$T/dd GAMEPANEL_CONTAINER_USER=2500:2600 GAMEPANEL_HOST_PORTS=13306,13309/tcp "$@" daemon >>$T/daemon.log 2>&1 &
+    GAMEPANEL_DATA_DIR=$T/dd GAMEPANEL_CONTAINER_USER=2500:2600 GAMEPANEL_TMP_MB=8 GAMEPANEL_HOST_PORTS=13306,13309/tcp "$@" daemon >>$T/daemon.log 2>&1 &
   DP=$!
   sleep 2
 }
@@ -111,6 +113,8 @@ check "logs use the rotating local driver" '[ "$(docker inspect -f "{{.HostConfi
 check "games run as the configured user" '[ "$(docker inspect -f "{{.Config.User}}" gp-$A)" = 2500:2600 ]'
 check "the server's files belong to it" '[ "$(stat -c %u:%g $T/dd/servers/$A/index.html)" = 2500:2600 ]'
 check "HOME is the server's folder" 'docker exec gp-$A sh -c "[ \"\$HOME\" = /home/container ]"'
+check "the root filesystem is read-only" '[ "$(docker inspect -f "{{.HostConfig.ReadonlyRootfs}}" gp-$A)" = true ] && ! docker exec -u 0 gp-$A sh -c "echo x > /etc/gp-test" 2>/dev/null'
+check "/tmp is writable up to GAMEPANEL_TMP_MB" 'docker exec gp-$A sh -c "dd if=/dev/zero of=/tmp/a bs=1M count=4 2>/dev/null && ! dd if=/dev/zero of=/tmp/b bs=1M count=16 2>/dev/null; rc=\$?; rm -f /tmp/a /tmp/b; exit \$rc"'
 check "a server reaches its own unpublished port" 'reach $A http://127.0.0.1:9999/'
 check "the other server's unpublished port is unreachable" '! reach $A http://$(ip_of $Bs):9999/'
 check "the other server's published port is unreachable on its container address" '! reach $A http://$(ip_of $Bs):$(port $Bs)/'

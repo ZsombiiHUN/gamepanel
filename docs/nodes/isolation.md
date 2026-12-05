@@ -1,6 +1,6 @@
 # Server isolation
 
-A node runs servers of different owners side by side, and treats every one of them as hostile (see the [security model](/security/model)). Besides dropping all capabilities and running as an unprivileged user, the daemon keeps each server away from the others and from the node itself.
+A node runs servers of different owners side by side, and treats every one of them as hostile (see the [security model](/security/model)). Besides dropping all capabilities, running as an unprivileged user and on a read-only root filesystem (see [Disk usage](/nodes/data-directory#disk-usage)), the daemon keeps each server away from the others and from the node itself.
 
 ## What a server can reach
 

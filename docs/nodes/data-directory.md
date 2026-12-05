@@ -44,6 +44,8 @@ Backups made while S3 is not configured are kept in `backups/<server uuid>/`. Th
 
 ## Disk usage
 
+A server can write in two places: its own folder, and a `/tmp` held in memory. The rest of its container is read-only, so nothing it writes can land in Docker's storage, outside its limit. `/tmp` is 100 MB (`GAMEPANEL_TMP_MB`) and counts against the server's memory limit. A `VOLUME` the image declares is held in memory the same way. Both are emptied whenever the server starts: anything a game must keep belongs in its own folder (`/home/container`), which is also all that backups hold.
+
 A bind mount has no quota of its own, so the daemon enforces each server's disk limit itself. It measures the server's folder (and caches the result), and checks:
 
 - before any write through the file manager, SFTP or a backup restore,
