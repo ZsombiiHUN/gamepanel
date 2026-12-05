@@ -109,6 +109,10 @@ type managed struct {
 	// booted: this run printed one of the spec's Done lines (or the spec has
 	// none), so it reports "running" rather than "starting".
 	booted bool
+
+	// resuming: it is queued to start again after a reboot (resume), so it
+	// reports "starting" while it waits its turn.
+	resuming bool
 }
 
 // Operations that claim a server (begin).
