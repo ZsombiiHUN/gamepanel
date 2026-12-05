@@ -26,7 +26,7 @@ Every fixed limit in one place. Limits an admin sets per server are on [Console 
 
 | Limit | Value |
 |---|---|
-| Name | 1 to 64 characters, one line |
+| Name | 1 to 64 characters, one line, at least one visible character |
 | Memory | 64 MB to 1 TB |
 | CPU | Up to 6400% (64 cores) |
 | Processes | 1024 by default |

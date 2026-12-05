@@ -40,6 +40,10 @@ Upgrade the panel and every node to the same version together. See
   the server is online still ran, and the Pterodactyl-compatible API said it
   was running. Open consoles are told straight away; webhooks are not, since
   nothing happened to the server itself.
+- A server name must have at least one visible character. A name made only
+  of zero-width or blank-looking characters (such as `U+200B` or the Hangul
+  filler `U+3164`) was accepted and showed as an empty card. Emoji joined
+  with zero-width joiners still work. Existing names are not changed.
 - A server that fills its disk limit is stopped within a few seconds of
   passing it, not half a minute later. Its folder was measured every 30
   seconds, so a game writing 10 MB a second reached 386 MB on a 200 MB limit
