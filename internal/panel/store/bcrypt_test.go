@@ -63,10 +63,10 @@ func TestImportedBcryptCheckPasswordUpgrades(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)
 	id := importedUser(t, s, "ptero@b.co", laravelHash)
-	if s.CheckPassword(ctx, id, "nope") {
+	if s.CheckPassword(ctx, id, "nope") == nil {
 		t.Fatal("wrong password accepted")
 	}
-	if !s.CheckPassword(ctx, id, "password") {
+	if s.CheckPassword(ctx, id, "password") != nil {
 		t.Fatal("Pterodactyl password refused")
 	}
 	if got := storedHash(t, s, id); !strings.HasPrefix(got, "argon2id$") {
@@ -83,10 +83,10 @@ func TestBcryptReadsOnlyTheFirst72Bytes(t *testing.T) {
 	}
 	// PHP writes $2y$; make the fixture look like it did.
 	enc := "$2y$" + string(h[4:])
-	if !checkPassword(long, enc) {
+	if !matches(t, long, enc) {
 		t.Fatal("password longer than 72 bytes refused; PHP would accept it")
 	}
-	if checkPassword(long[:71], enc) {
+	if matches(t, long[:71], enc) {
 		t.Fatal("a different password accepted")
 	}
 }
@@ -100,8 +100,18 @@ func TestBcryptRefusesBadHashes(t *testing.T) {
 		"not bcrypt": "$1$abc$def",
 		"oversized":  "$2y$10$" + strings.Repeat("a", maxHashLen),
 	} {
-		if checkPassword("password", enc) {
+		if matches(t, "password", enc) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+}
+
+// matches is checkPassword for a check that must not fail.
+func matches(t *testing.T, pw, enc string) bool {
+	t.Helper()
+	ok, err := checkPassword(context.Background(), pw, enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ok
 }

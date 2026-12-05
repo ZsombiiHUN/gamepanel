@@ -69,6 +69,9 @@ func (a *App) login(ctx context.Context, in *loginIn) (*loginOut, error) {
 		return nil, huma.Error429TooManyRequests("too many failed attempts for this account, try again later")
 	}
 	user, err := a.Store.Login(ctx, email, in.Body.Password)
+	if busy := hashBusy(err); busy != nil {
+		return nil, busy
+	}
 	if err != nil {
 		a.fails.add(email)
 		a.audit(ctx, store.User{Email: email}, "login.fail", email, "")
@@ -183,33 +186,32 @@ func (a *App) changePassword(ctx context.Context, in *passwordIn) (*struct{}, er
 	if a.fails.over(user.Email) {
 		return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 	}
+	// With two-factor on, the password alone does not prove who is at the
+	// keyboard: ask for a code too, like creating an API key. Everything
+	// that can fail is done before the code is checked (the current
+	// password, the new one's policy, and hashing it, which can find the
+	// panel busy), so a code is not spent on a request that would fail.
+	if user.TOTPEnabled && in.Body.Code == "" {
+		return nil, huma.Error403Forbidden("totp_required")
+	}
+	if err := a.Store.CheckPassword(ctx, user.ID, in.Body.Current); hashBusy(err) != nil {
+		return nil, hashBusy(err)
+	} else if err != nil {
+		a.fails.add(user.Email)
+		a.audit(ctx, user, "password.change.fail", user.Email, "")
+		return nil, huma.Error403Forbidden("current password is incorrect")
+	}
+	next, err := a.Store.PreparePassword(ctx, in.Body.New, user.Email)
+	if err != nil {
+		return nil, userErr(http.StatusUnprocessableEntity, err)
+	}
 	if user.TOTPEnabled {
-		// With two-factor on, the password alone does not prove who
-		// is at the keyboard: ask for a code too, like creating an API
-		// key. The password and the new password's policy are checked
-		// first, so a code is not spent on a request that would fail.
-		if in.Body.Code == "" {
-			return nil, huma.Error403Forbidden("totp_required")
-		}
-		if !a.Store.CheckPassword(ctx, user.ID, in.Body.Current) {
-			a.fails.add(user.Email)
-			a.audit(ctx, user, "password.change.fail", user.Email, "")
-			return nil, huma.Error403Forbidden("current password is incorrect")
-		}
-		if err := store.ValidatePassword(in.Body.New, user.Email); err != nil {
-			return nil, userErr(http.StatusUnprocessableEntity, err)
-		}
 		if err := a.confirmCode(ctx, user, in.Body.Code); err != nil {
 			return nil, err
 		}
 	}
-	if err := a.Store.ChangePassword(ctx, user.ID, in.Body.Current, in.Body.New, sessionToken(ctx)); err != nil {
-		if errors.Is(err, store.ErrBadPassword) {
-			a.fails.add(user.Email)
-			a.audit(ctx, user, "password.change.fail", user.Email, "")
-			return nil, huma.Error403Forbidden("current password is incorrect")
-		}
-		return nil, userErr(http.StatusUnprocessableEntity, err)
+	if err := a.Store.SetPassword(ctx, user.ID, next, sessionToken(ctx)); err != nil {
+		return nil, huma.Error500InternalServerError("could not change the password", err)
 	}
 	a.audit(ctx, user, "password.change", user.Email, "other sessions revoked")
 	return nil, nil

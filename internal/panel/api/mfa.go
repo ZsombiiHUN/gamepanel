@@ -40,7 +40,9 @@ func (a *App) confirm(ctx context.Context, user store.User, password string) err
 	if a.fails.over(user.Email) {
 		return huma.Error429TooManyRequests("too many failed attempts, try again later")
 	}
-	if !a.Store.CheckPassword(ctx, user.ID, password) {
+	if err := a.Store.CheckPassword(ctx, user.ID, password); hashBusy(err) != nil {
+		return hashBusy(err)
+	} else if err != nil {
 		a.fails.add(user.Email)
 		a.audit(ctx, user, "reauth.fail", user.Email, "")
 		return huma.Error403Forbidden("password is incorrect")
