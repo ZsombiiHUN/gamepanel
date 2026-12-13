@@ -35,7 +35,7 @@ ENTRYPOINT ["/usr/local/bin/panel"]
 # are host paths: mount the data directory at the same path inside and out
 # (see compose.yml). iproute2 and util-linux (nsenter) are for network limits;
 # iptables (both variants: it uses the one Docker uses) for isolating servers.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS daemon
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS daemon
 RUN apk add --no-cache ca-certificates iproute2 iproute2-tc util-linux-misc tzdata iptables iptables-legacy
 COPY --from=build /out/daemon /usr/local/bin/daemon
 ENV GAMEPANEL_DATA_DIR=/var/lib/gamepanel-daemon
