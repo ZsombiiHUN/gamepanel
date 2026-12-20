@@ -3,7 +3,7 @@
 #   docker build --target daemon -t gamepanel-daemon .
 # The web UI is committed (internal/web/dist), so the build needs only Go.
 # Base images are pinned by digest; Dependabot updates the tag and digest together.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETOS TARGETARCH VERSION=dev COMMIT="" DATE=""
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -35,7 +35,7 @@ ENTRYPOINT ["/usr/local/bin/panel"]
 # are host paths: mount the data directory at the same path inside and out
 # (see compose.yml). iproute2 and util-linux (nsenter) are for network limits;
 # iptables (both variants: it uses the one Docker uses) for isolating servers.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS daemon
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS daemon
 RUN apk add --no-cache ca-certificates iproute2 iproute2-tc util-linux-misc tzdata iptables iptables-legacy
 COPY --from=build /out/daemon /usr/local/bin/daemon
 ENV GAMEPANEL_DATA_DIR=/var/lib/gamepanel-daemon
