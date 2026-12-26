@@ -11,6 +11,13 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Changed
+
+- All dependencies are up to date. Go 1.27.5 fixes GO-2026-7052 in its HTTP/2
+  code, which the panel and the daemon use. The panel's image is now based on
+  Debian 13 (distroless) and the daemon's on Alpine 3.25. Docker Compose
+  setups that take the new `compose.yml` get Caddy 2.11.
+
 ## [0.4.2] - 2026-12-05
 
 A patch release for panels and nodes under load. Upgrade the panel and every

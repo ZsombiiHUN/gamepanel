@@ -2,8 +2,8 @@
 all: web build
 
 # Tool versions, pinned so every machine and CI get the same results.
-GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
+GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
 # Statement coverage of ./internal and ./cmd across all tests (the e2e tests
 # cover the API from another package). Raise it when coverage rises; never lower it.
