@@ -26,7 +26,7 @@ cpSync(siteDist, out, { recursive: true });
 cpSync(docsDist, join(out, 'docs'), { recursive: true });
 
 // Files that belong to the docs build itself and make no sense at the old path.
-const skip = new Set(['404.html', 'hashmap.json', 'vp-icons.css']);
+const skip = new Set(['404.html', 'hashmap.json', 'vp-icons.css', 'sitemap.xml']);
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

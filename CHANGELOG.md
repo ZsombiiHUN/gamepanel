@@ -11,6 +11,11 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Added
+
+- The documentation has a sitemap, listed in the site's `sitemap-index.xml`,
+  so search engines can find every page.
+
 ### Changed
 
 - All dependencies are up to date. Go 1.27.5 fixes GO-2026-7052 in its HTTP/2
