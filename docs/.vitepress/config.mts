@@ -8,6 +8,8 @@ import { openapi } from './openapi'
 // Pages, next to the marketing site in site/ (.github/workflows/docs.yml), and
 // / everywhere else.
 const base = process.env.DOCS_BASE ?? '/'
+// Where the published docs live, whatever this build's base is.
+const published = 'https://zsombiihun.github.io/gamepanel/docs/'
 
 export default defineConfig({
   base,
@@ -15,6 +17,8 @@ export default defineConfig({
   description: 'A self-hosted game server panel: one Go binary and one SQLite file, a small daemon per machine, and Pterodactyl egg import.',
   cleanUrls: true,
   lastUpdated: true,
+  // sitemap.xml; the site's sitemap-index.xml points to it (site/astro.config.mjs).
+  sitemap: { hostname: published },
   srcExclude: ['README.md'],
   vite: {
     plugins: [
@@ -164,6 +168,7 @@ export default defineConfig({
           { text: 'Post-quantum encryption', link: '/security/post-quantum' },
           { text: 'Limits and timeouts', link: '/reference/limits' },
           { text: 'Development', link: '/reference/development' },
+          { text: 'Public demo', link: '/reference/demo' },
         ],
       },
     ],

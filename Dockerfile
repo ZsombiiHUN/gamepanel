@@ -12,7 +12,7 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -ldflags "-s -w -X github.com/ZsombiiHUN/gamepanel/internal/version.Version=${VERSION} -X github.com/ZsombiiHUN/gamepanel/internal/version.Commit=${COMMIT} -X github.com/ZsombiiHUN/gamepanel/internal/version.Date=${DATE}" \
-      -o /out/ ./cmd/panel ./cmd/daemon
+      -o /out/ ./cmd/panel ./cmd/daemon ./cmd/demo
 # An empty /data owned by distroless's nonroot user (65532), so a new volume
 # starts out writable by the panel.
 RUN mkdir -p /out/data && chown 65532:65532 /out/data && chmod 0700 /out/data
@@ -30,6 +30,17 @@ USER nonroot:nonroot
 # panel asks itself).
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 CMD ["/usr/local/bin/panel", "healthcheck"]
 ENTRYPOINT ["/usr/local/bin/panel"]
+
+# The public demo (docs/reference/demo.md): simulated servers, nothing kept.
+# Not published; deploy/demo/compose.yml builds it.
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS demo
+COPY --from=build /out/demo /usr/local/bin/demo
+COPY --from=build /out/panel /usr/local/bin/panel
+ENV GAMEPANEL_ADDR=0.0.0.0:8080
+EXPOSE 8080
+USER nonroot:nonroot
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=2s --retries=3 CMD ["/usr/local/bin/panel", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/demo"]
 
 # The daemon drives the host's Docker through its socket, so server folders
 # are host paths: mount the data directory at the same path inside and out

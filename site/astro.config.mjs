@@ -15,5 +15,9 @@ export default defineConfig({
   // One page with one stylesheet: inline it, so the first paint doesn't
   // wait for a second request.
   build: { inlineStylesheets: 'always' },
-  integrations: [react(), sitemap({ filter: (page) => page.endsWith('/') && !page.includes('/404') })],
+  integrations: [react(), sitemap({
+    filter: (page) => page.endsWith('/') && !page.includes('/404'),
+    // The docs' own sitemap, so search engines need only sitemap-index.xml.
+    customSitemaps: ['https://zsombiihun.github.io/gamepanel/docs/sitemap.xml'],
+  })],
 });

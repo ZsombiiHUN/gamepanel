@@ -1,0 +1,52 @@
+# The public demo: simulated servers behind Caddy (automatic HTTPS). Run it on
+# a machine of its own, never next to a real panel.
+#
+#   git clone https://github.com/ZsombiiHUN/gamepanel && cd gamepanel/deploy/demo
+#   echo GAMEPANEL_DOMAIN=demo.example.com > .env
+#   docker compose up -d --build
+#
+# See docs/reference/demo.md.
+name: gamepanel-demo
+
+services:
+  demo:
+    build:
+      context: ../..
+      target: demo
+    restart: unless-stopped
+    environment:
+      # Caddy is the only thing that reaches the demo, from this subnet.
+      GAMEPANEL_TRUSTED_PROXIES: 172.31.251.0/24
+    # It needs no privileges, writes only to /tmp and keeps nothing.
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    networks: [demo]
+
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${GAMEPANEL_DOMAIN:?set GAMEPANEL_DOMAIN in .env} --to demo:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+    networks: [demo]
+    depends_on:
+      demo:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+
+networks:
+  demo:
+    ipam:
+      config:
+        - subnet: 172.31.251.0/24

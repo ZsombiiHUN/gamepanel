@@ -11,6 +11,14 @@ Upgrade the panel and every node to the same version together. See
 
 ## [Unreleased]
 
+### Added
+
+- A public demo you can host (`cmd/demo`, `deploy/demo`): the real panel with
+  simulated servers, open to anyone and read-only apart from power actions and
+  a few console commands. See [Public demo](docs/reference/demo.md).
+- The documentation has a sitemap, listed in the site's `sitemap-index.xml`,
+  so search engines can find every page.
+
 ### Changed
 
 - All dependencies are up to date. Go 1.27.5 fixes GO-2026-7052 in its HTTP/2

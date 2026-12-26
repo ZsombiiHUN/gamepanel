@@ -21,6 +21,7 @@ How to build, run and test GamePanel from source. The code standards CI enforces
 | `internal/daemon` | The daemon: servers, console, files, backups, SFTP, disk limits |
 | `internal/daemon/runtime` | Docker (and a fake runtime for tests), network limits |
 | `internal/daemon/fsx` | Safe file access through `os.Root` |
+| `cmd/demo`, `internal/demo` | The [public demo](/reference/demo): simulated servers behind a read-only guard |
 | `internal/proto` | Messages between panel and daemon |
 | `internal/e2e` | Tests that run a real panel and daemon together |
 | `web` | The React interface, built into `internal/web/dist` and embedded |
