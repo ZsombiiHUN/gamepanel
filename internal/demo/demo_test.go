@@ -9,12 +9,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/ZsombiiHUN/gamepanel/internal/daemon/runtime"
 )
 
 // demos counts the demos started, which run side by side on their own ports.
@@ -323,5 +327,27 @@ func TestVisitorIPv6CountsByNetwork(t *testing.T) {
 	}
 	if at("[2001:db8:1:2::1]:1") != at("[2001:db8:1:2:ffff::9]:1") || at("[2001:db8:1:2::1]:1") == at("[2001:db8:1:3::1]:1") {
 		t.Error("IPv6 visitors are not counted per /64")
+	}
+}
+
+func TestInstallStaysInItsFolder(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	dir := filepath.Join(base, "servers")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	g := newGames(dir)
+	if err := g.Install(t.Context(), runtime.InstallRun{UUID: "../outside"}, io.Discard); err == nil {
+		t.Error("an id that leaves the servers folder was accepted")
+	}
+	if _, err := os.Stat(filepath.Join(base, "outside")); !os.IsNotExist(err) {
+		t.Errorf("something was written outside the servers folder: %v", err)
+	}
+	if err := g.Install(t.Context(), runtime.InstallRun{UUID: "a"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a", "server.properties")); err != nil {
+		t.Error(err)
 	}
 }

@@ -28,6 +28,8 @@ type games struct {
 	mu      sync.Mutex
 	servers map[string]*game
 	subs    []chan runtime.Event
+	// dir is the daemon's folder of server folders.
+	dir string
 	// pace scales the simulated delays (tests use a small one).
 	pace time.Duration
 }
@@ -44,8 +46,8 @@ type game struct {
 	began  time.Time
 }
 
-func newGames() *games {
-	return &games{servers: map[string]*game{}, pace: time.Second}
+func newGames(dir string) *games {
+	return &games{servers: map[string]*game{}, dir: dir, pace: time.Second}
 }
 
 func (g *games) get(uuid string) (*game, error) {
@@ -66,20 +68,26 @@ func (g *games) emit(ev runtime.Event) {
 	}
 }
 
-// Install writes the files a server of this kind has.
+// Install writes the files a server of this kind has. The server's id comes in
+// a message, so the root keeps every write inside dir.
 func (g *games) Install(_ context.Context, r runtime.InstallRun, out io.Writer) error {
 	t := titleOf(r.Image, r.Env)
 	port := r.Env["SERVER_PORT"]
+	root, err := os.OpenRoot(g.dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
 	for name, content := range t.files(port) {
-		p := filepath.Join(r.DataDir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // G301: as the daemon makes server folders
+		p := filepath.Join(r.UUID, filepath.FromSlash(name))
+		if err := root.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil { //nolint:gosec // G306: game files, as a real installer leaves them
+		if err := root.WriteFile(p, []byte(content), 0o644); err != nil {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(out, "Installed %s (simulated)\r\n", t.name)
+	_, err = fmt.Fprintf(out, "Installed %s (simulated)\r\n", t.name)
 	return err
 }
 

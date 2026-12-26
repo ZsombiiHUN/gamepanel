@@ -54,10 +54,7 @@ type Demo struct {
 
 // New starts a demo that runs until ctx ends or Close.
 func New(ctx context.Context, o Options) (_ *Demo, err error) {
-	d := &Demo{log: o.Log, games: newGames()}
-	if o.pace > 0 {
-		d.games.pace = o.pace
-	}
+	d := &Demo{log: o.Log}
 	if o.firstPort == 0 {
 		o.firstPort = 25565
 	}
@@ -77,6 +74,11 @@ func New(ctx context.Context, o Options) (_ *Demo, err error) {
 		return nil, err
 	}
 	d.closers = append(d.closers, func() error { return os.RemoveAll(dir) })
+	data := filepath.Join(dir, "daemon")
+	d.games = newGames(filepath.Join(data, "servers"))
+	if o.pace > 0 {
+		d.games.pace = o.pace
+	}
 	if d.store, err = store.Open(filepath.Join(dir, "panel.db")); err != nil {
 		return nil, err
 	}
@@ -123,7 +125,7 @@ func New(ctx context.Context, o Options) (_ *Demo, err error) {
 		return nil, err
 	}
 	dm, err := daemon.New(daemon.Config{
-		PanelURL: "ws://" + ln.Addr().String() + "/daemon/connect", Token: token, DataDir: filepath.Join(dir, "daemon"), StatsInterval: 2 * time.Second,
+		PanelURL: "ws://" + ln.Addr().String() + "/daemon/connect", Token: token, DataDir: data, StatsInterval: 2 * time.Second,
 	}, d.games, o.Log)
 	if err != nil {
 		return nil, err
