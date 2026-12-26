@@ -245,7 +245,7 @@ function QuickActions({ uuid }: { uuid: string }) {
   const [msg, setMsg] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const run = useMutation({
-    mutationFn: ({ command }: { command: string; label: string }) => sendCommand(uuid, command),
+    mutationFn: (action: { command: string; label: string }) => sendCommand(uuid, action.command),
     onSuccess: (_, v) => {
       setDone(v.label);
       setTimeout(() => setDone(null), 2500);

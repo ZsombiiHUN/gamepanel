@@ -4,7 +4,7 @@ How to build, run and test GamePanel from source. The code standards CI enforces
 
 ## Tools
 
-- Go 1.27.4+ (with `GOTOOLCHAIN=auto`, an older Go fetches it)
+- Go 1.27.5+ (with `GOTOOLCHAIN=auto`, an older Go fetches it)
 - Node 22 and pnpm 10
 - Docker, for real servers and the smoke tests
 - make

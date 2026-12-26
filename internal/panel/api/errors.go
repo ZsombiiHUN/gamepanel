@@ -66,7 +66,7 @@ func logRef(msg string, errs ...error) string {
 	if log == nil {
 		log = slog.Default()
 	}
-	log.Error(msg, args...)
+	log.Error(msg, args...) //nolint:gosec // G706: slog quotes values, so an error's text cannot start a log line of its own
 	return ref
 }
 

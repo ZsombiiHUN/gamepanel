@@ -33,7 +33,7 @@ services:
       retries: 3
 
   caddy:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     restart: unless-stopped
     command: caddy reverse-proxy --from ${GAMEPANEL_DOMAIN} --to panel:8080
     ports:

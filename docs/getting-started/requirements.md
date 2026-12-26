@@ -36,7 +36,7 @@ Until there are release downloads, you build the binaries yourself:
 
 | Tool | Version |
 |---|---|
-| Go | 1.27.4 or newer (with `GOTOOLCHAIN=auto`, an older Go fetches it) |
+| Go | 1.27.5 or newer (with `GOTOOLCHAIN=auto`, an older Go fetches it) |
 | Node.js | 22 |
 | pnpm | 10 |
 | make | any |
