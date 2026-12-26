@@ -77,7 +77,7 @@ func (g *games) Install(_ context.Context, r runtime.InstallRun, out io.Writer) 
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	for name, content := range t.files(port) {
 		p := filepath.Join(r.UUID, filepath.FromSlash(name))
 		if err := root.MkdirAll(filepath.Dir(p), 0o755); err != nil {
