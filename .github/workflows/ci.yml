@@ -144,3 +144,17 @@ jobs:
           context: .
           target: daemon
           cache-from: type=gha,scope=daemon
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: demo
+          load: true
+          tags: gamepanel-demo
+          cache-from: type=gha,scope=panel
+      # As deploy/demo/compose.yml runs it: no privileges, a read-only disk.
+      - name: The demo starts and answers
+        run: |
+          docker run -d --name demo --read-only --tmpfs /tmp:size=256m,mode=1777 --cap-drop ALL \
+            --security-opt no-new-privileges:true --memory 512m --pids-limit 256 -p 127.0.0.1:8080:8080 gamepanel-demo
+          for _ in $(seq 60); do curl -fsS http://127.0.0.1:8080/readyz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/api/servers | grep -q "Survival SMP" || { docker logs demo; exit 1; }

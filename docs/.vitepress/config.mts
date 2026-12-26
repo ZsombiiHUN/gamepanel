@@ -168,6 +168,7 @@ export default defineConfig({
           { text: 'Post-quantum encryption', link: '/security/post-quantum' },
           { text: 'Limits and timeouts', link: '/reference/limits' },
           { text: 'Development', link: '/reference/development' },
+          { text: 'Public demo', link: '/reference/demo' },
         ],
       },
     ],
