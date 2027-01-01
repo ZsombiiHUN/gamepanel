@@ -8,12 +8,12 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "@fontsource-variable/geist": "^6.0.0",
-    "@fontsource-variable/geist-mono": "^6.0.0",
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
     "@scalar/api-reference": "^1.89.0",
     "motion-v": "^2.15.0",
     "vitepress": "^1.6.4",
-    "vitepress-plugin-llms": "^1.15.0"
+    "vitepress-plugin-llms": "^1.16.0"
   },
   "pnpm": {
     "overrides": {
